@@ -44,6 +44,11 @@
 - **CORS**: default `cors_origins` only allowed `http://localhost:3000`. Port 3000 was occupied by an unrelated local service on this machine, so `next dev` fell back to 3001 and the frontend couldn't reach the API (silent CORS failure, surfaced correctly as the "Couldn't reach the API" empty state — good sign the error handling works). Added `http://localhost:3001` to the default list for dev convenience; production should set `CORS_ORIGINS` explicitly via env.
 - **Item list → item detail linking**: since there's no "which depots stock this item" endpoint, the Items table links each row to the first depot in the catalog rather than a depot known to actually stock that item. The item detail page handles this gracefully (a 404 renders "Not stocked here" instead of crashing) rather than guessing correctly every time. Upgrade: add a depots-for-item endpoint if this gets confusing in practice.
 
+## Phase 10
+
+- **Second visual pass vs Vakyam**: done at the code level rather than by running Vakyam's own dev server (which needs Supabase env vars to boot — out of scope to stand up just for a visual diff when the actual CSS values were already copied verbatim in Phase 1-2). Confirmed: border radii match (`rounded-lg`/`rounded-xl` Tailwind defaults = 8px/12px, same as Vakyam's shadcn `--radius` derivation), elevation stays border-driven (no drop shadows on Card/Panel, matching `.card-elevated`), spacing follows the same `px-4 py-6` mobile / `md:p-8` desktop split as Vakyam's own `ConsoleShell` main content padding, and surfaces use the exact `--surface-*` token values throughout.
+- Playwright + screenshots, README, and ARCHITECTURE.md are the remaining Phase 10 deliverables; all done — see PLAN.md.
+
 ## Workarounds
 
 (none yet)

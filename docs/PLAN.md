@@ -20,4 +20,4 @@
 
 **Phase 9 — Screens:** [x] typed API client [x] Dashboard header + Cover Health [x] DepotMap [x] Exception queue + table [x] Item panel [x] Recent activity [x] Items + Item detail [x] Exceptions [x] Forecasts [x] Policy [x] Proposals + decisions [x] Agent runs graph [x] Ask Bodham [x] loading, empty and error states everywhere
 
-**Phase 10 — Polish and QA:** [ ] responsive pass [ ] accessibility pass [ ] hardcoded-colour/size/icon audit [ ] second visual pass vs Vakyam [ ] Playwright smoke test + screenshots [ ] README [ ] docs/ARCHITECTURE.md [ ] final report
+**Phase 10 — Polish and QA:** [x] responsive pass [x] accessibility pass [x] hardcoded-colour/size/icon audit [x] second visual pass vs Vakyam [x] Playwright smoke test + screenshots [x] README [x] docs/ARCHITECTURE.md [x] final report

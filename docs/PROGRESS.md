@@ -51,4 +51,10 @@ Phase 8 complete, pushed to main.
 Phase 9 complete, pushed to main.
 
 ## Phase 10 — Polish and QA
-Resume point: responsive pass, accessibility pass, hardcoded-value grep audit (hex/rgb/gray-/white//text-[/direct FA imports), second visual pass vs Vakyam, Playwright smoke test + screenshots to docs/screenshots/, README run commands, docs/ARCHITECTURE.md, final Section 11 report.
+- [x] Responsive pass: Sidebar hidden below md, MobileTabBar added, responsive padding/grids.
+- [x] Accessibility pass: aria-labels on text inputs, global :focus-visible ring (strengthened after an initial version was too low-contrast to actually see — verified via keyboard Tab in Chrome).
+- [x] Hardcoded-value audit: clean (no raw hex/rgb/gray-/white//text-[]/direct FA imports outside AppIcon).
+- [x] Second visual pass vs Vakyam: done at the code level (radii, spacing, border-driven elevation all confirmed matching).
+- [x] Playwright smoke test: 10/10 screens pass, screenshots in docs/screenshots/.
+- [x] README finalized (env vars, API endpoint table, e2e instructions). docs/ARCHITECTURE.md written.
+Phase 10 complete, pushed to main. All of Section 9 is now checked.
