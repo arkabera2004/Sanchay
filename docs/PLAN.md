@@ -10,7 +10,7 @@
 
 **Phase 4 — Shell:** [x] AppShell [x] SidebarItem [x] Sidebar + logo [x] routing for all screens (empty pages) [x] visual pass vs Vakyam
 
-**Phase 5 — UI primitives:** [ ] Button [ ] Card [ ] FilterChip [ ] StatusBadge [ ] MetricCard [ ] DataTable [ ] Panel/Drawer [ ] Dropdown [ ] Skeleton/EmptyState [ ] IllustrativeDataBadge
+**Phase 5 — UI primitives:** [x] Button [x] Card [x] FilterChip [x] StatusBadge [x] MetricCard [x] DataTable [x] Panel/Drawer [x] Dropdown [x] Skeleton/EmptyState [x] IllustrativeDataBadge
 
 **Phase 6 — Backend core:** [ ] DB models [ ] seed generator [ ] golden example in seed [ ] node decorator and run logging [ ] Purti and Sankalp stubs
 

@@ -29,4 +29,8 @@ Phase 3 complete, pushed to main.
 Phase 4 complete, pushed to main.
 
 ## Phase 5 — UI primitives
-Resume point: Button, Card, FilterChip, StatusBadge, MetricCard, DataTable primitives, Panel/Drawer, Dropdown, Skeleton/EmptyState, IllustrativeDataBadge — all in frontend/components/ui/.
+- [x] Built and visually verified all primitives in components/ui/. Fixed a Dropdown positioning bug found during the check (list was right-anchored off a narrow button and clipped under the sidebar).
+Phase 5 complete, pushed to main. Frontend design-system work (Phases 1-5) is done; remaining frontend work (Phase 9) needs the backend API first.
+
+## Phase 6 — Backend core
+Resume point: SQLAlchemy models (Section 3.6), seed generator skeleton + golden brake-block example, @node decorator + agent_runs/node_runs logging, Purti/Sankalp stubs. All in backend/sanchay/.
