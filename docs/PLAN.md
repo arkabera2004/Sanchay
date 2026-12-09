@@ -16,7 +16,7 @@
 
 **Phase 7 — Agents:** [x] A01 + tests [x] A02 + tests [x] A03 models [x] A03 backtest and store + tests [x] A04 + tests [x] A05 + tests [x] A06 + tests [x] orchestrator + CLI [x] golden test passes
 
-**Phase 8 — API:** [ ] read endpoints [ ] decision endpoint + audit [ ] run endpoints [ ] Bodham endpoint (LLM + fallback) [ ] CORS and config [ ] API tests
+**Phase 8 — API:** [x] read endpoints [x] decision endpoint + audit [x] run endpoints [x] Bodham endpoint (LLM + fallback) [x] CORS and config [x] API tests
 
 **Phase 9 — Screens:** [ ] typed API client [ ] Dashboard header + Cover Health [ ] DepotMap [ ] Exception queue + table [ ] Item panel [ ] Recent activity [ ] Items + Item detail [ ] Exceptions [ ] Forecasts [ ] Policy [ ] Proposals + decisions [ ] Agent runs graph [ ] Ask Bodham [ ] loading, empty and error states everywhere
 

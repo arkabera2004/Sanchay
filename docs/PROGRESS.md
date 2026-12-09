@@ -42,4 +42,8 @@ Phase 6 complete, pushed to main.
 Phase 7 complete, pushed to main.
 
 ## Phase 8 — API
-Resume point: FastAPI app in backend/sanchay/api/, all endpoints from Section 3.8 (health, summary, depots, items, item detail, exceptions, proposals + decision, runs, bodham), CORS from settings.cors_origins, API tests with httpx.
+- [x] All endpoints implemented and tested (30 tests passing total). Verified live with uvicorn against the golden item.
+Phase 8 complete, pushed to main.
+
+## Phase 9 — Screens
+Resume point: typed API client in frontend/lib/api.ts (NEXT_PUBLIC_API_URL, default http://localhost:8000 — note port 8000 was occupied by an unrelated local service during dev; README should mention trying another port if that happens), then wire each screen (Dashboard, Items, Item detail, Exceptions, Forecasts, Policy, Proposals, Agent runs, Ask Bodham) to real data, replacing the StubPage placeholders. Use the `run` skill/browser tooling to verify each screen renders real seeded data, not mocked.
