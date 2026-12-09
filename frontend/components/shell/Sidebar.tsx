@@ -4,7 +4,7 @@ import { SidebarItem } from "./SidebarItem";
 
 export function Sidebar() {
   return (
-    <aside className="flex h-screen w-16 shrink-0 flex-col items-center gap-6 border-r border-muted bg-container py-4">
+    <aside className="hidden md:flex h-screen w-16 shrink-0 flex-col items-center gap-6 border-r border-muted bg-container py-4">
       <SanchayMark size={28} />
       <nav className="flex flex-1 flex-col items-center gap-2">
         {NAV_ITEMS.map((item) => (

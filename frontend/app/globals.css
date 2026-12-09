@@ -332,6 +332,14 @@ body {
   font-family: Geist, Arial, Helvetica, sans-serif;
 }
 
+/* Visible keyboard focus ring, per Section 7.5 — never remove outline without replacing it.
+   Uses --text-primary (near-white) rather than --stroke-active: the latter is a 24%-opacity
+   white meant for subtle borders, too low-contrast to serve as the only focus signal. */
+:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 /* ==========================================================================
    SEMANTIC TYPE UTILITIES
    Components use only these — never raw font-size/line-height/family.

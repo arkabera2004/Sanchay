@@ -20,7 +20,7 @@ export default function ForecastsPage() {
   );
 
   return (
-    <div className="p-8 space-y-4">
+    <div className="px-4 py-6 md:p-8 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-display-page font-display text-primary">Forecasts</h1>
         <IllustrativeDataBadge />

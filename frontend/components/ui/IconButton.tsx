@@ -39,7 +39,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`inline-flex items-center justify-center rounded-lg transition-colors duration-150 outline-none ${sizeClasses[size]} ${variantClasses[variant]} ${className ?? ""}`}
+      className={`inline-flex items-center justify-center rounded-lg transition-colors duration-150 ${sizeClasses[size]} ${variantClasses[variant]} ${className ?? ""}`}
     >
       <AppIcon name={icon} size="md" />
     </button>

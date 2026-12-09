@@ -30,7 +30,7 @@ export default function BodhamPage() {
   }
 
   return (
-    <div className="p-8 space-y-4 flex flex-col h-full">
+    <div className="px-4 py-6 md:p-8 space-y-4 flex flex-col h-full">
       <div className="flex items-center justify-between">
         <h1 className="text-display-page font-display text-primary">Ask Bodham</h1>
         <IllustrativeDataBadge />
@@ -63,11 +63,12 @@ export default function BodhamPage() {
 
       <div className="flex gap-2">
         <input
+          aria-label="Ask Bodham a question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && ask()}
           placeholder="Ask about any item, exception, or proposal…"
-          className="flex-1 h-10 px-3 rounded-lg bg-action text-body-md text-primary placeholder:text-tertiary outline-none border border-transparent focus:border-active"
+          className="flex-1 h-10 px-3 rounded-lg bg-action text-body-md text-primary placeholder:text-tertiary outline-none border border-transparent focus-visible:border-active"
         />
         <Button onClick={ask} disabled={asking}>
           <AppIcon name="bodham" size="sm" />

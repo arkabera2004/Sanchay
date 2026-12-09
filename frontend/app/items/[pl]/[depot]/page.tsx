@@ -19,7 +19,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
 
   if (loading) {
     return (
-      <div className="p-8">
+      <div className="px-4 py-6 md:p-8">
         <Skeleton className="h-10 w-64 mb-4" />
         <Skeleton className="h-48 w-full" />
       </div>
@@ -28,7 +28,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
 
   if (error || !card) {
     return (
-      <div className="p-8">
+      <div className="px-4 py-6 md:p-8">
         <EmptyState icon="item" title="Not stocked here" description={`${pl} has no record at depot ${depot}.`} />
       </div>
     );
@@ -43,7 +43,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
   }
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="px-4 py-6 md:p-8 space-y-6">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-caption text-tertiary">Items / {card.item.pl_number}</p>
@@ -61,7 +61,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
         </StatusBadge>
       )}
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <MetricCard
           label="Demand"
           value={card.forecast ? `${card.forecast.p50.toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo` : "—"}

@@ -39,7 +39,7 @@ export default function RunsPage() {
   }
 
   return (
-    <div className="p-8 space-y-4">
+    <div className="px-4 py-6 md:p-8 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-display-page font-display text-primary">Agent runs</h1>
         <div className="flex gap-2">

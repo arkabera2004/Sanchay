@@ -30,14 +30,14 @@ export default function DashboardPage() {
 
   if (summaryError) {
     return (
-      <div className="p-8">
+      <div className="px-4 py-6 md:p-8">
         <EmptyState icon="info" title="Couldn't reach the API" description={summaryError} />
       </div>
     );
   }
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="px-4 py-6 md:p-8 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-caption text-tertiary">Home / Dashboard</p>

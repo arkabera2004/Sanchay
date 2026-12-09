@@ -17,7 +17,7 @@ export default function ItemsPage() {
   const { data: depots } = useApi(() => api.depots());
 
   return (
-    <div className="p-8 space-y-4">
+    <div className="px-4 py-6 md:p-8 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-display-page font-display text-primary">Items</h1>
         <IllustrativeDataBadge />
@@ -26,10 +26,11 @@ export default function ItemsPage() {
       <div className="relative max-w-sm">
         <AppIcon name="search" size="sm" className="absolute left-3 top-1/2 -translate-y-1/2 text-icon-tertiary" />
         <input
+          aria-label="Search items by PL number or description"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by PL number or description"
-          className="w-full h-9 pl-9 pr-3 rounded-lg bg-action text-body-md text-primary placeholder:text-tertiary outline-none border border-transparent focus:border-active"
+          className="w-full h-9 pl-9 pr-3 rounded-lg bg-action text-body-md text-primary placeholder:text-tertiary outline-none border border-transparent focus-visible:border-active"
         />
       </div>
 
