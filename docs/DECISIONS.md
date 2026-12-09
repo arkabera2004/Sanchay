@@ -17,6 +17,11 @@
 - **Read Vakyam's `src/styles/tokens.css` directly** rather than relying only on the master prompt's Section 4.1 hex table. The two don't match (e.g. master prompt's red-300 is `#FF969B`, Vakyam's actual red-300 is `#fca5a5` — a standard Tailwind-style ramp, not the brief's more saturated custom one). Per the prompt's own conflict rule, Vakyam's real code wins on this visual question, so Sanchay's reference/semantic token values are copied exactly from Vakyam's actual CSS, not the written brief.
 - Vakyam's tokens.css already contains a `:root.light` override block (despite the reconnaissance agent not finding `next-themes` wired up). Not ported yet — Sanchay stays dark-mode-only for now per the master prompt's "structure for light later" guidance; the light values are documented here for when that's picked up.
 
+## Phase 3
+
+- **Icon fallbacks**: Font Awesome's free tier only ships regular (outline) glyphs for a small set (bell, calendar, circle-question, circle-play, cloud, envelope, file-lines, map, pen-to-square, trash-can). Every other concept in the registry falls back to solid at the same optical size, per the design spec's own fallback rule.
+- **"policy" icon deviation**: the brief lists both "dashboard" and "policy" as a gauge icon. Since dashboard already uses `faGaugeHigh`, policy uses `faSliders` instead to keep one-concept-per-icon.
+
 ## Workarounds
 
 (none yet)

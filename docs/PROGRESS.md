@@ -21,4 +21,8 @@ Phase 1 complete, pushed to main.
 Phase 2 complete, pushed to main.
 
 ## Phase 3 — Icons
-Resume point: Font Awesome setup (npm packages), typed icon registry (lib/icons.ts), AppIcon, IconButton, Tooltip components.
+- [x] Installed Font Awesome packages, built lib/icons.ts registry (nav/action/direction/system/domain), AppIcon/IconButton/Tooltip. Verified rendering in Chrome.
+Phase 3 complete, pushed to main.
+
+## Phase 4 — Shell
+Resume point: AppShell, SidebarItem (36-40px round buttons, Section 7.1 spec since Vakyam's dark side has no sidebar), Sidebar + abstract logo mark, routing stubs for all 9 screens, visual pass.

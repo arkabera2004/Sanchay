@@ -6,7 +6,7 @@
 
 **Phase 2 — Typography:** [x] load Michroma + Geist [x] type scale tokens [x] semantic type utilities [x] global base styles
 
-**Phase 3 — Icons:** [ ] Font Awesome setup [ ] typed registry [ ] AppIcon [ ] IconButton [ ] Tooltip
+**Phase 3 — Icons:** [x] Font Awesome setup [x] typed registry [x] AppIcon [x] IconButton [x] Tooltip
 
 **Phase 4 — Shell:** [ ] AppShell [ ] SidebarItem [ ] Sidebar + logo [ ] routing for all screens (empty pages) [ ] visual pass vs Vakyam
 
