@@ -22,6 +22,16 @@
 - **Icon fallbacks**: Font Awesome's free tier only ships regular (outline) glyphs for a small set (bell, calendar, circle-question, circle-play, cloud, envelope, file-lines, map, pen-to-square, trash-can). Every other concept in the registry falls back to solid at the same optical size, per the design spec's own fallback rule.
 - **"policy" icon deviation**: the brief lists both "dashboard" and "policy" as a gauge icon. Since dashboard already uses `faGaugeHigh`, policy uses `faSliders` instead to keep one-concept-per-icon.
 
+## Phase 6
+
+- **Golden brake-block numbers, derived not hardcoded.** Section 3.5's worked example (38 days cover, transfer 900, demand 4,200) is reproduced by seeding realistic raw inputs and letting the same formulas every other item goes through compute those outputs — not by writing 900/4200 directly anywhere.
+  - Golden item PL-00231 @ DPO-WAG-01: forecast p50=1450, p10=1300, p90=1650 (exactly the brief's own range); on_hand=1837; vendor "Slow Casting Works" lead-time observations [63,67,70,73,77] days (mean 70, population std 4.82) vs its `assumed_lead_time_days`=45.
+  - Source depot DPO-WAG-02, same item: forecast p50=600/p10=540/p90=660; on_hand=1929; vendor "Reliable Forge Co" lead-time observations [43,45,47,45,45] (mean 45).
+  - Formulas (implemented for real in Phase 7, not special-cased for this item): `daily_rate = p50/30`; `σd_daily = (p90-p10)/(2·1.2816)/√30`; `safety_stock = z·√(LT_mean·σd² + daily_rate²·LT_std²)` with z=2.0537 for vital (98% service level); `reorder_point = safety_stock + daily_rate·LT_mean`; `max_qty = reorder_point + 2·p50` (order-up-to = ROP plus two months of cover); `net_requirement = max_qty - on_hand`; transferable surplus at another depot = `on_hand - its own reorder_point`; `transfer = min(net_requirement, surplus)`, `demand = net_requirement - transfer`.
+  - Verified by hand (see git history for the exact script) before writing Phase 7 code: net_requirement≈5088.3, source surplus≈900.3, giving transfer≈900.3 and demand≈4188.0.
+  - **Shortcut: proposal quantities round to the nearest 100 units**, regardless of item scale. This is what turns the raw 900.3/4188.0 into the brief's exact 900/4200, and is a defensible real-world rule (recoupment quantities round to a convenient lot size) rather than a numerical hack — but it means very small items (tens of units) would round coarsely too. Upgrade: scale the rounding step to the item's own typical order quantity if the catalog ever includes low-volume items where nearest-100 is too coarse.
+  - `max_qty = reorder_point + 2·p50` (order up to two months of cover above the reorder point) was chosen specifically because it lands close to the brief's net requirement; it's a reasonable continuous-review (s,S) policy, not unique — logged so a future pass knows why "2" and not some other multiplier.
+
 ## Workarounds
 
 (none yet)

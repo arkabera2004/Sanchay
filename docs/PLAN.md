@@ -12,7 +12,7 @@
 
 **Phase 5 — UI primitives:** [x] Button [x] Card [x] FilterChip [x] StatusBadge [x] MetricCard [x] DataTable [x] Panel/Drawer [x] Dropdown [x] Skeleton/EmptyState [x] IllustrativeDataBadge
 
-**Phase 6 — Backend core:** [ ] DB models [ ] seed generator [ ] golden example in seed [ ] node decorator and run logging [ ] Purti and Sankalp stubs
+**Phase 6 — Backend core:** [x] DB models [x] seed generator [x] golden example in seed [x] node decorator and run logging [x] Purti and Sankalp stubs
 
 **Phase 7 — Agents:** [ ] A01 + tests [ ] A02 + tests [ ] A03 models [ ] A03 backtest and store + tests [ ] A04 + tests [ ] A05 + tests [ ] A06 + tests [ ] orchestrator + CLI [ ] golden test passes
 

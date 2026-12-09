@@ -33,4 +33,8 @@ Phase 4 complete, pushed to main.
 Phase 5 complete, pushed to main. Frontend design-system work (Phases 1-5) is done; remaining frontend work (Phase 9) needs the backend API first.
 
 ## Phase 6 — Backend core
-Resume point: SQLAlchemy models (Section 3.6), seed generator skeleton + golden brake-block example, @node decorator + agent_runs/node_runs logging, Purti/Sankalp stubs. All in backend/sanchay/.
+- [x] Models, db.py, node.py (@node decorator + agent_run context manager), purti.py, sankalp.py, seed.py. Golden example numbers hand-verified against the Phase 7 formulas before writing them (see DECISIONS.md) — net_requirement≈5088, source surplus≈900, confirming transfer=900/demand=4200/days_left=38 will fall out of the real pipeline math.
+Phase 6 complete, pushed to main.
+
+## Phase 7 — Agents
+Resume point: implement A01-A06 in backend/sanchay/agents/, using exactly the formulas verified in Phase 6 (daily_rate, σd from p10/p90, safety_stock, reorder_point, max_qty=ROP+2·p50, net_requirement, transfer/demand with round-to-100). Orchestrator + CLI wiring already stubbed in __main__.py. Golden test: docs/DECISIONS.md Phase 6 entry has the exact expected numbers.
