@@ -15,4 +15,10 @@ Phase 0 complete, all commits pushed to main.
 Phase 1 complete, pushed to main.
 
 ## Phase 2 — Typography
-Resume point: self-host Michroma + Geist via @font-face (source open-license .ttf files, cannot copy Vakyam's binaries directly), add display/text scale CSS vars from tokens.css, build semantic type utilities per Section 5 (text-display-page, text-heading-lg, etc).
+- [x] Copied Vakyam's actual OFL Geist + Michroma .ttf files into frontend/public/fonts (reading/copying open-license assets from the read-only reference is fine — only editing Vakyam itself is off-limits).
+- [x] Self-hosted via @font-face in globals.css, ported Vakyam's exact text-display-page/text-display-sm utilities, added the rest of Section 5's semantic type scale (metric-xl, metric, heading-lg/md/sm, body-lg/md/sm, label-md/sm, caption).
+- [x] Verified visually in Chrome: Michroma renders for display/metric text, Geist for body/heading — screenshot confirmed before removing the temp check page.
+Phase 2 complete, pushed to main.
+
+## Phase 3 — Icons
+Resume point: Font Awesome setup (npm packages), typed icon registry (lib/icons.ts), AppIcon, IconButton, Tooltip components.

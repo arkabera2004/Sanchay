@@ -4,7 +4,7 @@
 
 **Phase 1 — Color tokens:** [x] reference palette [x] semantic tokens [x] Tailwind utility exposure [x] token demo check (temporary, removed after)
 
-**Phase 2 — Typography:** [ ] load Michroma + Geist [ ] type scale tokens [ ] semantic type utilities [ ] global base styles
+**Phase 2 — Typography:** [x] load Michroma + Geist [x] type scale tokens [x] semantic type utilities [x] global base styles
 
 **Phase 3 — Icons:** [ ] Font Awesome setup [ ] typed registry [ ] AppIcon [ ] IconButton [ ] Tooltip
 
