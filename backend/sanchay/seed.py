@@ -186,7 +186,17 @@ def seed() -> None:
                 inject_fault=inject_fault,
             )
             daily_rate = (sum(qty_rows) / len(qty_rows) / 30) if qty_rows else base_monthly / 30
-            cover_days = random.uniform(15, 160)
+            # Mixed distribution so most item-depots end up comfortably stocked (Cover
+            # Health lands ~85-92%), a small warning band, and a genuine minority of
+            # critical ones (<5%) — a flat uniform(15, 160) put ~half the catalog below
+            # a typical reorder point, which isn't realistic for a healthy network.
+            roll = random.random()
+            if roll < 0.90:
+                cover_days = random.uniform(110, 240)
+            elif roll < 0.97:
+                cover_days = random.uniform(55, 100)
+            else:
+                cover_days = random.uniform(8, 35)
             session.add(
                 StockPosition(
                     item_id=item.id,

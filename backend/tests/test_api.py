@@ -23,6 +23,13 @@ def test_summary_has_counts():
     assert body["healthy_count"] + body["warning_count"] + body["critical_count"] == body["total_count"]
 
 
+def test_summary_realistic_cover_health():
+    """Seed realism target: Cover Health ~85-92%, critical items under 5%."""
+    body = client.get("/summary").json()
+    assert 85 <= body["cover_health_pct"] <= 92
+    assert body["critical_count"] / body["total_count"] < 0.05
+
+
 def test_depots_list():
     body = client.get("/depots").json()
     assert len(body) == 8

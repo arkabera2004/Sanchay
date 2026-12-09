@@ -66,6 +66,14 @@ Requested fix: the `MONTHS_BUFFER=2.09` constant and the flat round-to-nearest-1
 
 **Conclusion: it can't be re-derived to hit 4,200 exactly** without reintroducing some form of hand-tuned fudge factor (a non-round `review_period_months`, a non-"pallets of 100" lot size, or similar) — exactly what this fix is removing. `days_left == 38` and `transfer == 900` are robust (the seed's `on_hand` sits centrally in the bucket that rounds to each, with real margin on both sides) and stay as exact assertions. `test_golden_brake_block.py` now asserts the demand leg as a range (`3800 <= demand <= 4300`, comfortably covering the real ~4,100 output with room for minor future drift in the seed noise or the statsforecast fit) instead of pinning an exact number that was never a property of the formulas to begin with. The forecast range assertion (`1300 <= p50 <= 1650`) was already range-based and is unaffected.
 
+## Post-release: seed realism (Cover Health target)
+
+The general catalog's `StockPosition.on_hand` was generated from a flat `cover_days = random.uniform(15, 160)`, independent of each item's actual computed reorder point. That put roughly half the catalog below its own reorder point — unrealistic for a network that's supposedly mostly healthy, and the summary showed Cover Health around 58% with ~25% of items critical.
+
+Replaced the flat distribution with a mixed one in `seed.py`: 90% of item-depots sample `cover_days` from `[110, 240]` (comfortably stocked), 7% from `[55, 100]` (borderline), 3% from `[8, 35]` (genuinely low). Verified empirically against the real pipeline (not guessed): landed at **88.8% healthy, 4.5% critical** — inside the requested 85-92%/under-5% bands. Added `test_summary_realistic_cover_health` to catch regressions if the seed is tuned again later.
+
+DepotMap's dots were already colored by each depot's worst-exception status (critical > warning > healthy) — no code change needed there. Checked the resulting map after retuning: all 8 depots still show a red dot, because even at ~4.5% critical, 14 critical exceptions spread across 8 depots (each stocking ~35-45 items) make at least one critical item per depot likely by pure pigeonhole — not a bug, just a property of "a depot is only as healthy as its worst item" at this catalog size.
+
 ## Workarounds
 
 (none yet)
