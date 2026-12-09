@@ -42,6 +42,8 @@ export interface ExceptionRow {
   reason: string;
   priority: "critical" | "warning" | "info";
   status: string;
+  officer: string;
+  created_at: string;
 }
 
 export interface ProposalScenarioOption {
@@ -163,7 +165,7 @@ export const api = {
   },
   itemCard: (pl: string, depotCode: string) => request<ItemCard>(`/items/${pl}/depots/${depotCode}`),
   depotsForItem: (pl: string) => request<ItemDepotStock[]>(`/items/${pl}/depots`),
-  exceptions: (params: { status?: string; priority?: string } = {}) => {
+  exceptions: (params: { status?: string; priority?: string; search?: string; today?: boolean } = {}) => {
     const qs = new URLSearchParams(params as Record<string, string>).toString();
     return request<ExceptionRow[]>(`/exceptions${qs ? `?${qs}` : ""}`);
   },

@@ -200,20 +200,57 @@ def item_card(pl: str, depot_code: str, db: Session = Depends(get_db)) -> ItemCa
     )
 
 
+# Illustrative stand-in for real officer assignment — one named officer per zone.
+OFFICER_BY_ZONE = {
+    "Central": "R. Sharma",
+    "Western": "A. Patil",
+    "Eastern": "S. Banerjee",
+    "Northern": "K. Singh",
+    "Southern": "M. Reddy",
+}
+
+
+def _officer_for(zone: str) -> str:
+    return OFFICER_BY_ZONE.get(zone, "Stores Officer")
+
+
 @app.get("/exceptions", response_model=list[ExceptionOut])
 def list_exceptions(
     status: str | None = None,
     priority: str | None = None,
+    search: str | None = None,
+    today: bool = False,
     db: Session = Depends(get_db),
-) -> list[Exception_]:
+) -> list[ExceptionOut]:
     query = db.query(Exception_)
     if status:
         query = query.filter(Exception_.status == status)
     if priority:
         query = query.filter(Exception_.priority == priority)
-    priority_rank = {"critical": 0, "warning": 1, "info": 2}
+    if today:
+        # created_at is stored as naive UTC (see models._utcnow); compare against UTC
+        # midnight, not local midnight, or this misses/over-includes rows near the
+        # boundary whenever the server's local timezone isn't UTC.
+        utc_today = dt.datetime.now(dt.UTC).date()
+        query = query.filter(Exception_.created_at >= dt.datetime.combine(utc_today, dt.time.min))
     rows = query.all()
-    return sorted(rows, key=lambda e: (priority_rank.get(e.priority, 3), e.days_left))
+
+    if search:
+        needle = search.lower()
+        rows = [e for e in rows if needle in e.item.pl_number.lower() or needle in e.item.description.lower()]
+
+    priority_rank = {"critical": 0, "warning": 1, "info": 2}
+    rows.sort(key=lambda e: (priority_rank.get(e.priority, 3), e.days_left))
+    return [
+        ExceptionOut(
+            id=e.id, item=e.item, depot=e.depot, days_left=e.days_left, reason=e.reason,
+            priority=e.priority, status=e.status, officer=_officer_for(e.depot.zone),
+            # created_at is stored naive but is actually UTC (models._utcnow); attach
+            # tzinfo so clients parse it as the correct instant, not local wall-clock.
+            created_at=e.created_at.replace(tzinfo=dt.UTC),
+        )
+        for e in rows
+    ]
 
 
 @app.get("/forecasts", response_model=list[ForecastListRow])

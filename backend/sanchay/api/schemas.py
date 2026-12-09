@@ -57,6 +57,8 @@ class ExceptionOut(BaseModel):
     reason: str
     priority: str
     status: str
+    officer: str
+    created_at: dt.datetime
 
     model_config = {"from_attributes": True}
 

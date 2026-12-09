@@ -77,6 +77,25 @@ def test_exceptions_list():
     assert all(e["priority"] == "critical" for e in body)
 
 
+def test_exceptions_have_officer_and_created_at():
+    body = client.get("/exceptions").json()
+    assert body
+    assert all(e["officer"] for e in body)
+    assert all(e["created_at"] for e in body)
+
+
+def test_exceptions_today_filter():
+    all_rows = client.get("/exceptions").json()
+    today_rows = client.get("/exceptions", params={"today": "true"}).json()
+    assert len(today_rows) == len(all_rows)  # seeded exceptions were all just raised
+
+
+def test_exceptions_search():
+    body = client.get("/exceptions", params={"search": "brake"}).json()
+    assert body
+    assert all("brake" in e["item"].get("description", "").lower() for e in body)
+
+
 def test_proposals_decision_flow():
     proposals = client.get("/proposals").json()
     target = next(p for p in proposals if p["status"] == "pending")
