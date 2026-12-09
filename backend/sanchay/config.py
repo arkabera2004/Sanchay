@@ -1,0 +1,13 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "sqlite:///./sanchay.db"
+    anthropic_api_key: str | None = None
+    cors_origins: list[str] = ["http://localhost:3000"]
+    demand_proposal_write_enabled: bool = False  # Phase 2 feature flag; read-only by default
+
+
+settings = Settings()
