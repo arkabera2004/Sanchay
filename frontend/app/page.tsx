@@ -67,7 +67,10 @@ export default function DashboardPage() {
           ) : (
             <>
               <p className="text-label-sm text-tertiary">Cover Health</p>
-              <p className="text-display-metric font-display text-primary mt-1">{summary.cover_health_pct}%</p>
+              <p className="text-display-metric font-display text-primary mt-1">
+                {summary.cover_health_pct}
+                <span className="font-sans">%</span>
+              </p>
               <div className="mt-3">
                 <SegmentBar
                   segments={[
