@@ -8,7 +8,7 @@
 
 **Phase 3 — Icons:** [x] Font Awesome setup [x] typed registry [x] AppIcon [x] IconButton [x] Tooltip
 
-**Phase 4 — Shell:** [ ] AppShell [ ] SidebarItem [ ] Sidebar + logo [ ] routing for all screens (empty pages) [ ] visual pass vs Vakyam
+**Phase 4 — Shell:** [x] AppShell [x] SidebarItem [x] Sidebar + logo [x] routing for all screens (empty pages) [x] visual pass vs Vakyam
 
 **Phase 5 — UI primitives:** [ ] Button [ ] Card [ ] FilterChip [ ] StatusBadge [ ] MetricCard [ ] DataTable [ ] Panel/Drawer [ ] Dropdown [ ] Skeleton/EmptyState [ ] IllustrativeDataBadge
 

@@ -25,4 +25,8 @@ Phase 2 complete, pushed to main.
 Phase 3 complete, pushed to main.
 
 ## Phase 4 — Shell
-Resume point: AppShell, SidebarItem (36-40px round buttons, Section 7.1 spec since Vakyam's dark side has no sidebar), Sidebar + abstract logo mark, routing stubs for all 9 screens, visual pass.
+- [x] AppShell + dark icon-only Sidebar (64px, 36px round buttons) wired into root layout; abstract SanchayMark logo (own geometric mark, not a copy of Vakyam's actual Wayam brand image); stub pages for all 9 screens + item detail dynamic route. Verified route switching and active state in Chrome.
+Phase 4 complete, pushed to main.
+
+## Phase 5 — UI primitives
+Resume point: Button, Card, FilterChip, StatusBadge, MetricCard, DataTable primitives, Panel/Drawer, Dropdown, Skeleton/EmptyState, IllustrativeDataBadge — all in frontend/components/ui/.
