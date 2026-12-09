@@ -1,0 +1,26 @@
+# Node / frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env
+frontend/.env.local
+frontend/npm-debug.log*
+
+# Python / backend
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.egg-info/
+backend/.pytest_cache/
+backend/.ruff_cache/
+backend/*.db
+backend/.env
+
+# General
+.DS_Store
+*.log
+docs/screenshots/*.png
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
