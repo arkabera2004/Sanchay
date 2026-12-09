@@ -17,6 +17,7 @@ from sanchay.api.schemas import (
     ExceptionOut,
     ForecastListRow,
     ItemCardOut,
+    ItemDepotStock,
     ItemOut,
     NodeRunOut,
     PolicyListRow,
@@ -37,6 +38,7 @@ from sanchay.models import (
     NodeRun,
     Policy,
     Proposal,
+    StockPosition,
 )
 from sanchay.orchestrator import run_daily, run_weekly
 from sanchay.queries import latest_stock_positions
@@ -100,6 +102,54 @@ def list_items(
     if criticality:
         query = query.filter(Item.criticality == criticality)
     return query.order_by(Item.pl_number).all()
+
+
+@app.get("/items/{pl}/depots", response_model=list[ItemDepotStock])
+def depots_for_item(pl: str, db: Session = Depends(get_db)) -> list[ItemDepotStock]:
+    """The depots that stock this item, worst cover first."""
+    item = db.query(Item).filter_by(pl_number=pl).one_or_none()
+    if not item:
+        raise HTTPException(status_code=404, detail="item not found")
+
+    stock_positions = db.query(StockPosition).filter_by(item_id=item.id).all()
+    depot_ids = {sp.depot_id for sp in stock_positions}
+    if not depot_ids:
+        return []
+
+    depots_by_id = {d.id: d for d in db.query(Depot).filter(Depot.id.in_(depot_ids)).all()}
+    on_hand_by_depot = {key[1]: v for key, v in latest_stock_positions(db).items() if key[0] == item.id}
+    policies_by_depot = {p.depot_id: p for p in db.query(Policy).filter_by(item_id=item.id).all()}
+
+    # Keep only the most recent forecast per depot.
+    seen = set()
+    latest_forecast_by_depot = {}
+    for f in db.query(Forecast).filter_by(item_id=item.id).order_by(Forecast.month.desc()).all():
+        if f.depot_id not in seen:
+            latest_forecast_by_depot[f.depot_id] = f
+            seen.add(f.depot_id)
+
+    rows = []
+    for depot_id in depot_ids:
+        depot = depots_by_id[depot_id]
+        on_hand = on_hand_by_depot.get(depot_id)
+        forecast = latest_forecast_by_depot.get(depot_id)
+        policy = policies_by_depot.get(depot_id)
+        days_left = round(on_hand / (forecast.p50 / 30)) if on_hand is not None and forecast and forecast.p50 else None
+
+        if policy is None or on_hand is None:
+            status = "unknown"
+        elif on_hand < policy.reorder_point * 0.6:
+            status = "critical"
+        elif on_hand < policy.reorder_point:
+            status = "warning"
+        else:
+            status = "healthy"
+
+        rows.append(ItemDepotStock(depot=depot, on_hand=on_hand, days_left=days_left, status=status))
+
+    status_rank = {"critical": 0, "warning": 1, "unknown": 2, "healthy": 3}
+    rows.sort(key=lambda r: (status_rank.get(r.status, 4), r.days_left if r.days_left is not None else 10**9))
+    return rows
 
 
 @app.get("/items/{pl}/depots/{depot_code}", response_model=ItemCardOut)

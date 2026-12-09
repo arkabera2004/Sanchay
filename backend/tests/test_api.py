@@ -45,6 +45,20 @@ def test_item_card_404():
     assert client.get("/items/PL-NOPE/depots/DPO-WAG-01").status_code == 404
 
 
+def test_depots_for_item_golden():
+    body = client.get("/items/PL-00231/depots").json()
+    codes = {row["depot"]["code"] for row in body}
+    assert codes == {"DPO-WAG-01", "DPO-WAG-02"}
+    # The depot below its reorder point (the golden critical example) sorts first.
+    assert body[0]["depot"]["code"] == "DPO-WAG-01"
+    assert body[0]["status"] == "critical"
+    assert body[0]["days_left"] == 38
+
+
+def test_depots_for_item_404():
+    assert client.get("/items/PL-NOPE/depots").status_code == 404
+
+
 def test_forecasts_list():
     body = client.get("/forecasts").json()
     assert len(body) > 0

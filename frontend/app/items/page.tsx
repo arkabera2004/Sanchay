@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Card } from "@/components/ui/Card";
@@ -10,11 +9,11 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { ItemRowLink } from "@/components/items/ItemRowLink";
 
 export default function ItemsPage() {
   const [search, setSearch] = useState("");
   const { data: items, loading, error } = useApi(() => api.items(search ? { search } : {}), [search]);
-  const { data: depots } = useApi(() => api.depots());
 
   return (
     <div className="px-4 py-6 md:p-8 space-y-4">
@@ -55,9 +54,7 @@ export default function ItemsPage() {
               {items.map((item) => (
                 <tr key={item.id} className="hover:bg-action">
                   <Td className="text-primary font-display">
-                    <Link href={`/items/${item.pl_number}/${depots?.[0]?.code ?? ""}`} className="hover:underline">
-                      {item.pl_number}
-                    </Link>
+                    <ItemRowLink plNumber={item.pl_number} />
                   </Td>
                   <Td>{item.description}</Td>
                   <Td className="text-tertiary">{item.category}</Td>

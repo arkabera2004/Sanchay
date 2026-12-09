@@ -34,6 +34,13 @@ class ItemListRow(BaseModel):
     worst_status: str
 
 
+class ItemDepotStock(BaseModel):
+    depot: DepotOut
+    on_hand: float | None
+    days_left: int | None
+    status: str  # critical | warning | healthy | unknown (no forecast/policy yet)
+
+
 class SummaryOut(BaseModel):
     cover_health_pct: float
     healthy_count: int

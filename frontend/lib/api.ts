@@ -19,6 +19,13 @@ export interface Item {
   unit: string;
 }
 
+export interface ItemDepotStock {
+  depot: Depot;
+  on_hand: number | null;
+  days_left: number | null;
+  status: "critical" | "warning" | "healthy" | "unknown";
+}
+
 export interface Summary {
   cover_health_pct: number;
   healthy_count: number;
@@ -155,6 +162,7 @@ export const api = {
     return request<Item[]>(`/items${qs ? `?${qs}` : ""}`);
   },
   itemCard: (pl: string, depotCode: string) => request<ItemCard>(`/items/${pl}/depots/${depotCode}`),
+  depotsForItem: (pl: string) => request<ItemDepotStock[]>(`/items/${pl}/depots`),
   exceptions: (params: { status?: string; priority?: string } = {}) => {
     const qs = new URLSearchParams(params as Record<string, string>).toString();
     return request<ExceptionRow[]>(`/exceptions${qs ? `?${qs}` : ""}`);
