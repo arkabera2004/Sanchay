@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid
 
 from sanchay.agents import a01_intake, a02_profiler, a03_forecaster, a04_policy, a05_cover, a06_recoupment
 from sanchay.db import get_session
 from sanchay.models import Issue, Item, Proposal
 from sanchay.node import agent_run, current_run_id
+from sanchay.queries import latest_stock_positions
 
 
 def run_weekly() -> str:
@@ -71,19 +71,6 @@ def _run_cover(session, forecasts, policies):
 
 
 def _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key) -> list[Proposal]:
-    on_hand_by_key = {(p.item_id, p.depot_id): v for (p, v) in _current_stock(session)}
+    on_hand_by_key = latest_stock_positions(session)
     with agent_run("Agent 06", "daily"):
         return a06_recoupment.run(session, exceptions, policies, on_hand_by_key, surplus_by_key, days_left_by_key)
-
-
-def _current_stock(session):
-    from sanchay.models import StockPosition
-
-    today = dt.date.today()
-    positions = session.query(StockPosition).filter(StockPosition.date <= today).all()
-    latest = {}
-    for p in positions:
-        key = (p.item_id, p.depot_id)
-        if key not in latest or p.date > latest[key].date:
-            latest[key] = p
-    return [(p, p.on_hand) for p in latest.values()]

@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import datetime as dt
+
+from pydantic import BaseModel
+
+
+class DepotOut(BaseModel):
+    id: int
+    code: str
+    name: str
+    zone: str
+    type: str
+    lat: float
+    lng: float
+
+    model_config = {"from_attributes": True}
+
+
+class ItemOut(BaseModel):
+    id: int
+    pl_number: str
+    description: str
+    category: str
+    criticality: str
+    unit: str
+
+    model_config = {"from_attributes": True}
+
+
+class ItemListRow(BaseModel):
+    item: ItemOut
+    depot_count: int
+    worst_status: str
+
+
+class SummaryOut(BaseModel):
+    cover_health_pct: float
+    healthy_count: int
+    warning_count: int
+    critical_count: int
+    total_count: int
+
+
+class ExceptionOut(BaseModel):
+    id: int
+    item: ItemOut
+    depot: DepotOut
+    days_left: float
+    reason: str
+    priority: str
+    status: str
+
+    model_config = {"from_attributes": True}
+
+
+class ProposalOut(BaseModel):
+    id: int
+    type: str
+    item: ItemOut
+    depot: DepotOut
+    qty: float
+    land_by: dt.date
+    source_depot: DepotOut | None
+    reasons: str
+    sources: str
+    scenarios: dict
+    status: str
+    officer_decision: str | None
+
+    model_config = {"from_attributes": True}
+
+
+class DecisionIn(BaseModel):
+    decision: str  # approve | change | reject
+    note: str | None = None
+
+
+class ItemCardOut(BaseModel):
+    item: ItemOut
+    depot: DepotOut
+    on_hand: float | None
+    forecast: dict | None
+    policy: dict | None
+    days_left: int | None
+    proposals: list[ProposalOut]
+    aac_on_record: float | None
+    sources: list[str]
+
+
+class NodeRunOut(BaseModel):
+    id: int
+    agent: str
+    node: str
+    status: str
+    started_at: dt.datetime
+    ended_at: dt.datetime | None
+    rows_in: int
+    rows_out: int
+    notes: str
+
+    model_config = {"from_attributes": True}
+
+
+class RunOut(BaseModel):
+    run_id: str
+    agents: list[dict]
+
+
+class BodhamAskIn(BaseModel):
+    question: str
+
+
+class BodhamAskOut(BaseModel):
+    answer: str
+    record_refs: list[dict]

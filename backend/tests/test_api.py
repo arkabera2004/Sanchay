@@ -1,0 +1,74 @@
+from fastapi.testclient import TestClient
+
+from sanchay.api.main import app
+from sanchay.orchestrator import run_weekly
+from sanchay.seed import seed
+
+
+def setup_module():
+    seed()
+    run_weekly()
+
+
+client = TestClient(app)
+
+
+def test_health():
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_summary_has_counts():
+    body = client.get("/summary").json()
+    assert body["total_count"] > 0
+    assert body["healthy_count"] + body["warning_count"] + body["critical_count"] == body["total_count"]
+
+
+def test_depots_list():
+    body = client.get("/depots").json()
+    assert len(body) == 8
+    assert any(d["code"] == "DPO-WAG-01" for d in body)
+
+
+def test_items_search():
+    body = client.get("/items", params={"search": "brake"}).json()
+    assert any(i["pl_number"] == "PL-00231" for i in body)
+
+
+def test_item_card_golden():
+    body = client.get("/items/PL-00231/depots/DPO-WAG-01").json()
+    assert body["days_left"] == 38
+    assert body["forecast"]["p50"] > 0
+    assert len(body["proposals"]) == 2
+
+
+def test_item_card_404():
+    assert client.get("/items/PL-NOPE/depots/DPO-WAG-01").status_code == 404
+
+
+def test_exceptions_list():
+    body = client.get("/exceptions", params={"priority": "critical"}).json()
+    assert all(e["priority"] == "critical" for e in body)
+
+
+def test_proposals_decision_flow():
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    resp = client.post(f"/proposals/{target['id']}/decision", json={"decision": "approve", "note": "ok"})
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "approved"
+
+
+def test_runs_list_and_detail():
+    runs = client.get("/runs").json()
+    assert len(runs) >= 1
+    run_id = runs[0]["run_id"]
+    detail = client.get(f"/runs/{run_id}").json()
+    assert len(detail) > 0
+
+
+def test_bodham_ask_without_key():
+    resp = client.post("/bodham/ask", json={"question": "What's going on with PL-00231?"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert "PL-00231" in body["answer"]
+    assert body["record_refs"]

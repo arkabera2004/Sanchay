@@ -1,0 +1,237 @@
+"""FastAPI app — Section 3.8 endpoints."""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Generator
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+
+from sanchay.api.schemas import (
+    BodhamAskIn,
+    BodhamAskOut,
+    DecisionIn,
+    DepotOut,
+    ExceptionOut,
+    ItemCardOut,
+    ItemOut,
+    NodeRunOut,
+    ProposalOut,
+    SummaryOut,
+)
+from sanchay.config import settings
+from sanchay.db import get_session as _get_session
+from sanchay.models import (
+    AacRecord,
+    AgentRun,
+    AuditLog,
+    Depot,
+    Exception_,
+    Forecast,
+    Item,
+    ItemProfile,
+    NodeRun,
+    Policy,
+    Proposal,
+)
+from sanchay.orchestrator import run_daily, run_weekly
+from sanchay.queries import latest_stock_positions
+
+app = FastAPI(title="Sanchay API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def get_db() -> Generator[Session, None, None]:
+    session = _get_session()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.get("/summary", response_model=SummaryOut)
+def summary(db: Session = Depends(get_db)) -> SummaryOut:
+    policies = db.query(Policy).all()
+    on_hand = latest_stock_positions(db)
+    healthy = warning = critical = 0
+    for p in policies:
+        key = (p.item_id, p.depot_id)
+        stock = on_hand.get(key, 0.0)
+        if stock >= p.reorder_point:
+            healthy += 1
+        elif stock >= p.reorder_point * 0.6:
+            warning += 1
+        else:
+            critical += 1
+    total = healthy + warning + critical
+    pct = round(100 * healthy / total, 1) if total else 0.0
+    return SummaryOut(cover_health_pct=pct, healthy_count=healthy, warning_count=warning, critical_count=critical, total_count=total)
+
+
+@app.get("/depots", response_model=list[DepotOut])
+def list_depots(db: Session = Depends(get_db)) -> list[Depot]:
+    return db.query(Depot).all()
+
+
+@app.get("/items", response_model=list[ItemOut])
+def list_items(
+    search: str | None = None,
+    criticality: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[Item]:
+    query = db.query(Item)
+    if search:
+        like = f"%{search}%"
+        query = query.filter((Item.pl_number.ilike(like)) | (Item.description.ilike(like)))
+    if criticality:
+        query = query.filter(Item.criticality == criticality)
+    return query.order_by(Item.pl_number).all()
+
+
+@app.get("/items/{pl}/depots/{depot_code}", response_model=ItemCardOut)
+def item_card(pl: str, depot_code: str, db: Session = Depends(get_db)) -> ItemCardOut:
+    item = db.query(Item).filter_by(pl_number=pl).one_or_none()
+    depot = db.query(Depot).filter_by(code=depot_code).one_or_none()
+    if not item or not depot:
+        raise HTTPException(status_code=404, detail="item or depot not found")
+
+    key = (item.id, depot.id)
+    on_hand = latest_stock_positions(db).get(key)
+    forecast = db.query(Forecast).filter_by(item_id=item.id, depot_id=depot.id).order_by(Forecast.month.desc()).first()
+    policy = db.query(Policy).filter_by(item_id=item.id, depot_id=depot.id).one_or_none()
+    proposals = db.query(Proposal).filter_by(item_id=item.id, depot_id=depot.id, status="pending").all()
+    aac = db.query(AacRecord).filter_by(item_id=item.id, depot_id=depot.id).order_by(AacRecord.year.desc()).first()
+    profile = db.query(ItemProfile).filter_by(item_id=item.id, depot_id=depot.id).one_or_none()
+
+    days_left = round(on_hand / (forecast.p50 / 30)) if on_hand is not None and forecast and forecast.p50 else None
+
+    forecast_out = (
+        {"p50": forecast.p50, "p10": forecast.p10, "p90": forecast.p90, "model": forecast.model, "confidence": forecast.confidence}
+        if forecast
+        else None
+    )
+    policy_out = (
+        {
+            "service_level": policy.service_level,
+            "safety_stock": policy.safety_stock,
+            "reorder_point": policy.reorder_point,
+            "max_qty": policy.max_qty,
+            "proposed_aac": policy.proposed_aac,
+            "reason": policy.reason,
+        }
+        if policy
+        else None
+    )
+
+    return ItemCardOut(
+        item=item,
+        depot=depot,
+        on_hand=on_hand,
+        forecast=forecast_out,
+        policy=policy_out,
+        days_left=days_left,
+        proposals=proposals,
+        aac_on_record=aac.on_record_qty if aac else None,
+        sources=["UDM issue ledger", "iMMS stock and dues", "IREPS delivery history"] + ([f"profile: {profile.drivers}"] if profile else []),
+    )
+
+
+@app.get("/exceptions", response_model=list[ExceptionOut])
+def list_exceptions(
+    status: str | None = None,
+    priority: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[Exception_]:
+    query = db.query(Exception_)
+    if status:
+        query = query.filter(Exception_.status == status)
+    if priority:
+        query = query.filter(Exception_.priority == priority)
+    priority_rank = {"critical": 0, "warning": 1, "info": 2}
+    rows = query.all()
+    return sorted(rows, key=lambda e: (priority_rank.get(e.priority, 3), e.days_left))
+
+
+@app.get("/proposals", response_model=list[ProposalOut])
+def list_proposals(db: Session = Depends(get_db)) -> list[Proposal]:
+    return db.query(Proposal).order_by(Proposal.land_by).all()
+
+
+@app.post("/proposals/{proposal_id}/decision", response_model=ProposalOut)
+def decide_proposal(proposal_id: int, decision: DecisionIn, db: Session = Depends(get_db)) -> Proposal:
+    proposal = db.get(Proposal, proposal_id)
+    if not proposal:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    if decision.decision not in ("approve", "change", "reject"):
+        raise HTTPException(status_code=400, detail="decision must be approve, change, or reject")
+
+    status_map = {"approve": "approved", "change": "changed", "reject": "rejected"}
+    proposal.status = status_map[decision.decision]
+    proposal.officer_decision = decision.decision
+    proposal.decided_at = dt.datetime.now(dt.UTC)
+    db.add(
+        AuditLog(
+            action=f"proposal.{decision.decision}",
+            entity_type="proposal",
+            entity_id=proposal.id,
+            payload={"note": decision.note} if decision.note else {},
+        )
+    )
+    db.commit()
+    return proposal
+
+
+@app.get("/runs")
+def list_runs(db: Session = Depends(get_db)) -> list[dict]:
+    runs = db.query(AgentRun).order_by(AgentRun.started_at.desc()).limit(100).all()
+    by_run_id: dict[str, list[AgentRun]] = {}
+    for r in runs:
+        by_run_id.setdefault(r.run_id, []).append(r)
+    return [
+        {
+            "run_id": run_id,
+            "trigger": agents[0].trigger,
+            "started_at": min(a.started_at for a in agents),
+            "agents": [{"agent": a.agent, "status": a.status} for a in agents],
+        }
+        for run_id, agents in by_run_id.items()
+    ]
+
+
+@app.get("/runs/{run_id}", response_model=list[NodeRunOut])
+def run_detail(run_id: str, db: Session = Depends(get_db)) -> list[NodeRun]:
+    nodes = db.query(NodeRun).filter_by(run_id=run_id).order_by(NodeRun.id).all()
+    if not nodes:
+        raise HTTPException(status_code=404, detail="run not found")
+    return nodes
+
+
+@app.post("/runs/weekly")
+def trigger_weekly() -> dict:
+    run_id = run_weekly()
+    return {"run_id": run_id}
+
+
+@app.post("/runs/daily")
+def trigger_daily() -> dict:
+    run_id = run_daily()
+    return {"run_id": run_id}
+
+
+@app.post("/bodham/ask", response_model=BodhamAskOut)
+def bodham_ask(body: BodhamAskIn, db: Session = Depends(get_db)) -> BodhamAskOut:
+    from sanchay.bodham import answer
+
+    return answer(db, body.question)

@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from sanchay.agents.a03_forecaster import ForecastResult
-from sanchay.models import Exception_, Policy, PurchaseOrder, StockPosition
+from sanchay.models import Exception_, Policy, PurchaseOrder
 from sanchay.node import node, record
+from sanchay.queries import latest_stock_positions
 
 
 @dataclass
@@ -31,15 +32,8 @@ def priority_for_days_left(days_left: int) -> str:
 
 @node("Agent 05", "Daily stock position")
 def daily_stock_position(session: Session) -> dict[tuple[int, int], float]:
-    today = dt.date.today()
-    positions = session.query(StockPosition).filter(StockPosition.date <= today).all()
-    latest: dict[tuple[int, int], StockPosition] = {}
-    for p in positions:
-        key = (p.item_id, p.depot_id)
-        if key not in latest or p.date > latest[key].date:
-            latest[key] = p
-    result = {key: p.on_hand for key, p in latest.items()}
-    record(rows_in=len(positions), rows_out=len(result))
+    result = latest_stock_positions(session)
+    record(rows_out=len(result))
     return result
 
 
