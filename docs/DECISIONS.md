@@ -9,6 +9,9 @@
 - **Fonts**: self-hosted `@font-face` with static `.ttf` files (matching Vakyam's approach), not `next/font`, since Vakyam's binaries can't be copied out of its read-only tree — sourced fresh under the same OFL licenses.
 - **Tailwind v3** retained (matches Vakyam; prompt says never downgrade).
 
+- **Python version**: system default was 3.14.6, released too recently for reliable wheel availability on data/forecasting packages (pandas, statsforecast). Used Homebrew's python3.12 for the backend venv instead — satisfies the master prompt's "Python 3.11+" requirement and installed cleanly with no source builds.
+- **Next.js scaffold defaults to Tailwind v4** (`create-next-app@latest`). Downgraded to v3 immediately after scaffolding: uninstalled `tailwindcss`/`@tailwindcss/turbopack`, installed `tailwindcss@^3`/`postcss`/`autoprefixer`, added `tailwind.config.ts` + `postcss.config.js`, rewrote `globals.css` to classic `@tailwind` directives, removed the v4 turbopack CSS loader rule from `next.config.ts`.
+
 ## Workarounds
 
 (none yet)

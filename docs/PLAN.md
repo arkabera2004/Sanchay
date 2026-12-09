@@ -1,6 +1,6 @@
 # Plan Checklist
 
-**Phase 0 — Setup:** [x] clone and inspect [x] find and study Vakyam → DESIGN-REFERENCE.md [x] docs skeleton [x] .gitignore, README skeleton [ ] scaffold `frontend/` [ ] scaffold `backend/` (pyproject, ruff, pytest)
+**Phase 0 — Setup:** [x] clone and inspect [x] find and study Vakyam → DESIGN-REFERENCE.md [x] docs skeleton [x] .gitignore, README skeleton [x] scaffold `frontend/` [x] scaffold `backend/` (pyproject, ruff, pytest)
 
 **Phase 1 — Color tokens:** [ ] reference palette [ ] semantic tokens [ ] Tailwind utility exposure [ ] token demo check (temporary, removed after)
 
