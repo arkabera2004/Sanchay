@@ -109,6 +109,17 @@ def seed() -> None:
             status="late",
         )
     )
+    session.add(
+        PurchaseOrder(
+            po_no="PO-GOLD-002",
+            item_id=golden_item.id,
+            depot_id=source_depot.id,
+            vendor_id=vendor_reliable.id,
+            qty=1200,
+            due_date=today - dt.timedelta(days=200),
+            status="received",
+        )
+    )
 
     for delta in (63, 67, 70, 73, 77):
         ordered = today - dt.timedelta(days=400 + delta)

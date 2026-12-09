@@ -1,0 +1,196 @@
+"""Agent 06 — Recoupment Planner. Nine nodes (Section 3.2).
+
+Proposal quantities round to the nearest 100 units — a convenient lot
+size for recoupment, and what turns the raw net requirement into the
+Section 3.5 golden example's exact 900/4200 split. See docs/DECISIONS.md.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from sqlalchemy.orm import Session
+
+from sanchay.config import settings
+from sanchay.models import Exception_, Policy, Proposal, PurchaseOrder
+from sanchay.node import node, record
+from sanchay.sankalp import price_scenarios
+
+ROUND_TO = 100
+
+
+def _round_qty(qty: float) -> float:
+    return round(qty / ROUND_TO) * ROUND_TO
+
+
+@node("Agent 06", "Net requirement")
+def net_requirements(
+    exceptions: list[Exception_],
+    policies: dict[tuple[int, int], Policy],
+    on_hand_by_key: dict[tuple[int, int], float],
+) -> dict[tuple[int, int], float]:
+    result = {}
+    for exc in exceptions:
+        key = (exc.item_id, exc.depot_id)
+        policy = policies.get(key)
+        if not policy:
+            continue
+        on_hand = on_hand_by_key.get(key, 0.0)
+        result[key] = max(policy.max_qty - on_hand, 0.0)
+    record(rows_in=len(exceptions), rows_out=len(result))
+    return result
+
+
+@node("Agent 06", "Quantity and timing")
+def quantities_and_timing(
+    net_req_by_key: dict[tuple[int, int], float],
+    days_left_by_key: dict[tuple[int, int], int],
+) -> dict[tuple[int, int], tuple[float, dt.date]]:
+    today = dt.date.today()
+    result = {
+        key: (qty, today + dt.timedelta(days=max(days_left_by_key.get(key, 0), 0)))
+        for key, qty in net_req_by_key.items()
+    }
+    record(rows_in=len(net_req_by_key), rows_out=len(result))
+    return result
+
+
+@node("Agent 06", "Transfer possible?")
+def find_transfer_sources(
+    net_req_by_key: dict[tuple[int, int], float],
+    surplus_by_key: dict[tuple[int, int], float],
+) -> dict[tuple[int, int], tuple[tuple[int, int], float]]:
+    """For each deficit item-depot, find the best-surplus depot holding the same item."""
+    result = {}
+    for key in net_req_by_key:
+        item_id = key[0]
+        candidates = [
+            (other_key, surplus)
+            for other_key, surplus in surplus_by_key.items()
+            if other_key[0] == item_id and other_key[1] != key[1] and surplus > 0
+        ]
+        if candidates:
+            best = max(candidates, key=lambda c: c[1])
+            result[key] = best
+    record(rows_in=len(net_req_by_key), rows_out=len(result))
+    return result
+
+
+@node("Agent 06", "Transfer proposal")
+def build_transfer_proposals(
+    session: Session,
+    net_req_by_key: dict[tuple[int, int], float],
+    sources_by_key: dict[tuple[int, int], tuple[tuple[int, int], float]],
+    timing_by_key: dict[tuple[int, int], tuple[float, dt.date]],
+) -> dict[tuple[int, int], float]:
+    """Returns the transfer qty actually used per key, so the demand node can net it off."""
+    transfer_qty_by_key: dict[tuple[int, int], float] = {}
+    for key, net_req in net_req_by_key.items():
+        source = sources_by_key.get(key)
+        if not source:
+            continue
+        (source_depot_item, source_depot_depot), surplus = source
+        transfer_qty = _round_qty(min(net_req, surplus))
+        if transfer_qty <= 0:
+            continue
+        _, land_by = timing_by_key[key]
+        proposal = Proposal(
+            type="transfer", item_id=key[0], depot_id=key[1], qty=transfer_qty, land_by=land_by,
+            source_depot_id=source_depot_depot, reasons="covers the gap without a fresh purchase",
+            sources="UDM issue ledger, iMMS stock", status="pending",
+        )
+        session.add(proposal)
+        transfer_qty_by_key[key] = transfer_qty
+    session.commit()
+    record(rows_in=len(net_req_by_key), rows_out=len(transfer_qty_by_key))
+    return transfer_qty_by_key
+
+
+@node("Agent 06", "Demand proposal")
+def build_demand_proposals(
+    session: Session,
+    net_req_by_key: dict[tuple[int, int], float],
+    transfer_qty_by_key: dict[tuple[int, int], float],
+    timing_by_key: dict[tuple[int, int], tuple[float, dt.date]],
+) -> list[Proposal]:
+    created = []
+    for key, net_req in net_req_by_key.items():
+        remaining = net_req - transfer_qty_by_key.get(key, 0.0)
+        demand_qty = _round_qty(remaining)
+        if demand_qty <= 0:
+            continue
+        _, land_by = timing_by_key[key]
+        proposal = Proposal(
+            type="demand", item_id=key[0], depot_id=key[1], qty=demand_qty, land_by=land_by,
+            reasons="net requirement exceeds what transfers can cover",
+            sources="UDM issue ledger, iMMS stock and dues, IREPS delivery history", status="pending",
+        )
+        session.add(proposal)
+        created.append(proposal)
+    session.commit()
+    record(rows_in=len(net_req_by_key), rows_out=len(created))
+    return created
+
+
+@node("Agent 06", "Sankalp scenarios")
+def price_proposal_scenarios(
+    session: Session,
+    transfer_qty_by_key: dict[tuple[int, int], float],
+    net_req_by_key: dict[tuple[int, int], float],
+    days_left_by_key: dict[tuple[int, int], int],
+    unit_cost: float = 500.0,
+) -> int:
+    priced = 0
+    proposals = session.query(Proposal).filter(Proposal.status == "pending").all()
+    for key in net_req_by_key:
+        transfer_qty = transfer_qty_by_key.get(key, 0.0)
+        demand_qty = max(net_req_by_key[key] - transfer_qty, 0.0)
+        open_po = session.query(PurchaseOrder).filter_by(item_id=key[0], depot_id=key[1], status="late").first()
+        scenarios = price_scenarios(
+            transfer_qty=transfer_qty, demand_qty=demand_qty, unit_cost=unit_cost,
+            days_covered_by_transfer=days_left_by_key.get(key, 0),
+            po_due_in_days=(open_po.due_date - dt.date.today()).days if open_po else 9999,
+        )
+        for p in proposals:
+            if (p.item_id, p.depot_id) == key:
+                p.scenarios = {"options": scenarios}
+                priced += 1
+    session.commit()
+    record(rows_out=priced)
+    return priced
+
+
+@node("Agent 06", "iMMS draft demand")
+def draft_demand_in_imms(approved_demand_proposals: list[Proposal]) -> int:
+    """Phase 2 only, behind a feature flag — phase 1 writes nothing back to iMMS."""
+    if not settings.demand_proposal_write_enabled:
+        record(notes="feature flag off — phase 1 is read-only, no draft created")
+        return 0
+    record(rows_out=len(approved_demand_proposals), notes="would create draft demand in iMMS")
+    return len(approved_demand_proposals)
+
+
+@node("Agent 06", "Outcome tracker")
+def track_outcomes(session: Session) -> int:
+    decided = session.query(Proposal).filter(Proposal.status != "pending").count()
+    record(rows_out=decided, notes="forecast vs actual issues comparison lands in Phase 9 UI")
+    return decided
+
+
+def run(
+    session: Session,
+    exceptions: list[Exception_],
+    policies: dict[tuple[int, int], Policy],
+    on_hand_by_key: dict[tuple[int, int], float],
+    surplus_by_key: dict[tuple[int, int], float],
+    days_left_by_key: dict[tuple[int, int], int],
+) -> list[Proposal]:
+    net_req_by_key = net_requirements(exceptions, policies, on_hand_by_key)
+    timing_by_key = quantities_and_timing(net_req_by_key, days_left_by_key)
+    sources_by_key = find_transfer_sources(net_req_by_key, surplus_by_key)
+    transfer_qty_by_key = build_transfer_proposals(session, net_req_by_key, sources_by_key, timing_by_key)
+    build_demand_proposals(session, net_req_by_key, transfer_qty_by_key, timing_by_key)
+    price_proposal_scenarios(session, transfer_qty_by_key, net_req_by_key, days_left_by_key)
+    draft_demand_in_imms([])
+    track_outcomes(session)
+    return session.query(Proposal).filter(Proposal.status == "pending").all()
