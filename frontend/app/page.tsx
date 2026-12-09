@@ -13,12 +13,24 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { SegmentBar } from "@/components/ui/SegmentBar";
+import { Drawer } from "@/components/ui/Drawer";
 import { DepotMap } from "@/components/dashboard/DepotMap";
+import { ItemPanel, type ItemPanelSelection } from "@/components/dashboard/ItemPanel";
 
 const PRIORITY_TO_STATUS: Record<string, Status> = { critical: "critical", warning: "warning", info: "info" };
 
+// Section 3.5's golden example — the Item panel's default selection.
+const DEFAULT_SELECTION: ItemPanelSelection = { pl: "PL-00231", depot: "DPO-WAG-01" };
+
 export default function DashboardPage() {
   const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
+  const [selection, setSelection] = useState<ItemPanelSelection>(DEFAULT_SELECTION);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  function selectRow(pl: string, depot: string) {
+    setSelection({ pl, depot });
+    setDrawerOpen(true);
+  }
 
   const { data: summary, loading: summaryLoading, error: summaryError } = useApi(() => api.summary());
   const { data: depots } = useApi(() => api.depots());
@@ -37,7 +49,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 space-y-6">
+    <div className="flex h-full">
+      <div className="flex-1 min-w-0 overflow-y-auto px-4 py-6 md:p-8 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-caption text-tertiary">Home / Dashboard</p>
@@ -107,14 +120,18 @@ export default function DashboardPage() {
             </thead>
             <tbody>
               {exceptions.map((e) => (
-                <tr key={e.id} className="hover:bg-action">
+                <tr
+                  key={e.id}
+                  onClick={() => selectRow(e.item.pl_number, e.depot.code)}
+                  className={`cursor-pointer hover:bg-action ${
+                    selection.pl === e.item.pl_number && selection.depot === e.depot.code ? "bg-action" : ""
+                  }`}
+                >
                   <Td>
                     <StatusBadge status={PRIORITY_TO_STATUS[e.priority] ?? "neutral"}>{e.priority}</StatusBadge>
                   </Td>
                   <Td>
-                    <Link href={`/items/${e.item.pl_number}/${e.depot.code}`} className="hover:underline">
-                      {e.item.pl_number} — {e.item.description}
-                    </Link>
+                    {e.item.pl_number} — {e.item.description}
                   </Td>
                   <Td>{e.depot.name}</Td>
                   <Td className="text-tertiary">{e.reason}</Td>
@@ -145,6 +162,17 @@ export default function DashboardPage() {
           </ul>
         )}
       </Card>
+      </div>
+
+      <aside className="hidden xl:block w-[320px] shrink-0 border-l border-muted overflow-y-auto p-5">
+        <ItemPanel selection={selection} />
+      </aside>
+
+      <div className="xl:hidden">
+        <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Item panel">
+          <ItemPanel selection={selection} />
+        </Drawer>
+      </div>
     </div>
   );
 }
