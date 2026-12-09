@@ -160,6 +160,15 @@ def price_proposal_scenarios(
     return priced
 
 
+@node("Agent 06", "Officer approval")
+def await_officer_approval(session: Session) -> int:
+    """The gate itself is a human action via POST /proposals/{id}/decision — this node just
+    records how many proposals from this run are sitting at that gate."""
+    pending = session.query(Proposal).filter(Proposal.status == "pending").count()
+    record(rows_out=pending, notes="awaiting approve/change/reject via the API")
+    return pending
+
+
 @node("Agent 06", "iMMS draft demand")
 def draft_demand_in_imms(approved_demand_proposals: list[Proposal]) -> int:
     """Phase 2 only, behind a feature flag — phase 1 writes nothing back to iMMS."""
@@ -191,6 +200,7 @@ def run(
     transfer_qty_by_key = build_transfer_proposals(session, net_req_by_key, sources_by_key, timing_by_key)
     build_demand_proposals(session, net_req_by_key, transfer_qty_by_key, timing_by_key)
     price_proposal_scenarios(session, transfer_qty_by_key, net_req_by_key, days_left_by_key)
+    await_officer_approval(session)
     draft_demand_in_imms([])
     track_outcomes(session)
     return session.query(Proposal).filter(Proposal.status == "pending").all()
