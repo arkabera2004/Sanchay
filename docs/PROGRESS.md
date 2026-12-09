@@ -46,4 +46,9 @@ Phase 7 complete, pushed to main.
 Phase 8 complete, pushed to main.
 
 ## Phase 9 — Screens
-Resume point: typed API client in frontend/lib/api.ts (NEXT_PUBLIC_API_URL, default http://localhost:8000 — note port 8000 was occupied by an unrelated local service during dev; README should mention trying another port if that happens), then wire each screen (Dashboard, Items, Item detail, Exceptions, Forecasts, Policy, Proposals, Agent runs, Ask Bodham) to real data, replacing the StubPage placeholders. Use the `run` skill/browser tooling to verify each screen renders real seeded data, not mocked.
+- [x] All 9 screens wired to real data, verified live in Chrome against a running backend (seeded + weekly run). Golden item renders exactly right end to end. Approve/change/reject works and updates status live. Ask Bodham answers with linked record chips.
+- Added /forecasts and /policies endpoints (Phase 8 gap). Fixed CORS default to include port 3001 (3000 was occupied locally).
+Phase 9 complete, pushed to main.
+
+## Phase 10 — Polish and QA
+Resume point: responsive pass, accessibility pass, hardcoded-value grep audit (hex/rgb/gray-/white//text-[/direct FA imports), second visual pass vs Vakyam, Playwright smoke test + screenshots to docs/screenshots/, README run commands, docs/ARCHITECTURE.md, final Section 11 report.

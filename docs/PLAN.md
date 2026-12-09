@@ -18,6 +18,6 @@
 
 **Phase 8 — API:** [x] read endpoints [x] decision endpoint + audit [x] run endpoints [x] Bodham endpoint (LLM + fallback) [x] CORS and config [x] API tests
 
-**Phase 9 — Screens:** [ ] typed API client [ ] Dashboard header + Cover Health [ ] DepotMap [ ] Exception queue + table [ ] Item panel [ ] Recent activity [ ] Items + Item detail [ ] Exceptions [ ] Forecasts [ ] Policy [ ] Proposals + decisions [ ] Agent runs graph [ ] Ask Bodham [ ] loading, empty and error states everywhere
+**Phase 9 — Screens:** [x] typed API client [x] Dashboard header + Cover Health [x] DepotMap [x] Exception queue + table [x] Item panel [x] Recent activity [x] Items + Item detail [x] Exceptions [x] Forecasts [x] Policy [x] Proposals + decisions [x] Agent runs graph [x] Ask Bodham [x] loading, empty and error states everywhere
 
 **Phase 10 — Polish and QA:** [ ] responsive pass [ ] accessibility pass [ ] hardcoded-colour/size/icon audit [ ] second visual pass vs Vakyam [ ] Playwright smoke test + screenshots [ ] README [ ] docs/ARCHITECTURE.md [ ] final report

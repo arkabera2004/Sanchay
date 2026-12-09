@@ -38,6 +38,12 @@
 - **Seed bug found while verifying the golden numbers**: the source depot (DPO-WAG-02) had no `PurchaseOrder` row, so Agent04's vendor lookup (`vendor_for_pair`) fell back to "any vendor with lead-time observations for this item" and picked the *slow* vendor's stats (mean 70 days) instead of the *reliable* vendor's (mean 45 days) meant to supply that depot — since `LeadTimeObservation` is keyed by (vendor, item) only, with no depot column (matching the brief's schema), there's no way to disambiguate without a PO or similar record linking the depot to its vendor. Fixed by adding a historical `received` PO for the source depot against the reliable vendor. **Shortcut: vendor-per-depot resolution depends entirely on PurchaseOrder history existing; an item-depot pair with no POs at all falls back to an arbitrary vendor's stats.** Upgrade: add an explicit vendor-depot assignment table if more items need multi-vendor depot splits like the golden example's.
 - **Node granularity**: each `@node`-decorated function runs once per orchestrator run over the whole batch of item-depot pairs, not once per pair — otherwise node_runs would hold 40×(number of pairs) rows instead of 40 per run, and the Agent runs graph (Phase 9) wouldn't match "40 nodes."
 
+## Phase 9
+
+- **Added `/forecasts` and `/policies` bulk list endpoints**, missed in Phase 8's endpoint list — the Forecasts and Policy screens need to list across the whole catalog, and the only existing per-pair endpoint (`/items/{pl}/depots/{depot}`) can't serve that.
+- **CORS**: default `cors_origins` only allowed `http://localhost:3000`. Port 3000 was occupied by an unrelated local service on this machine, so `next dev` fell back to 3001 and the frontend couldn't reach the API (silent CORS failure, surfaced correctly as the "Couldn't reach the API" empty state — good sign the error handling works). Added `http://localhost:3001` to the default list for dev convenience; production should set `CORS_ORIGINS` explicitly via env.
+- **Item list → item detail linking**: since there's no "which depots stock this item" endpoint, the Items table links each row to the first depot in the catalog rather than a depot known to actually stock that item. The item detail page handles this gracefully (a 404 renders "Not stocked here" instead of crashing) rather than guessing correctly every time. Upgrade: add a depots-for-item endpoint if this gets confusing in practice.
+
 ## Workarounds
 
 (none yet)
