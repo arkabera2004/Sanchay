@@ -28,7 +28,9 @@ def net_requirements(
     exceptions: list[Exception_],
     policies: dict[tuple[int, int], Policy],
     on_hand_by_key: dict[tuple[int, int], float],
+    dues_by_key: dict[tuple[int, int], float],
 ) -> dict[tuple[int, int], float]:
+    """Forecast need (max_qty) less stock on hand less dues (open POs landing before cover ends)."""
     result = {}
     for exc in exceptions:
         key = (exc.item_id, exc.depot_id)
@@ -36,7 +38,8 @@ def net_requirements(
         if not policy:
             continue
         on_hand = on_hand_by_key.get(key, 0.0)
-        result[key] = max(policy.max_qty - on_hand, 0.0)
+        dues = dues_by_key.get(key, 0.0)
+        result[key] = max(policy.max_qty - on_hand - dues, 0.0)
     record(rows_in=len(exceptions), rows_out=len(result))
     return result
 
@@ -193,8 +196,9 @@ def run(
     on_hand_by_key: dict[tuple[int, int], float],
     surplus_by_key: dict[tuple[int, int], float],
     days_left_by_key: dict[tuple[int, int], int],
+    dues_by_key: dict[tuple[int, int], float] | None = None,
 ) -> list[Proposal]:
-    net_req_by_key = net_requirements(exceptions, policies, on_hand_by_key)
+    net_req_by_key = net_requirements(exceptions, policies, on_hand_by_key, dues_by_key or {})
     timing_by_key = quantities_and_timing(net_req_by_key, days_left_by_key)
     sources_by_key = find_transfer_sources(net_req_by_key, surplus_by_key)
     transfer_qty_by_key = build_transfer_proposals(session, net_req_by_key, sources_by_key, timing_by_key)

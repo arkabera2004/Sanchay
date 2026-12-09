@@ -138,7 +138,7 @@ def run(
     session: Session,
     forecasts: dict[tuple[int, int], ForecastResult],
     policies: dict[tuple[int, int], Policy],
-) -> tuple[list[Exception_], dict[tuple[int, int], int], dict[tuple[int, int], float]]:
+) -> tuple[list[Exception_], dict[tuple[int, int], int], dict[tuple[int, int], float], dict[tuple[int, int], float]]:
     on_hand_by_key = daily_stock_position(session)
     days_left_estimate = days_of_cover(on_hand_by_key, forecasts)
     dues = dues_pipeline(session, days_left_estimate)
@@ -148,4 +148,4 @@ def run(
     surplus = surplus_elsewhere(on_hand_by_key, policies)
     raised = raise_exceptions(session, below, days_left_by_key, policies)
     queue = rank_exception_queue(raised)
-    return queue, days_left_by_key, surplus
+    return queue, days_left_by_key, surplus, dues
