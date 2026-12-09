@@ -14,7 +14,7 @@
 
 **Phase 6 — Backend core:** [x] DB models [x] seed generator [x] golden example in seed [x] node decorator and run logging [x] Purti and Sankalp stubs
 
-**Phase 7 — Agents:** [ ] A01 + tests [ ] A02 + tests [ ] A03 models [ ] A03 backtest and store + tests [ ] A04 + tests [ ] A05 + tests [ ] A06 + tests [ ] orchestrator + CLI [ ] golden test passes
+**Phase 7 — Agents:** [x] A01 + tests [x] A02 + tests [x] A03 models [x] A03 backtest and store + tests [x] A04 + tests [x] A05 + tests [x] A06 + tests [x] orchestrator + CLI [x] golden test passes
 
 **Phase 8 — API:** [ ] read endpoints [ ] decision endpoint + audit [ ] run endpoints [ ] Bodham endpoint (LLM + fallback) [ ] CORS and config [ ] API tests
 

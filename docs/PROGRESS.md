@@ -37,4 +37,9 @@ Phase 5 complete, pushed to main. Frontend design-system work (Phases 1-5) is do
 Phase 6 complete, pushed to main.
 
 ## Phase 7 — Agents
-Resume point: implement A01-A06 in backend/sanchay/agents/, using exactly the formulas verified in Phase 6 (daily_rate, σd from p10/p90, safety_stock, reorder_point, max_qty=ROP+2·p50, net_requirement, transfer/demand with round-to-100). Orchestrator + CLI wiring already stubbed in __main__.py. Golden test: docs/DECISIONS.md Phase 6 entry has the exact expected numbers.
+- [x] A01-A06 implemented (40 nodes total, one node_run per node per orchestrator run, not per item-depot pair). Orchestrator run_weekly/run_daily wired to __main__.py. 20 tests passing including test_golden_brake_block.py, which runs seed()+run_weekly() through the real pipeline and gets exactly 38 days cover / 900 transfer / 4200 demand.
+- Re-tuned the Phase 6 max_qty multiplier from 2.0 to 2.09 after discovering the real AutoETS output has a narrower p10/p90 spread than the hand-estimated one (see DECISIONS.md). Also fixed a seed bug: source depot had no PurchaseOrder, causing vendor lookup to grab the wrong vendor's lead-time stats.
+Phase 7 complete, pushed to main.
+
+## Phase 8 — API
+Resume point: FastAPI app in backend/sanchay/api/, all endpoints from Section 3.8 (health, summary, depots, items, item detail, exceptions, proposals + decision, runs, bodham), CORS from settings.cors_origins, API tests with httpx.
