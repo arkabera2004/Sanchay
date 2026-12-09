@@ -11,4 +11,8 @@
 Phase 0 complete, all commits pushed to main.
 
 ## Phase 1 — Color tokens
-Resume point: port tokens.css reference+semantic palette into tailwind.config.ts theme.extend + globals.css, expose semantic utilities (bg-page, text-primary, border-default, feedback-*, etc per Section 4).
+- [x] Ported full reference + semantic token set from Vakyam's actual tokens.css into app/globals.css, exposed as Tailwind utilities in tailwind.config.ts.
+Phase 1 complete, pushed to main.
+
+## Phase 2 — Typography
+Resume point: self-host Michroma + Geist via @font-face (source open-license .ttf files, cannot copy Vakyam's binaries directly), add display/text scale CSS vars from tokens.css, build semantic type utilities per Section 5 (text-display-page, text-heading-lg, etc).

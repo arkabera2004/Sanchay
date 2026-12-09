@@ -3,6 +3,27 @@
 @tailwind utilities;
 
 /* ==========================================================================
+   FONTS
+   Self-hosted, ported from Vakyam's public/fonts (same OFL-licensed files).
+   ========================================================================== */
+
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist/Geist-VariableFont_wght.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Michroma";
+  src: url("/fonts/Michroma/Michroma-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================================
    REFERENCE TOKENS
    Raw palette values, ported from Vakyam's src/styles/tokens.css. Never
    consumed directly by components — only semantic tokens below may
@@ -260,7 +281,163 @@
   --status-content: #ffffff;
 }
 
+/* ==========================================================================
+   TYPOGRAPHY TOKENS
+   Ported from Vakyam's tokens.css.
+   ========================================================================== */
+
+:root {
+  /* Michroma display scale */
+  --display-6xl-size: 64px;
+  --display-6xl-line: 1.05;
+  --display-5xl-size: 52px;
+  --display-5xl-line: 1.08;
+  --display-4xl-size: 42px;
+  --display-4xl-line: 1.1;
+  --display-3xl-size: 34px;
+  --display-3xl-line: 1.12;
+  --display-2xl-size: 28px;
+  --display-2xl-line: 1.15;
+  --display-xl-size: 22px;
+  --display-xl-line: 1.2;
+  --display-lg-size: 18px;
+  --display-lg-line: 1.25;
+  --display-base-size: 14px;
+  --display-base-line: 1.4;
+
+  /* Geist functional scale */
+  --text-5xl-size: 48px;
+  --text-5xl-line: 52px;
+  --text-4xl-size: 40px;
+  --text-4xl-line: 44px;
+  --text-3xl-size: 32px;
+  --text-3xl-line: 38px;
+  --text-2xl-size: 24px;
+  --text-2xl-line: 30px;
+  --text-xl-size: 20px;
+  --text-xl-line: 26px;
+  --text-lg-size: 18px;
+  --text-lg-line: 24px;
+  --text-base-size: 16px;
+  --text-base-line: 24px;
+  --text-sm-size: 14px;
+  --text-sm-line: 20px;
+  --text-xs-size: 12px;
+  --text-xs-line: 16px;
+}
+
 body {
   background: var(--surface-page-background);
   color: var(--text-primary);
+  font-family: Geist, Arial, Helvetica, sans-serif;
+}
+
+/* ==========================================================================
+   SEMANTIC TYPE UTILITIES
+   Components use only these — never raw font-size/line-height/family.
+   text-display-page/sm are ported verbatim from Vakyam's index.css (same
+   class names, same clamp values); the rest fill out the full scale the
+   master prompt specifies, which Vakyam doesn't itself define.
+   ========================================================================== */
+
+@layer components {
+  .font-display {
+    font-family: Michroma, Geist, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .text-display-page {
+    font-family: Michroma, Geist, sans-serif;
+    letter-spacing: -0.02em;
+    font-size: clamp(1.75rem, 4vw, var(--display-3xl-size));
+    line-height: var(--display-3xl-line);
+  }
+
+  .text-display-sm {
+    font-family: Michroma, Geist, sans-serif;
+    letter-spacing: -0.01em;
+    font-size: var(--display-lg-size);
+    line-height: var(--display-lg-line);
+  }
+
+  .text-display-metric-xl {
+    font-family: Michroma, Geist, sans-serif;
+    letter-spacing: -0.03em;
+    font-size: clamp(var(--display-5xl-size), 6vw, var(--display-6xl-size));
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-display-metric {
+    font-family: Michroma, Geist, sans-serif;
+    letter-spacing: -0.03em;
+    font-size: clamp(var(--display-3xl-size), 4vw, var(--display-4xl-size));
+    line-height: var(--display-4xl-line);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-heading-lg {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 600;
+    font-size: var(--text-2xl-size);
+    line-height: var(--text-2xl-line);
+  }
+
+  .text-heading-md {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 600;
+    font-size: var(--text-lg-size);
+    line-height: var(--text-lg-line);
+  }
+
+  .text-heading-sm {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 600;
+    font-size: var(--text-base-size);
+    line-height: var(--text-base-line);
+  }
+
+  .text-body-lg {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 400;
+    font-size: var(--text-base-size);
+    line-height: var(--text-base-line);
+    letter-spacing: -0.01em;
+  }
+
+  .text-body-md {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 400;
+    font-size: var(--text-sm-size);
+    line-height: var(--text-sm-line);
+    letter-spacing: -0.01em;
+  }
+
+  .text-body-sm {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 400;
+    font-size: var(--text-xs-size);
+    line-height: var(--text-xs-line);
+  }
+
+  .text-label-md {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 500;
+    font-size: var(--text-sm-size);
+    line-height: var(--text-sm-line);
+  }
+
+  .text-label-sm {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 500;
+    font-size: var(--text-xs-size);
+    line-height: var(--text-xs-line);
+  }
+
+  .text-caption {
+    font-family: Geist, Arial, Helvetica, sans-serif;
+    font-weight: 500;
+    font-size: 12px;
+    line-height: 16px;
+  }
 }
