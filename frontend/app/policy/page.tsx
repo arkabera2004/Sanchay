@@ -1,5 +1,69 @@
-import { StubPage } from "@/components/shell/StubPage";
+"use client";
+
+import Link from "next/link";
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
+import { Card } from "@/components/ui/Card";
+import { Table, Th, Td } from "@/components/ui/DataTable";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 
 export default function PolicyPage() {
-  return <StubPage title="Policy" note="Today vs with Sanchay comparison per item lands here in Phase 9." />;
+  const { data: policies, loading, error } = useApi(() => api.policies());
+
+  return (
+    <div className="p-8 space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-display-page font-display text-primary">Policy</h1>
+        <IllustrativeDataBadge />
+      </div>
+      <p className="text-body-md text-tertiary max-w-2xl">
+        Today: AAC is the average of the last 3 years, buffer is a fixed share by category, review happens once a year.
+        With Sanchay: AAC is forecast from issues, fleet and schedules; safety stock is sized to each item&apos;s own
+        demand and lead-time swings; review happens every week.
+      </p>
+
+      <Card>
+        {loading ? (
+          <Skeleton className="h-64 w-full" />
+        ) : error ? (
+          <EmptyState icon="info" title="Couldn't load policies" description={error} />
+        ) : !policies || policies.length === 0 ? (
+          <EmptyState icon="policy" title="No policies" description="Run the weekly pipeline to generate policies." />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Item</Th>
+                <Th>Depot</Th>
+                <Th>Service level</Th>
+                <Th>Safety stock</Th>
+                <Th>Reorder point</Th>
+                <Th>AAC on record</Th>
+                <Th>AAC proposed</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {policies.map((p, idx) => (
+                <tr key={idx} className="hover:bg-action">
+                  <Td>
+                    <Link href={`/items/${p.item.pl_number}/${p.depot.code}`} className="hover:underline">
+                      {p.item.pl_number}
+                    </Link>
+                  </Td>
+                  <Td>{p.depot.name}</Td>
+                  <Td className="tabular-nums text-tertiary">{(p.service_level * 100).toFixed(0)}%</Td>
+                  <Td className="tabular-nums text-tertiary">{p.safety_stock.toFixed(0)}</Td>
+                  <Td className="tabular-nums text-tertiary">{p.reorder_point.toFixed(0)}</Td>
+                  <Td className="tabular-nums text-tertiary">{p.aac_on_record?.toFixed(0) ?? "—"}</Td>
+                  <Td className="tabular-nums text-primary">{p.proposed_aac.toFixed(0)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+    </div>
+  );
 }

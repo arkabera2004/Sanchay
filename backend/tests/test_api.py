@@ -45,6 +45,19 @@ def test_item_card_404():
     assert client.get("/items/PL-NOPE/depots/DPO-WAG-01").status_code == 404
 
 
+def test_forecasts_list():
+    body = client.get("/forecasts").json()
+    assert len(body) > 0
+    assert all("p50" in row for row in body)
+
+
+def test_policies_list():
+    body = client.get("/policies").json()
+    assert len(body) > 0
+    golden = next(row for row in body if row["item"]["pl_number"] == "PL-00231" and row["depot"]["code"] == "DPO-WAG-01")
+    assert golden["aac_on_record"] == 14400
+
+
 def test_exceptions_list():
     body = client.get("/exceptions", params={"priority": "critical"}).json()
     assert all(e["priority"] == "critical" for e in body)

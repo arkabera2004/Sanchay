@@ -15,9 +15,11 @@ from sanchay.api.schemas import (
     DecisionIn,
     DepotOut,
     ExceptionOut,
+    ForecastListRow,
     ItemCardOut,
     ItemOut,
     NodeRunOut,
+    PolicyListRow,
     ProposalOut,
     SummaryOut,
 )
@@ -162,6 +164,39 @@ def list_exceptions(
     priority_rank = {"critical": 0, "warning": 1, "info": 2}
     rows = query.all()
     return sorted(rows, key=lambda e: (priority_rank.get(e.priority, 3), e.days_left))
+
+
+@app.get("/forecasts", response_model=list[ForecastListRow])
+def list_forecasts(confidence: str | None = None, db: Session = Depends(get_db)) -> list[ForecastListRow]:
+    query = db.query(Forecast).order_by(Forecast.month.desc())
+    if confidence:
+        query = query.filter(Forecast.confidence == confidence)
+    rows = query.all()
+    latest: dict[tuple[int, int], Forecast] = {}
+    for f in rows:
+        key = (f.item_id, f.depot_id)
+        if key not in latest:
+            latest[key] = f
+    return [
+        ForecastListRow(item=f.item, depot=f.depot, model=f.model, p50=f.p50, p10=f.p10, p90=f.p90, backtest_error=f.backtest_error, confidence=f.confidence)
+        for f in latest.values()
+    ]
+
+
+@app.get("/policies", response_model=list[PolicyListRow])
+def list_policies(db: Session = Depends(get_db)) -> list[PolicyListRow]:
+    policies = db.query(Policy).all()
+    aac_by_key: dict[tuple[int, int], float] = {}
+    for a in db.query(AacRecord).order_by(AacRecord.year.desc()).all():
+        aac_by_key.setdefault((a.item_id, a.depot_id), a.on_record_qty)
+    return [
+        PolicyListRow(
+            item=p.item, depot=p.depot, service_level=p.service_level, safety_stock=p.safety_stock,
+            reorder_point=p.reorder_point, max_qty=p.max_qty, proposed_aac=p.proposed_aac,
+            aac_on_record=aac_by_key.get((p.item_id, p.depot_id)),
+        )
+        for p in policies
+    ]
 
 
 @app.get("/proposals", response_model=list[ProposalOut])

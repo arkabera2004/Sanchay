@@ -71,6 +71,28 @@ class ProposalOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ForecastListRow(BaseModel):
+    item: ItemOut
+    depot: DepotOut
+    model: str
+    p50: float
+    p10: float
+    p90: float
+    backtest_error: float
+    confidence: str
+
+
+class PolicyListRow(BaseModel):
+    item: ItemOut
+    depot: DepotOut
+    service_level: float
+    safety_stock: float
+    reorder_point: float
+    max_qty: float
+    proposed_aac: float
+    aac_on_record: float | None
+
+
 class DecisionIn(BaseModel):
     decision: str  # approve | change | reject
     note: str | None = None
