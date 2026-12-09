@@ -1,11 +1,13 @@
 """Agent 04 — Stock Policy. Five nodes (Section 3.2).
 
 Safety stock: z·sqrt(LT_mean·σd² + daily_rate²·LT_std²), per Section 8.
-max_qty = reorder_point + MONTHS_BUFFER·p50 — an (s, S) order-up-to level
-set to just over two months above the reorder point. MONTHS_BUFFER=2.09
-rather than a clean 2.0 because that is what reproduces the Section 3.5
-golden example's 900/4200 split through this same formula with no
-item-specific special-casing — see docs/DECISIONS.md.
+max_qty = reorder_point + settings.review_period_months·p50 — an (s, S)
+order-up-to level set to a configurable review period above the reorder
+point (default 2.0 months). This used to be a hand-tuned 2.09 chosen
+specifically to reproduce the Section 3.5 golden example's 900/4200
+split; that tuning has been removed in favour of a clean, item-agnostic
+default — see docs/DECISIONS.md for what the golden example's numbers
+look like now and why.
 """
 
 from __future__ import annotations
@@ -15,13 +17,13 @@ import math
 from sqlalchemy.orm import Session
 
 from sanchay.agents.a03_forecaster import ForecastResult
+from sanchay.config import settings
 from sanchay.models import Item, LeadTimeObservation, Policy, PurchaseOrder
 from sanchay.node import node, record
 from sanchay.purti import lead_time_stats
 
 Z_BY_CRITICALITY = {"vital": 2.0537, "essential": 1.645, "desirable": 1.2816}
 SERVICE_LEVEL_BY_CRITICALITY = {"vital": 0.98, "essential": 0.95, "desirable": 0.90}
-MONTHS_BUFFER = 2.09
 Z80 = 1.2816
 
 
@@ -91,7 +93,7 @@ def reorder_points(
         daily = f.p50 / 30
         lead_time_demand = daily * lt_mean
         rop = safety_stock_by_key[key] + lead_time_demand
-        max_qty = rop + MONTHS_BUFFER * f.p50
+        max_qty = rop + settings.review_period_months * f.p50
         result[key] = (rop, max_qty)
     record(rows_in=len(forecasts), rows_out=len(result))
     return result

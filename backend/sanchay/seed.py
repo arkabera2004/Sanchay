@@ -85,6 +85,7 @@ def seed() -> None:
         category="Brake gear",
         criticality="vital",
         unit="nos",
+        lot_size=100,  # supplied in pallets of 100
     )
     session.add(golden_item)
     session.commit()

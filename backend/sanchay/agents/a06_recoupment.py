@@ -1,8 +1,10 @@
 """Agent 06 — Recoupment Planner. Nine nodes (Section 3.2).
 
-Proposal quantities round to the nearest 100 units — a convenient lot
-size for recoupment, and what turns the raw net requirement into the
-Section 3.5 golden example's exact 900/4200 split. See docs/DECISIONS.md.
+Proposal quantities round to each item's own lot size (Item.lot_size,
+default 1 unit — no coarsening unless the seed data says otherwise,
+e.g. a component bought in packs of 100). This replaces a flat
+round-to-nearest-100 that existed only to force the Section 3.5 golden
+example's exact 900/4200 numbers — see docs/DECISIONS.md.
 """
 
 from __future__ import annotations
@@ -12,15 +14,14 @@ import datetime as dt
 from sqlalchemy.orm import Session
 
 from sanchay.config import settings
-from sanchay.models import Exception_, Policy, Proposal, PurchaseOrder
+from sanchay.models import Exception_, Item, Policy, Proposal, PurchaseOrder
 from sanchay.node import node, record
 from sanchay.sankalp import price_scenarios
 
-ROUND_TO = 100
 
-
-def _round_qty(qty: float) -> float:
-    return round(qty / ROUND_TO) * ROUND_TO
+def _round_qty(qty: float, lot_size: int = 1) -> float:
+    lot_size = max(lot_size, 1)
+    return round(qty / lot_size) * lot_size
 
 
 @node("Agent 06", "Net requirement")
@@ -85,6 +86,7 @@ def build_transfer_proposals(
     net_req_by_key: dict[tuple[int, int], float],
     sources_by_key: dict[tuple[int, int], tuple[tuple[int, int], float]],
     timing_by_key: dict[tuple[int, int], tuple[float, dt.date]],
+    lot_size_by_item: dict[int, int],
 ) -> dict[tuple[int, int], float]:
     """Returns the transfer qty actually used per key, so the demand node can net it off."""
     transfer_qty_by_key: dict[tuple[int, int], float] = {}
@@ -93,7 +95,7 @@ def build_transfer_proposals(
         if not source:
             continue
         (source_depot_item, source_depot_depot), surplus = source
-        transfer_qty = _round_qty(min(net_req, surplus))
+        transfer_qty = _round_qty(min(net_req, surplus), lot_size_by_item.get(key[0], 1))
         if transfer_qty <= 0:
             continue
         _, land_by = timing_by_key[key]
@@ -115,11 +117,12 @@ def build_demand_proposals(
     net_req_by_key: dict[tuple[int, int], float],
     transfer_qty_by_key: dict[tuple[int, int], float],
     timing_by_key: dict[tuple[int, int], tuple[float, dt.date]],
+    lot_size_by_item: dict[int, int],
 ) -> list[Proposal]:
     created = []
     for key, net_req in net_req_by_key.items():
         remaining = net_req - transfer_qty_by_key.get(key, 0.0)
-        demand_qty = _round_qty(remaining)
+        demand_qty = _round_qty(remaining, lot_size_by_item.get(key[0], 1))
         if demand_qty <= 0:
             continue
         _, land_by = timing_by_key[key]
@@ -198,11 +201,14 @@ def run(
     days_left_by_key: dict[tuple[int, int], int],
     dues_by_key: dict[tuple[int, int], float] | None = None,
 ) -> list[Proposal]:
+    item_ids = {e.item_id for e in exceptions}
+    lot_size_by_item = {item.id: item.lot_size for item in session.query(Item).filter(Item.id.in_(item_ids)).all()}
+
     net_req_by_key = net_requirements(exceptions, policies, on_hand_by_key, dues_by_key or {})
     timing_by_key = quantities_and_timing(net_req_by_key, days_left_by_key)
     sources_by_key = find_transfer_sources(net_req_by_key, surplus_by_key)
-    transfer_qty_by_key = build_transfer_proposals(session, net_req_by_key, sources_by_key, timing_by_key)
-    build_demand_proposals(session, net_req_by_key, transfer_qty_by_key, timing_by_key)
+    transfer_qty_by_key = build_transfer_proposals(session, net_req_by_key, sources_by_key, timing_by_key, lot_size_by_item)
+    build_demand_proposals(session, net_req_by_key, transfer_qty_by_key, timing_by_key, lot_size_by_item)
     price_proposal_scenarios(session, transfer_qty_by_key, net_req_by_key, days_left_by_key)
     await_officer_approval(session)
     draft_demand_in_imms([])

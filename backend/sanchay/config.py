@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
     demand_proposal_write_enabled: bool = False  # Phase 2 feature flag; read-only by default
+    review_period_months: float = 2.0  # Agent 04: max_qty = reorder_point + this many months of p50
 
 
 settings = Settings()

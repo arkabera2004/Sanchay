@@ -32,6 +32,7 @@ class Item(Base):
     category: Mapped[str] = mapped_column(String)
     criticality: Mapped[str] = mapped_column(String)  # vital | essential | desirable
     unit: Mapped[str] = mapped_column(String, default="nos")
+    lot_size: Mapped[int] = mapped_column(default=1)  # recoupment quantities round to this many units
 
 
 class Depot(Base):

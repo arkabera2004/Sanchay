@@ -16,11 +16,20 @@ def make_session():
     return sessionmaker(bind=engine)()
 
 
-def test_round_qty_rounds_to_nearest_100():
-    assert _round_qty(917.6) == 900
-    assert _round_qty(4187.98) == 4200
-    assert _round_qty(49) == 0
-    assert _round_qty(51) == 100
+def test_round_qty_defaults_to_whole_units():
+    assert _round_qty(917.6) == 918
+    assert _round_qty(4187.2) == 4187
+
+
+def test_round_qty_uses_item_lot_size():
+    assert _round_qty(917.6, lot_size=100) == 900
+    assert _round_qty(4187.98, lot_size=100) == 4200
+    assert _round_qty(49, lot_size=100) == 0
+    assert _round_qty(51, lot_size=100) == 100
+
+
+def test_round_qty_lot_size_below_one_is_treated_as_one():
+    assert _round_qty(5.4, lot_size=0) == 5
 
 
 def test_find_transfer_sources_picks_same_item_different_depot():
