@@ -102,6 +102,9 @@ export interface RunSummary {
   run_id: string;
   trigger: string;
   started_at: string;
+  ended_at: string | null;
+  duration_seconds: number | null;
+  status: "success" | "failed" | "running";
   agents: { agent: string; status: string }[];
 }
 
@@ -177,7 +180,7 @@ export const api = {
   proposals: () => request<Proposal[]>("/proposals"),
   decideProposal: (id: number, decision: "approve" | "change" | "reject", note?: string) =>
     request<Proposal>(`/proposals/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, note }) }),
-  runs: () => request<RunSummary[]>("/runs"),
+  runs: (limit = 10) => request<RunSummary[]>(`/runs?limit=${limit}`),
   runDetail: (runId: string) => request<NodeRun[]>(`/runs/${runId}`),
   triggerWeekly: () => request<{ run_id: string }>("/runs/weekly", { method: "POST" }),
   triggerDaily: () => request<{ run_id: string }>("/runs/daily", { method: "POST" }),

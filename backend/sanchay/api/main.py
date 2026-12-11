@@ -319,20 +319,40 @@ def decide_proposal(proposal_id: int, decision: DecisionIn, db: Session = Depend
 
 
 @app.get("/runs")
-def list_runs(db: Session = Depends(get_db)) -> list[dict]:
-    runs = db.query(AgentRun).order_by(AgentRun.started_at.desc()).limit(100).all()
+def list_runs(limit: int = 10, db: Session = Depends(get_db)) -> list[dict]:
+    # Over-fetch AgentRun rows (6 agents/run) so `limit` runs worth are available
+    # after grouping, then trim to `limit` runs at the end.
+    runs = db.query(AgentRun).order_by(AgentRun.started_at.desc()).limit(limit * 10).all()
     by_run_id: dict[str, list[AgentRun]] = {}
     for r in runs:
         by_run_id.setdefault(r.run_id, []).append(r)
-    return [
-        {
-            "run_id": run_id,
-            "trigger": agents[0].trigger,
-            "started_at": min(a.started_at for a in agents),
-            "agents": [{"agent": a.agent, "status": a.status} for a in agents],
-        }
-        for run_id, agents in by_run_id.items()
-    ]
+
+    summaries = []
+    for run_id, agents in by_run_id.items():
+        started_at = min(a.started_at for a in agents)
+        ended_ats = [a.ended_at for a in agents if a.ended_at is not None]
+        all_ended = len(ended_ats) == len(agents)
+        ended_at = max(ended_ats) if ended_ats else None
+        duration_seconds = (ended_at - started_at).total_seconds() if all_ended else None
+        if any(a.status == "failed" for a in agents):
+            status = "failed"
+        elif all_ended:
+            status = "success"
+        else:
+            status = "running"
+        summaries.append(
+            {
+                "run_id": run_id,
+                "trigger": agents[0].trigger,
+                "started_at": started_at,
+                "ended_at": ended_at,
+                "duration_seconds": duration_seconds,
+                "status": status,
+                "agents": [{"agent": a.agent, "status": a.status} for a in agents],
+            }
+        )
+    summaries.sort(key=lambda s: s["started_at"], reverse=True)
+    return summaries[:limit]
 
 
 @app.get("/runs/{run_id}", response_model=list[NodeRunOut])

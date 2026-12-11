@@ -61,7 +61,7 @@ export default function RunsPage() {
           <EmptyState icon="runs" title="No runs yet" description="Trigger a weekly or daily run above." />
         ) : (
           <div className="flex gap-2 flex-wrap">
-            {runs.slice(0, 10).map((run) => (
+            {runs.map((run) => (
               <button
                 key={run.run_id}
                 onClick={() => setSelectedRunId(run.run_id)}
@@ -69,8 +69,14 @@ export default function RunsPage() {
                   run.run_id === activeRunId ? "border-active bg-action" : "border-muted hover:bg-action"
                 }`}
               >
-                <div className="text-secondary">{run.trigger}</div>
+                <div className="flex items-center gap-2">
+                  <span className="text-secondary capitalize">{run.trigger}</span>
+                  <StatusBadge status={run.status === "success" ? "success" : run.status === "failed" ? "critical" : "info"}>
+                    {run.status}
+                  </StatusBadge>
+                </div>
                 <div className="text-tertiary">{new Date(run.started_at).toLocaleString()}</div>
+                {run.duration_seconds !== null && <div className="text-tertiary">{run.duration_seconds.toFixed(1)}s</div>}
               </button>
             ))}
           </div>
@@ -90,7 +96,12 @@ export default function RunsPage() {
                 <p className="text-label-md text-secondary mb-2">{agent}</p>
                 <div className="flex gap-2 flex-wrap">
                   {agentNodes?.map((n) => (
-                    <div key={n.id} className="rounded-lg border border-muted bg-raised px-3 py-2 min-w-[160px]">
+                    <div
+                      key={n.id}
+                      className={`rounded-lg border px-3 py-2 min-w-[160px] ${
+                        n.status === "failed" ? "border-error bg-raised" : "border-muted bg-raised"
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-caption text-secondary">{n.node}</span>
                         <StatusBadge status={n.status === "success" ? "success" : n.status === "failed" ? "critical" : "info"}>
@@ -100,6 +111,7 @@ export default function RunsPage() {
                       <p className="text-caption text-tertiary mt-1">
                         {n.rows_in} in → {n.rows_out} out
                       </p>
+                      {n.status === "failed" && n.notes && <p className="text-caption text-error mt-1">{n.notes}</p>}
                     </div>
                   ))}
                 </div>
