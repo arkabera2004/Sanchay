@@ -287,8 +287,11 @@ def list_policies(db: Session = Depends(get_db)) -> list[PolicyListRow]:
 
 
 @app.get("/proposals", response_model=list[ProposalOut])
-def list_proposals(db: Session = Depends(get_db)) -> list[Proposal]:
-    return db.query(Proposal).order_by(Proposal.land_by).all()
+def list_proposals(include_superseded: bool = False, db: Session = Depends(get_db)) -> list[Proposal]:
+    query = db.query(Proposal)
+    if not include_superseded:
+        query = query.filter(Proposal.status != "superseded")
+    return query.order_by(Proposal.land_by).all()
 
 
 @app.post("/proposals/{proposal_id}/decision", response_model=ProposalOut)

@@ -24,6 +24,19 @@ def _round_qty(qty: float, lot_size: int = 1) -> float:
     return round(qty / lot_size) * lot_size
 
 
+def _supersede_existing_pending(session: Session, item_id: int, depot_id: int, proposal_type: str) -> None:
+    """Run idempotency: a second run_weekly() for the same item-depot-type must not
+    pile up duplicate pending proposals. Mark the prior pending one(s) superseded
+    instead of leaving them open forever."""
+    stale = (
+        session.query(Proposal)
+        .filter_by(item_id=item_id, depot_id=depot_id, type=proposal_type, status="pending")
+        .all()
+    )
+    for p in stale:
+        p.status = "superseded"
+
+
 @node("Agent 06", "Net requirement")
 def net_requirements(
     exceptions: list[Exception_],
@@ -99,6 +112,7 @@ def build_transfer_proposals(
         if transfer_qty <= 0:
             continue
         _, land_by = timing_by_key[key]
+        _supersede_existing_pending(session, key[0], key[1], "transfer")
         proposal = Proposal(
             type="transfer", item_id=key[0], depot_id=key[1], qty=transfer_qty, land_by=land_by,
             source_depot_id=source_depot_depot, reasons="covers the gap without a fresh purchase",
@@ -126,6 +140,7 @@ def build_demand_proposals(
         if demand_qty <= 0:
             continue
         _, land_by = timing_by_key[key]
+        _supersede_existing_pending(session, key[0], key[1], "demand")
         proposal = Proposal(
             type="demand", item_id=key[0], depot_id=key[1], qty=demand_qty, land_by=land_by,
             reasons="net requirement exceeds what transfers can cover",
