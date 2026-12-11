@@ -24,7 +24,7 @@ if [ ! -f sanchay.db ]; then
 fi
 
 echo "Starting backend on :$BACKEND_PORT..."
-uvicorn sanchay.api.main:app --port "$BACKEND_PORT" &
+uvicorn sanchay.api.main:app --reload --port "$BACKEND_PORT" &
 BACKEND_PID=$!
 
 cleanup() {
