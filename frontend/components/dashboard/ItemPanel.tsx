@@ -72,16 +72,20 @@ export function ItemPanel({ selection }: { selection: ItemPanelSelection | null 
 
       <div className="grid grid-cols-1 gap-3">
         <MetricCard
+          size="sm"
           label="Demand"
-          value={card.forecast ? `${card.forecast.p50.toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo` : "—"}
+          value={card.forecast ? card.forecast.p50.toLocaleString(undefined, { maximumFractionDigits: 0 }) : "—"}
+          unit={card.forecast ? "/mo" : undefined}
           sub={card.forecast ? `range ${card.forecast.p10.toFixed(0)}-${card.forecast.p90.toFixed(0)}` : undefined}
         />
         <MetricCard
+          size="sm"
           label="Policy"
           value={card.policy ? card.policy.reorder_point.toLocaleString(undefined, { maximumFractionDigits: 0 }) : "—"}
           sub={card.policy ? `safety stock ${card.policy.safety_stock.toFixed(0)}` : undefined}
         />
         <MetricCard
+          size="sm"
           label="Cover today"
           value={card.on_hand !== null ? card.on_hand.toLocaleString(undefined, { maximumFractionDigits: 0 }) : "—"}
           sub={card.days_left !== null ? `${card.days_left} days` : undefined}
@@ -91,16 +95,16 @@ export function ItemPanel({ selection }: { selection: ItemPanelSelection | null 
       {card.policy && (
         <Card>
           <PanelHeader title="AAC on record vs proposed" />
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col gap-3">
             <div>
               <p className="text-label-sm text-tertiary">On record</p>
-              <p className="text-display-metric font-display text-primary">
+              <p className="text-display-sm font-display text-primary break-words">
                 {(card.aac_on_record ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </p>
             </div>
             <div>
               <p className="text-label-sm text-tertiary">Proposed</p>
-              <p className="text-display-metric font-display text-success">
+              <p className="text-display-sm font-display text-success break-words">
                 {card.policy.proposed_aac.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </p>
             </div>
@@ -111,8 +115,9 @@ export function ItemPanel({ selection }: { selection: ItemPanelSelection | null 
       {card.proposals[0] && (
         <Card>
           <PanelHeader title={`${card.proposals[0].type === "transfer" ? "Transfer" : "Demand"} proposal`} />
-          <p className="text-display-metric font-display text-primary">
-            {card.proposals[0].qty.toLocaleString(undefined, { maximumFractionDigits: 0 })} units
+          <p className="text-display-sm font-display text-primary break-words">
+            {card.proposals[0].qty.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            <span className="font-sans text-caption text-tertiary ml-1">units</span>
           </p>
           <p className="text-caption text-tertiary mt-1">
             Land by {card.proposals[0].land_by}
