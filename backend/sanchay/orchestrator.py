@@ -32,8 +32,8 @@ def run_weekly() -> str:
         with agent_run("Agent 04", "weekly"):
             policies = a04_policy.run(session, forecasts, items_by_id)
 
-        exceptions, days_left_by_key, surplus_by_key, dues_by_key = _run_cover(session, forecasts, policies)
-        _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key, dues_by_key)
+        exceptions, days_left_by_key, surplus_by_key, dues_by_key = _run_cover(session, forecasts, policies, "weekly")
+        _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key, dues_by_key, "weekly")
         return run_id
     finally:
         session.close()
@@ -50,8 +50,8 @@ def run_daily() -> str:
         forecasts = {(f.item_id, f.depot_id): _forecast_result(f) for f in session.query(Forecast).all()}
         policies = {(p.item_id, p.depot_id): p for p in session.query(Policy).all()}
 
-        exceptions, days_left_by_key, surplus_by_key, dues_by_key = _run_cover(session, forecasts, policies)
-        _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key, dues_by_key)
+        exceptions, days_left_by_key, surplus_by_key, dues_by_key = _run_cover(session, forecasts, policies, "daily")
+        _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key, dues_by_key, "daily")
         return run_id
     finally:
         session.close()
@@ -65,12 +65,12 @@ def _forecast_result(f) -> a03_forecaster.ForecastResult:
     )
 
 
-def _run_cover(session, forecasts, policies):
-    with agent_run("Agent 05", "daily"):
+def _run_cover(session, forecasts, policies, trigger: str):
+    with agent_run("Agent 05", trigger):
         return a05_cover.run(session, forecasts, policies)
 
 
-def _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key, dues_by_key) -> list[Proposal]:
+def _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key, dues_by_key, trigger: str) -> list[Proposal]:
     on_hand_by_key = latest_stock_positions(session)
-    with agent_run("Agent 06", "daily"):
+    with agent_run("Agent 06", trigger):
         return a06_recoupment.run(session, exceptions, policies, on_hand_by_key, surplus_by_key, days_left_by_key, dues_by_key)
