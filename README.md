@@ -11,19 +11,42 @@ See `docs/ARCHITECTURE.md` for the full system design (6 agents, 40 nodes), and 
 
 ## Run locally
 
-### Backend
+### Quick start
+
+After the one-time setup below (backend venv + `pip install`, frontend `npm install`), start everything with:
+
+```bash
+./scripts/dev.sh
+```
+
+This seeds the DB on first run (if `backend/sanchay.db` doesn't exist yet), starts the backend on **:8010** and the frontend on **:3001**, and stops both on Ctrl-C. To wipe and reseed without restarting the servers: `./scripts/reset-data.sh`.
+
+### One-time setup
 
 ```bash
 cd backend
 python3.12 -m venv .venv && source .venv/bin/activate   # Python 3.11+ required; avoid brand-new releases (wheel availability lags)
 pip install -e ".[dev]"
 cp .env.example .env
-python -m sanchay seed          # deterministic synthetic data, ~60 items x up to 8 depots x 36 months
-python -m sanchay run --weekly  # runs all six agents, computes forecasts/policy/exceptions/proposals
-uvicorn sanchay.api.main:app --reload --port 8000
+
+cd ../frontend
+cp .env.local.example .env.local
+npm install
 ```
 
-If port 8000 is already in use locally, pick another (`--port 8010`) and point the frontend's `NEXT_PUBLIC_API_URL` at it.
+### Running the pieces manually
+
+```bash
+cd backend && source .venv/bin/activate
+python -m sanchay seed          # deterministic synthetic data, ~60 items x up to 8 depots x 36 months
+python -m sanchay run --weekly  # runs all six agents, computes forecasts/policy/exceptions/proposals
+uvicorn sanchay.api.main:app --reload --port 8010
+
+cd frontend
+NEXT_PUBLIC_API_URL=http://localhost:8010 npx next dev -p 3001
+```
+
+Ports 8010/3001 are this project's dev defaults (8000/3000 are commonly occupied by other local services); adjust `NEXT_PUBLIC_API_URL` and `CORS_ORIGINS` together if you use different ports.
 
 Environment variables (`backend/.env`, see `.env.example`):
 
