@@ -6,9 +6,6 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { FilterChip } from "@/components/ui/FilterChip";
-import { StatusBadge, type Status } from "@/components/ui/StatusBadge";
-import { Table, Th, Td } from "@/components/ui/DataTable";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
@@ -16,14 +13,12 @@ import { SegmentBar } from "@/components/ui/SegmentBar";
 import { Drawer } from "@/components/ui/Drawer";
 import { DepotMap } from "@/components/dashboard/DepotMap";
 import { ItemPanel, type ItemPanelSelection } from "@/components/dashboard/ItemPanel";
-
-const PRIORITY_TO_STATUS: Record<string, Status> = { critical: "critical", warning: "warning", info: "info" };
+import { ExceptionQueue } from "@/components/exceptions/ExceptionQueue";
 
 // Section 3.5's golden example — the Item panel's default selection.
 const DEFAULT_SELECTION: ItemPanelSelection = { pl: "PL-00231", depot: "DPO-WAG-01" };
 
 export default function DashboardPage() {
-  const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
   const [selection, setSelection] = useState<ItemPanelSelection>(DEFAULT_SELECTION);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -34,10 +29,7 @@ export default function DashboardPage() {
 
   const { data: summary, loading: summaryLoading, error: summaryError } = useApi(() => api.summary());
   const { data: depots } = useApi(() => api.depots());
-  const { data: exceptions, loading: exceptionsLoading } = useApi(
-    () => api.exceptions(priorityFilter ? { priority: priorityFilter } : {}),
-    [priorityFilter],
-  );
+  const { data: exceptions } = useApi(() => api.exceptions());
   const { data: runs } = useApi(() => api.runs());
 
   if (summaryError) {
@@ -95,56 +87,16 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <Card>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-heading-md text-primary">Exception Queue ({exceptions?.length ?? 0})</h2>
-        </div>
-        <div className="flex gap-2 mb-4">
-          <FilterChip label="All" active={priorityFilter === null} onClick={() => setPriorityFilter(null)} />
-          <FilterChip label="Critical" active={priorityFilter === "critical"} onClick={() => setPriorityFilter("critical")} />
-          <FilterChip label="Warning" active={priorityFilter === "warning"} onClick={() => setPriorityFilter("warning")} />
-          <FilterChip label="Info" active={priorityFilter === "info"} onClick={() => setPriorityFilter("info")} />
-        </div>
-
-        {exceptionsLoading ? (
-          <Skeleton className="h-32 w-full" />
-        ) : !exceptions || exceptions.length === 0 ? (
-          <EmptyState icon="exceptions" title="No exceptions" description="Nothing needs attention right now." />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Priority</Th>
-                <Th>Item</Th>
-                <Th>Depot</Th>
-                <Th>Reason</Th>
-                <Th>Days left</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {exceptions.map((e) => (
-                <tr
-                  key={e.id}
-                  onClick={() => selectRow(e.item.pl_number, e.depot.code)}
-                  className={`cursor-pointer hover:bg-action ${
-                    selection.pl === e.item.pl_number && selection.depot === e.depot.code ? "bg-action" : ""
-                  }`}
-                >
-                  <Td>
-                    <StatusBadge status={PRIORITY_TO_STATUS[e.priority] ?? "neutral"}>{e.priority}</StatusBadge>
-                  </Td>
-                  <Td>
-                    {e.item.pl_number} — {e.item.description}
-                  </Td>
-                  <Td>{e.depot.name}</Td>
-                  <Td className="text-tertiary">{e.reason}</Td>
-                  <Td className="tabular-nums">{e.days_left}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+      <div>
+        <h2 className="text-heading-md text-primary mb-3">Exception Queue</h2>
+        <ExceptionQueue
+          limit={10}
+          showCheckboxes={false}
+          showOfficer={false}
+          onRowSelect={selectRow}
+          selectedKey={`${selection.pl}:${selection.depot}`}
+        />
+      </div>
 
       <Card>
         <h2 className="text-heading-md text-primary mb-3">Recent agent activity</h2>
