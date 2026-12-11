@@ -21,6 +21,7 @@ const DEFAULT_SELECTION: ItemPanelSelection = { pl: "PL-00231", depot: "DPO-WAG-
 export default function DashboardPage() {
   const [selection, setSelection] = useState<ItemPanelSelection>(DEFAULT_SELECTION);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [depotFilter, setDepotFilter] = useState<number | null>(null);
 
   function selectRow(pl: string, depot: string) {
     setSelection({ pl, depot });
@@ -51,8 +52,8 @@ export default function DashboardPage() {
         <IllustrativeDataBadge />
       </div>
 
-      <div className="relative h-56">
-        <DepotMap depots={depots ?? []} exceptions={exceptions ?? []} />
+      <div className="relative h-64">
+        <DepotMap depots={depots ?? []} exceptions={exceptions ?? []} onDepotClick={setDepotFilter} />
         <Card className="absolute top-4 left-4 w-64">
           {summaryLoading || !summary ? (
             <Skeleton className="h-16 w-full" />
@@ -95,6 +96,8 @@ export default function DashboardPage() {
           showOfficer={false}
           onRowSelect={selectRow}
           selectedKey={`${selection.pl}:${selection.depot}`}
+          depotId={depotFilter}
+          onClearDepotFilter={() => setDepotFilter(null)}
         />
       </div>
 
