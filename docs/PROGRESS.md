@@ -66,3 +66,12 @@ Phase 10 complete, pushed to main. All of Section 9 is now checked.
 - [x] A1: scripts/dev.sh + reset-data.sh, env/README updated for :8010/:3001.
 - [x] A2: turbopack.root set in next.config.ts, stray-lockfile warning gone.
 - [x] A3: Live loop running via `./scripts/dev.sh` (backend :8010, frontend :3001). DB freshly seeded. Chrome tab open on Dashboard at tabId 1015974937, confirmed real data renders (Cover Health 88.8%, golden item panel). Visually confirmed the B1 overflow bug ("17," and "900 units" clipping/wrapping in the Item panel) — proceeding into Phase B.
+
+### Phase B — Fix what is visibly broken
+- [x] B1: Item panel overflow fixed (MetricCard size="sm" + unit prop, AAC stacked). Verified in Chrome, no clipping.
+- [x] B2: Extracted components/exceptions/ExceptionQueue.tsx, used on both Dashboard (limit=10, no checkboxes/officer) and Exceptions page (full). Verified live.
+- [x] Found+fixed a real bug along the way: running `pytest` wiped the live dev server's sanchay.db (tests called the real seed() against the same file). Added tests/conftest.py to isolate tests onto backend/.test-sanchay.db.
+- [x] B3: DepotMap gets hover tooltip, bottom-right legend, size-by-exception-count, color-by-critical-share (not worst-item), click-to-filter. Fixed a layout bug it surfaced (Cover Health card overflowing its h-56 container, hiding a bottom-left legend — moved legend to bottom-right, bumped to h-64). Verified live: color mix, tooltip, click-filter all work.
+- [x] B4: A06 run idempotency — added _supersede_existing_pending, GET /proposals defaults to excluding superseded. Found+fixed along the way: dev.sh's uvicorn had no --reload, so the fix appeared not to work live (43→86 proposals) until the server actually picked up the code. Verified live after restart: 43→43 with 43 superseded.
+- [x] B5: GET /runs now returns duration_seconds + overall status, limit param. Found+fixed a real bug: A05/A06 hardcoded trigger="daily" always, so weekly runs showed "Daily" in the list. Runs page shows status+duration, failed nodes get error-coloured border + notes. Verified live: fresh weekly run correctly shows "Weekly · success · 7.9s".
+Phase B complete, pushed to main. 5 feature commits + 3 bug-fix commits found along the way (conftest DB isolation, dev.sh --reload, trigger mislabeling).

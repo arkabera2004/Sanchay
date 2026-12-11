@@ -29,7 +29,7 @@
 
 ## Round 3 — finish backend + frontend, live in Chrome, atomic commits
 **Phase A — Dev loop:** [ ] A1 scripts/dev.sh + reset-data.sh [ ] A2 turbopack.root [ ] A3 start live, open Chrome tab
-**Phase B — Visible fixes:** [ ] B1 item panel overflow [ ] B2 shared ExceptionQueue component [ ] B3 DepotMap tooltip/legend/share-coloring/click-filter [ ] B4 run idempotency (superseded status) [ ] B5 agent runs list (last 10)
+**Phase B — Visible fixes:** [x] B1 item panel overflow [x] B2 shared ExceptionQueue component [x] B3 DepotMap tooltip/legend/share-coloring/click-filter [x] B4 run idempotency (superseded status) [x] B5 agent runs list (last 10)
 **Phase C — Backend completeness:** [ ] C1 PATCH /exceptions/{id} [ ] C2 officer identity (X-Officer) [ ] C3 proposal Change qty/land_by [ ] C4 GET /audit [ ] C5 GET /sources [ ] C6 GET /outcomes [ ] C7 CSV exports [ ] C8 draft-demand endpoint [ ] C9 scheduler (off by default) [ ] C10 GET /settings [ ] C11 consistent error shape [ ] C12 Bodham robustness + mocked LLM test
 **Phase D — Frontend completeness:** [ ] D1 toasts [ ] D2 officer selector [ ] D3 Proposals page overhaul [ ] D4 Exceptions status/assignee/bulk/CSV [ ] D5 Sources drawer [ ] D6 Item detail depot switcher + chart [ ] D7 Forecasts filters+accuracy [ ] D8 Policy today-vs-Sanchay deltas [ ] D9 Agent runs lanes+connectors [ ] D10 Bodham chips+suggestions [ ] D11 Settings page real [ ] D12 table sorting [ ] D13 responsive pass [ ] D14 axe accessibility
 **Phase E — QA/handoff:** [ ] E1 Playwright flow tests [ ] E2 refresh screenshots + mobile [ ] E3 docs/TESTING.md + README [ ] E4 final gate
