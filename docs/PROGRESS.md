@@ -58,3 +58,11 @@ Phase 9 complete, pushed to main.
 - [x] Playwright smoke test: 10/10 screens pass, screenshots in docs/screenshots/.
 - [x] README finalized (env vars, API endpoint table, e2e instructions). docs/ARCHITECTURE.md written.
 Phase 10 complete, pushed to main. All of Section 9 is now checked.
+
+## Round 2 (post-Phase-10 fixes)
+8 fixes applied and pushed — dues subtraction in A06, golden-test tuning removed (review_period_months + lot_size), GET /items/{pl}/depots + worst-cover link, Dashboard Item panel, Exceptions chips/search/checkboxes/Officer, seed realism (88.8% healthy/4.5% critical), % sign in Geist, smoke test asserts real data. See DECISIONS.md for derivations. All pushed to main.
+
+## Round 3 — finish backend + frontend, live in Chrome
+- [x] A1: scripts/dev.sh + reset-data.sh, env/README updated for :8010/:3001.
+- [x] A2: turbopack.root set in next.config.ts, stray-lockfile warning gone.
+- [x] A3: Live loop running via `./scripts/dev.sh` (backend :8010, frontend :3001). DB freshly seeded. Chrome tab open on Dashboard at tabId 1015974937, confirmed real data renders (Cover Health 88.8%, golden item panel). Visually confirmed the B1 overflow bug ("17," and "900 units" clipping/wrapping in the Item panel) — proceeding into Phase B.
