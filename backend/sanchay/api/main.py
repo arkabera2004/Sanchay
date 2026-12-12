@@ -362,6 +362,23 @@ def decide_proposal(
     if decision.decision not in ("approve", "change", "reject"):
         raise HTTPException(status_code=400, detail="decision must be approve, change, or reject")
 
+    payload: dict = {"note": decision.note} if decision.note else {}
+
+    if decision.decision == "change":
+        if decision.qty is None and decision.land_by is None:
+            raise HTTPException(status_code=422, detail="change requires qty and/or land_by")
+        if decision.qty is not None and decision.qty <= 0:
+            raise HTTPException(status_code=422, detail="qty must be greater than 0")
+        if decision.land_by is not None and decision.land_by < dt.date.today():
+            raise HTTPException(status_code=422, detail="land_by must not be in the past")
+
+        # Keep the pre-change values in the audit trail, then actually apply the change.
+        payload["previous"] = {"qty": proposal.qty, "land_by": proposal.land_by.isoformat()}
+        if decision.qty is not None:
+            proposal.qty = decision.qty
+        if decision.land_by is not None:
+            proposal.land_by = decision.land_by
+
     status_map = {"approve": "approved", "change": "changed", "reject": "rejected"}
     proposal.status = status_map[decision.decision]
     proposal.officer_decision = decision.decision
@@ -372,7 +389,7 @@ def decide_proposal(
             action=f"proposal.{decision.decision}",
             entity_type="proposal",
             entity_id=proposal.id,
-            payload={"note": decision.note} if decision.note else {},
+            payload=payload,
         )
     )
     db.commit()

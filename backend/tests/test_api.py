@@ -1,3 +1,5 @@
+import datetime as dt
+
 from fastapi.testclient import TestClient
 
 from sanchay.api.main import app
@@ -213,3 +215,62 @@ def test_unknown_officer_header_falls_back_to_default():
         .first()
     )
     assert entry.actor == "Stores Officer"
+
+
+def test_change_decision_updates_qty_and_land_by():
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    new_land_by = (dt.date.today() + dt.timedelta(days=5)).isoformat()
+
+    resp = client.post(
+        f"/proposals/{target['id']}/decision",
+        json={"decision": "change", "qty": 1234, "land_by": new_land_by},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "changed"
+    assert body["qty"] == 1234
+    assert body["land_by"] == new_land_by
+
+
+def test_change_decision_rejects_non_positive_qty():
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    resp = client.post(f"/proposals/{target['id']}/decision", json={"decision": "change", "qty": 0})
+    assert resp.status_code == 422
+
+
+def test_change_decision_rejects_past_land_by():
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    past = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    resp = client.post(f"/proposals/{target['id']}/decision", json={"decision": "change", "land_by": past})
+    assert resp.status_code == 422
+
+
+def test_change_decision_requires_qty_or_land_by():
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    resp = client.post(f"/proposals/{target['id']}/decision", json={"decision": "change"})
+    assert resp.status_code == 422
+
+
+def test_change_decision_keeps_previous_values_in_audit():
+    from sanchay.db import get_session
+    from sanchay.models import AuditLog
+
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    original_qty = target["qty"]
+
+    resp = client.post(f"/proposals/{target['id']}/decision", json={"decision": "change", "qty": 777})
+    assert resp.status_code == 200
+
+    session = get_session()
+    entry = (
+        session.query(AuditLog)
+        .filter_by(entity_type="proposal", entity_id=target["id"])
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    assert entry.payload["previous"]["qty"] == original_qty

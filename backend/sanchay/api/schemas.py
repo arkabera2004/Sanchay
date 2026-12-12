@@ -112,6 +112,8 @@ class PolicyListRow(BaseModel):
 class DecisionIn(BaseModel):
     decision: str  # approve | change | reject
     note: str | None = None
+    qty: float | None = None  # "change" only
+    land_by: dt.date | None = None  # "change" only
 
 
 class ItemCardOut(BaseModel):
