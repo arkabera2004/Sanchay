@@ -154,3 +154,15 @@ class BodhamAskIn(BaseModel):
 class BodhamAskOut(BaseModel):
     answer: str
     record_refs: list[dict]
+
+
+class AuditLogOut(BaseModel):
+    id: int
+    actor: str
+    action: str
+    entity_type: str
+    entity_id: int
+    payload: dict
+    created_at: dt.datetime
+
+    model_config = {"from_attributes": True}

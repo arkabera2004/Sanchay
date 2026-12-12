@@ -274,3 +274,17 @@ def test_change_decision_keeps_previous_values_in_audit():
         .first()
     )
     assert entry.payload["previous"]["qty"] == original_qty
+
+
+def test_audit_trail_newest_first_and_filterable():
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    client.post(f"/proposals/{target['id']}/decision", json={"decision": "approve"})
+
+    body = client.get("/audit", params={"entity_type": "proposal", "entity_id": target["id"]}).json()
+    assert body
+    assert body[0]["action"] == "proposal.approve"
+    assert all(b["entity_type"] == "proposal" and b["entity_id"] == target["id"] for b in body)
+
+    timestamps = [b["created_at"] for b in body]
+    assert timestamps == sorted(timestamps, reverse=True)

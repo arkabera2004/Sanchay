@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from sanchay.api.schemas import (
+    AuditLogOut,
     BodhamAskIn,
     BodhamAskOut,
     DecisionIn,
@@ -394,6 +395,27 @@ def decide_proposal(
     )
     db.commit()
     return proposal
+
+
+@app.get("/audit", response_model=list[AuditLogOut])
+def list_audit(
+    entity_type: str | None = None,
+    entity_id: int | None = None,
+    db: Session = Depends(get_db),
+) -> list[AuditLogOut]:
+    query = db.query(AuditLog)
+    if entity_type:
+        query = query.filter(AuditLog.entity_type == entity_type)
+    if entity_id is not None:
+        query = query.filter(AuditLog.entity_id == entity_id)
+    rows = query.order_by(AuditLog.created_at.desc()).limit(200).all()
+    return [
+        AuditLogOut(
+            id=r.id, actor=r.actor, action=r.action, entity_type=r.entity_type, entity_id=r.entity_id,
+            payload=r.payload, created_at=r.created_at.replace(tzinfo=dt.UTC),
+        )
+        for r in rows
+    ]
 
 
 @app.get("/runs")
