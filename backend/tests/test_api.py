@@ -161,3 +161,55 @@ def test_exception_status_rejects_unknown_status():
 def test_exception_status_404():
     resp = client.patch("/exceptions/999999", json={"status": "in_progress"})
     assert resp.status_code == 404
+
+
+def test_officers_list():
+    body = client.get("/officers").json()
+    assert "R. Sharma" in body
+    assert len(body) == 5
+
+
+def test_decision_records_officer_from_header():
+    from sanchay.db import get_session
+    from sanchay.models import AuditLog
+
+    proposals = client.get("/proposals").json()
+    target = next(p for p in proposals if p["status"] == "pending")
+    resp = client.post(
+        f"/proposals/{target['id']}/decision",
+        json={"decision": "reject"},
+        headers={"X-Officer": "K. Singh"},
+    )
+    assert resp.status_code == 200
+
+    session = get_session()
+    entry = (
+        session.query(AuditLog)
+        .filter_by(entity_type="proposal", entity_id=target["id"])
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    assert entry.actor == "K. Singh"
+
+
+def test_unknown_officer_header_falls_back_to_default():
+    from sanchay.db import get_session
+    from sanchay.models import AuditLog
+
+    exceptions = client.get("/exceptions", params={"status": "open"}).json()
+    target = exceptions[-1]
+    resp = client.patch(
+        f"/exceptions/{target['id']}",
+        json={"status": "in_progress"},
+        headers={"X-Officer": "Not A Real Officer"},
+    )
+    assert resp.status_code == 200
+
+    session = get_session()
+    entry = (
+        session.query(AuditLog)
+        .filter_by(entity_type="exception", entity_id=target["id"])
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    assert entry.actor == "Stores Officer"

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Generator
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,7 @@ from sanchay.models import (
     Proposal,
     StockPosition,
 )
+from sanchay.officers import OFFICERS, resolve_officer
 from sanchay.orchestrator import run_daily, run_weekly
 from sanchay.queries import latest_stock_positions
 
@@ -59,6 +60,16 @@ def get_db() -> Generator[Session, None, None]:
         yield session
     finally:
         session.close()
+
+
+def current_officer(x_officer: str | None = Header(default=None)) -> str:
+    """Demo identity only — no real auth. See docs/DECISIONS.md, Round 3 C2."""
+    return resolve_officer(x_officer)
+
+
+@app.get("/officers")
+def list_officers() -> list[str]:
+    return OFFICERS
 
 
 @app.get("/health")
@@ -264,7 +275,12 @@ EXCEPTION_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
 
 
 @app.patch("/exceptions/{exception_id}", response_model=ExceptionOut)
-def update_exception_status(exception_id: int, body: ExceptionStatusUpdate, db: Session = Depends(get_db)) -> ExceptionOut:
+def update_exception_status(
+    exception_id: int,
+    body: ExceptionStatusUpdate,
+    db: Session = Depends(get_db),
+    officer: str = Depends(current_officer),
+) -> ExceptionOut:
     exception = db.get(Exception_, exception_id)
     if not exception:
         raise HTTPException(status_code=404, detail="exception not found")
@@ -279,6 +295,7 @@ def update_exception_status(exception_id: int, body: ExceptionStatusUpdate, db: 
         exception.assignee = body.assignee
     db.add(
         AuditLog(
+            actor=officer,
             action=f"exception.status.{old_status}_to_{body.status}",
             entity_type="exception",
             entity_id=exception.id,
@@ -336,7 +353,9 @@ def list_proposals(include_superseded: bool = False, db: Session = Depends(get_d
 
 
 @app.post("/proposals/{proposal_id}/decision", response_model=ProposalOut)
-def decide_proposal(proposal_id: int, decision: DecisionIn, db: Session = Depends(get_db)) -> Proposal:
+def decide_proposal(
+    proposal_id: int, decision: DecisionIn, db: Session = Depends(get_db), officer: str = Depends(current_officer)
+) -> Proposal:
     proposal = db.get(Proposal, proposal_id)
     if not proposal:
         raise HTTPException(status_code=404, detail="proposal not found")
@@ -349,6 +368,7 @@ def decide_proposal(proposal_id: int, decision: DecisionIn, db: Session = Depend
     proposal.decided_at = dt.datetime.now(dt.UTC)
     db.add(
         AuditLog(
+            actor=officer,
             action=f"proposal.{decision.decision}",
             entity_type="proposal",
             entity_id=proposal.id,

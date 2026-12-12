@@ -74,6 +74,11 @@ Replaced the flat distribution with a mixed one in `seed.py`: 90% of item-depots
 
 DepotMap's dots were already colored by each depot's worst-exception status (critical > warning > healthy) — no code change needed there. Checked the resulting map after retuning: all 8 depots still show a red dot, because even at ~4.5% critical, 14 critical exceptions spread across 8 depots (each stocking ~35-45 items) make at least one critical item per depot likely by pure pigeonhole — not a bug, just a property of "a depot is only as healthy as its worst item" at this catalog size.
 
+## Round 3 — C1/C2: exception workflow and acting-officer identity
+
+- **Exception status workflow is forward-only**: `open -> in_progress -> resolved`, or `open -> resolved` directly. Backward moves (`resolved -> open`, `in_progress -> open`) and unknown status values are both 422s. Chosen because nothing in the brief describes reopening a resolved exception, and allowing it silently would make the Exceptions screen's "Open"/"In progress" live counts unreliable as a worklist.
+- **Acting officer is a demo identity, not real auth** — out of scope for this project (no login, no sessions, no password). `X-Officer` is a plain request header the frontend sets from a client-side selector (Round 3 D2); the backend validates it against a fixed 5-name roster (`sanchay/officers.py`, the same names `_officer_for()` already assigns by depot zone) and falls back to "Stores Officer" for anything else, including no header at all. Anyone can set any value in that header — there is no verification this is actually who they claim, by design, since there's no concept of a logged-in user in Sanchay at all. `audit_log.actor` now records whichever officer made each decision/status-change, which is the only thing this identity is for.
+
 ## Workarounds
 
 (none yet)
