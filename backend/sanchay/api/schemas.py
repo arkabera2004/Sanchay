@@ -182,3 +182,17 @@ class SourceRow(BaseModel):
     ordered: dt.date | None = None
     received: dt.date | None = None
     lead_time_days: int | None = None
+
+
+class OutcomeRow(BaseModel):
+    item: ItemOut
+    depot: DepotOut
+    forecast_p50: float
+    actual_recent_mean: float
+    wape: float
+    bias_pct: float  # (forecast - actual) / actual, as a percentage; positive = over-forecasting
+
+
+class OutcomesOut(BaseModel):
+    overall_accuracy_pct: float
+    rows: list[OutcomeRow]

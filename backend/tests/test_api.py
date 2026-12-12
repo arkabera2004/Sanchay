@@ -329,3 +329,15 @@ def test_sources_unknown_item_404():
 def test_sources_unknown_kind_422():
     resp = client.get("/sources", params={"item": "PL-00231", "depot": "DPO-WAG-01", "kind": "bogus"})
     assert resp.status_code == 422
+
+
+def test_outcomes_has_overall_accuracy_and_rows():
+    body = client.get("/outcomes").json()
+    assert 0 <= body["overall_accuracy_pct"] <= 100
+    assert body["rows"]
+    golden = next(
+        r for r in body["rows"] if r["item"]["pl_number"] == "PL-00231" and r["depot"]["code"] == "DPO-WAG-01"
+    )
+    assert golden["forecast_p50"] > 0
+    assert golden["actual_recent_mean"] > 0
+    assert 0 <= golden["wape"] <= 2  # WAPE can exceed 1 for a bad fit, but not wildly for this seed

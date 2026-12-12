@@ -22,6 +22,8 @@ from sanchay.api.schemas import (
     ItemDepotStock,
     ItemOut,
     NodeRunOut,
+    OutcomeRow,
+    OutcomesOut,
     PolicyListRow,
     ProposalOut,
     SourceRow,
@@ -483,6 +485,48 @@ def list_sources(
         )
         for r in rows
     ]
+
+
+@app.get("/outcomes", response_model=OutcomesOut)
+def list_outcomes(recent_months: int = 3, db: Session = Depends(get_db)) -> OutcomesOut:
+    """Forecast vs actual per item-depot. WAPE comes from Agent 03's own backtest
+    (held-out last 12 months) — the one genuinely out-of-sample accuracy figure
+    this system has; bias compares the current forecast against the mean of the
+    most recent real months on record, which is the closest available stand-in
+    for "did the forecast match what actually happened" without years of
+    historical forecast vintages to compare against realized actuals."""
+    forecasts = db.query(Forecast).order_by(Forecast.month.desc()).all()
+    latest_by_key: dict[tuple[int, int], Forecast] = {}
+    for f in forecasts:
+        key = (f.item_id, f.depot_id)
+        if key not in latest_by_key:
+            latest_by_key[key] = f
+
+    rows = []
+    wapes = []
+    for key, f in latest_by_key.items():
+        recent_issues = (
+            db.query(Issue)
+            .filter_by(item_id=key[0], depot_id=key[1])
+            .order_by(Issue.date.desc())
+            .limit(recent_months)
+            .all()
+        )
+        if not recent_issues:
+            continue
+        actual_mean = sum(i.qty for i in recent_issues) / len(recent_issues)
+        bias_pct = round(100 * (f.p50 - actual_mean) / actual_mean, 1) if actual_mean else 0.0
+        wapes.append(f.backtest_error)
+        rows.append(
+            OutcomeRow(
+                item=f.item, depot=f.depot, forecast_p50=f.p50, actual_recent_mean=round(actual_mean, 1),
+                wape=f.backtest_error, bias_pct=bias_pct,
+            )
+        )
+
+    overall_accuracy_pct = round(100 * (1 - (sum(wapes) / len(wapes))), 1) if wapes else 0.0
+    overall_accuracy_pct = max(0.0, min(100.0, overall_accuracy_pct))
+    return OutcomesOut(overall_accuracy_pct=overall_accuracy_pct, rows=rows)
 
 
 @app.get("/runs")
