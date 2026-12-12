@@ -125,3 +125,39 @@ def test_bodham_ask_without_key():
     body = resp.json()
     assert "PL-00231" in body["answer"]
     assert body["record_refs"]
+
+
+def test_exception_status_workflow_forward():
+    exceptions = client.get("/exceptions", params={"status": "open"}).json()
+    target = exceptions[0]
+
+    resp = client.patch(f"/exceptions/{target['id']}", json={"status": "in_progress", "assignee": "R. Sharma"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "in_progress"
+    assert body["assignee"] == "R. Sharma"
+
+    resp = client.patch(f"/exceptions/{target['id']}", json={"status": "resolved", "note": "stock arrived"})
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "resolved"
+
+
+def test_exception_status_rejects_backward_transition():
+    exceptions = client.get("/exceptions", params={"status": "open"}).json()
+    target = exceptions[1]
+    client.patch(f"/exceptions/{target['id']}", json={"status": "resolved"})
+
+    resp = client.patch(f"/exceptions/{target['id']}", json={"status": "open"})
+    assert resp.status_code == 422
+
+
+def test_exception_status_rejects_unknown_status():
+    exceptions = client.get("/exceptions", params={"status": "open"}).json()
+    target = exceptions[2]
+    resp = client.patch(f"/exceptions/{target['id']}", json={"status": "archived"})
+    assert resp.status_code == 422
+
+
+def test_exception_status_404():
+    resp = client.patch("/exceptions/999999", json={"status": "in_progress"})
+    assert resp.status_code == 404

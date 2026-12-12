@@ -15,6 +15,7 @@ from sanchay.api.schemas import (
     DecisionIn,
     DepotOut,
     ExceptionOut,
+    ExceptionStatusUpdate,
     ForecastListRow,
     ItemCardOut,
     ItemDepotStock,
@@ -244,13 +245,53 @@ def list_exceptions(
     return [
         ExceptionOut(
             id=e.id, item=e.item, depot=e.depot, days_left=e.days_left, reason=e.reason,
-            priority=e.priority, status=e.status, officer=_officer_for(e.depot.zone),
+            priority=e.priority, status=e.status, officer=_officer_for(e.depot.zone), assignee=e.assignee,
             # created_at is stored naive but is actually UTC (models._utcnow); attach
             # tzinfo so clients parse it as the correct instant, not local wall-clock.
             created_at=e.created_at.replace(tzinfo=dt.UTC),
         )
         for e in rows
     ]
+
+
+# Forward-only workflow: an exception can move to "in_progress" or straight to
+# "resolved" from "open", and from "in_progress" to "resolved" — never backward.
+EXCEPTION_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    "open": {"open", "in_progress", "resolved"},
+    "in_progress": {"in_progress", "resolved"},
+    "resolved": {"resolved"},
+}
+
+
+@app.patch("/exceptions/{exception_id}", response_model=ExceptionOut)
+def update_exception_status(exception_id: int, body: ExceptionStatusUpdate, db: Session = Depends(get_db)) -> ExceptionOut:
+    exception = db.get(Exception_, exception_id)
+    if not exception:
+        raise HTTPException(status_code=404, detail="exception not found")
+    if body.status not in EXCEPTION_ALLOWED_TRANSITIONS:
+        raise HTTPException(status_code=422, detail=f"unknown status '{body.status}'")
+    if body.status not in EXCEPTION_ALLOWED_TRANSITIONS[exception.status]:
+        raise HTTPException(status_code=422, detail=f"cannot move from '{exception.status}' to '{body.status}'")
+
+    old_status = exception.status
+    exception.status = body.status
+    if body.assignee is not None:
+        exception.assignee = body.assignee
+    db.add(
+        AuditLog(
+            action=f"exception.status.{old_status}_to_{body.status}",
+            entity_type="exception",
+            entity_id=exception.id,
+            payload={"note": body.note, "assignee": body.assignee} if (body.note or body.assignee) else {},
+        )
+    )
+    db.commit()
+    return ExceptionOut(
+        id=exception.id, item=exception.item, depot=exception.depot, days_left=exception.days_left,
+        reason=exception.reason, priority=exception.priority, status=exception.status,
+        officer=_officer_for(exception.depot.zone), assignee=exception.assignee,
+        created_at=exception.created_at.replace(tzinfo=dt.UTC),
+    )
 
 
 @app.get("/forecasts", response_model=list[ForecastListRow])

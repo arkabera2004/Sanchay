@@ -208,6 +208,7 @@ class Exception_(Base):
     reason: Mapped[str] = mapped_column(String)
     priority: Mapped[str] = mapped_column(String)  # critical | warning | info
     status: Mapped[str] = mapped_column(String, default="open")  # open | in_progress | resolved
+    assignee: Mapped[str | None] = mapped_column(String, default=None)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_utcnow)
 
     item: Mapped[Item] = relationship()

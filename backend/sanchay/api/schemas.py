@@ -58,9 +58,16 @@ class ExceptionOut(BaseModel):
     priority: str
     status: str
     officer: str
+    assignee: str | None
     created_at: dt.datetime
 
     model_config = {"from_attributes": True}
+
+
+class ExceptionStatusUpdate(BaseModel):
+    status: str  # open | in_progress | resolved
+    assignee: str | None = None
+    note: str | None = None
 
 
 class ProposalOut(BaseModel):
