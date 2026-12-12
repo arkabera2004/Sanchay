@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
 from collections.abc import Generator
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from sanchay.api.schemas import (
@@ -527,6 +530,53 @@ def list_outcomes(recent_months: int = 3, db: Session = Depends(get_db)) -> Outc
     overall_accuracy_pct = round(100 * (1 - (sum(wapes) / len(wapes))), 1) if wapes else 0.0
     overall_accuracy_pct = max(0.0, min(100.0, overall_accuracy_pct))
     return OutcomesOut(overall_accuracy_pct=overall_accuracy_pct, rows=rows)
+
+
+def _csv_response(rows: list[dict], filename: str) -> Response:
+    buffer = io.StringIO()
+    if rows:
+        writer = csv.DictWriter(buffer, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+    return Response(content=buffer.getvalue(), media_type="text/csv", headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+
+@app.get("/exceptions.csv")
+def export_exceptions_csv(db: Session = Depends(get_db)) -> Response:
+    rows = db.query(Exception_).order_by(Exception_.days_left).all()
+    data = [
+        {
+            "pl_number": e.item.pl_number,
+            "description": e.item.description,
+            "depot": e.depot.name,
+            "priority": e.priority,
+            "days_left": e.days_left,
+            "reason": e.reason,
+            "officer": _officer_for(e.depot.zone),
+            "assignee": e.assignee or "",
+            "status": e.status,
+        }
+        for e in rows
+    ]
+    return _csv_response(data, "exceptions.csv")
+
+
+@app.get("/proposals.csv")
+def export_proposals_csv(db: Session = Depends(get_db)) -> Response:
+    rows = db.query(Proposal).filter(Proposal.status != "superseded").order_by(Proposal.land_by).all()
+    data = [
+        {
+            "pl_number": p.item.pl_number,
+            "depot": p.depot.name,
+            "type": p.type,
+            "qty": p.qty,
+            "land_by": p.land_by.isoformat(),
+            "source_depot": p.source_depot.name if p.source_depot else "",
+            "status": p.status,
+        }
+        for p in rows
+    ]
+    return _csv_response(data, "proposals.csv")
 
 
 @app.get("/runs")

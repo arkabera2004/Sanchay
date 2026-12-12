@@ -341,3 +341,23 @@ def test_outcomes_has_overall_accuracy_and_rows():
     assert golden["forecast_p50"] > 0
     assert golden["actual_recent_mean"] > 0
     assert 0 <= golden["wape"] <= 2  # WAPE can exceed 1 for a bad fit, but not wildly for this seed
+
+
+def test_exceptions_csv_export():
+    resp = client.get("/exceptions.csv")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    lines = resp.text.strip().splitlines()
+    assert lines[0] == "pl_number,description,depot,priority,days_left,reason,officer,assignee,status"
+    all_exceptions = client.get("/exceptions").json()
+    assert len(lines) - 1 == len(all_exceptions)
+
+
+def test_proposals_csv_export():
+    resp = client.get("/proposals.csv")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    lines = resp.text.strip().splitlines()
+    assert lines[0] == "pl_number,depot,type,qty,land_by,source_depot,status"
+    all_proposals = client.get("/proposals").json()
+    assert len(lines) - 1 == len(all_proposals)
