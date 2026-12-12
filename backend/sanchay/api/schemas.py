@@ -166,3 +166,19 @@ class AuditLogOut(BaseModel):
     created_at: dt.datetime
 
     model_config = {"from_attributes": True}
+
+
+class SourceRow(BaseModel):
+    kind: str  # issues | stock | po | lead_time
+    date: dt.date | None = None
+    qty: float | None = None
+    source_ref: str | None = None
+    flag: str | None = None
+    on_hand: float | None = None
+    po_no: str | None = None
+    vendor: str | None = None
+    due_date: dt.date | None = None
+    status: str | None = None
+    ordered: dt.date | None = None
+    received: dt.date | None = None
+    lead_time_days: int | None = None

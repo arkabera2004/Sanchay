@@ -288,3 +288,44 @@ def test_audit_trail_newest_first_and_filterable():
 
     timestamps = [b["created_at"] for b in body]
     assert timestamps == sorted(timestamps, reverse=True)
+
+
+def test_sources_issues():
+    body = client.get("/sources", params={"item": "PL-00231", "depot": "DPO-WAG-01", "kind": "issues"}).json()
+    assert body
+    assert all(row["kind"] == "issues" and row["source_ref"] for row in body)
+
+
+def test_sources_stock():
+    body = client.get("/sources", params={"item": "PL-00231", "depot": "DPO-WAG-01", "kind": "stock"}).json()
+    assert body
+    assert body[0]["on_hand"] == 1837
+
+
+def test_sources_po():
+    body = client.get("/sources", params={"item": "PL-00231", "depot": "DPO-WAG-01", "kind": "po"}).json()
+    assert body
+    assert body[0]["status"] == "late"
+    assert body[0]["vendor"]
+
+
+def test_sources_lead_time_is_item_scoped_not_depot_scoped():
+    # No depot param: lead time is vendor+item, matching the data model (Section 3.6).
+    body = client.get("/sources", params={"item": "PL-00231", "kind": "lead_time"}).json()
+    assert len(body) == 10  # 5 observations from each of the two vendors supplying this item
+    assert all(row["lead_time_days"] > 0 for row in body)
+
+
+def test_sources_requires_depot_for_non_lead_time_kinds():
+    resp = client.get("/sources", params={"item": "PL-00231", "kind": "issues"})
+    assert resp.status_code == 422
+
+
+def test_sources_unknown_item_404():
+    resp = client.get("/sources", params={"item": "PL-NOPE", "kind": "issues", "depot": "DPO-WAG-01"})
+    assert resp.status_code == 404
+
+
+def test_sources_unknown_kind_422():
+    resp = client.get("/sources", params={"item": "PL-00231", "depot": "DPO-WAG-01", "kind": "bogus"})
+    assert resp.status_code == 422

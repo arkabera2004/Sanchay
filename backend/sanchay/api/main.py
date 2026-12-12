@@ -24,6 +24,7 @@ from sanchay.api.schemas import (
     NodeRunOut,
     PolicyListRow,
     ProposalOut,
+    SourceRow,
     SummaryOut,
 )
 from sanchay.config import settings
@@ -35,12 +36,16 @@ from sanchay.models import (
     Depot,
     Exception_,
     Forecast,
+    Issue,
     Item,
     ItemProfile,
+    LeadTimeObservation,
     NodeRun,
     Policy,
     Proposal,
+    PurchaseOrder,
     StockPosition,
+    Vendor,
 )
 from sanchay.officers import OFFICERS, resolve_officer
 from sanchay.orchestrator import run_daily, run_weekly
@@ -413,6 +418,68 @@ def list_audit(
         AuditLogOut(
             id=r.id, actor=r.actor, action=r.action, entity_type=r.entity_type, entity_id=r.entity_id,
             payload=r.payload, created_at=r.created_at.replace(tzinfo=dt.UTC),
+        )
+        for r in rows
+    ]
+
+
+@app.get("/sources", response_model=list[SourceRow])
+def list_sources(
+    item: str,
+    kind: str,
+    depot: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[SourceRow]:
+    """The raw seeded rows behind a number shown in the UI — traceability guardrail."""
+    if kind not in ("issues", "stock", "po", "lead_time"):
+        raise HTTPException(status_code=422, detail="kind must be one of: issues, stock, po, lead_time")
+
+    item_row = db.query(Item).filter_by(pl_number=item).one_or_none()
+    if not item_row:
+        raise HTTPException(status_code=404, detail="item not found")
+
+    depot_row = None
+    if depot:
+        depot_row = db.query(Depot).filter_by(code=depot).one_or_none()
+        if not depot_row:
+            raise HTTPException(status_code=404, detail="depot not found")
+    elif kind != "lead_time":
+        raise HTTPException(status_code=422, detail="depot is required for this kind")
+
+    if kind == "issues":
+        rows = db.query(Issue).filter_by(item_id=item_row.id, depot_id=depot_row.id).order_by(Issue.date.desc()).limit(100).all()
+        return [SourceRow(kind="issues", date=r.date, qty=r.qty, source_ref=r.source_ref, flag=r.flag) for r in rows]
+
+    if kind == "stock":
+        rows = (
+            db.query(StockPosition)
+            .filter_by(item_id=item_row.id, depot_id=depot_row.id)
+            .order_by(StockPosition.date.desc())
+            .limit(100)
+            .all()
+        )
+        return [SourceRow(kind="stock", date=r.date, on_hand=r.on_hand, source_ref=r.source_ref) for r in rows]
+
+    if kind == "po":
+        rows = (
+            db.query(PurchaseOrder)
+            .filter_by(item_id=item_row.id, depot_id=depot_row.id)
+            .order_by(PurchaseOrder.due_date.desc())
+            .all()
+        )
+        vendors_by_id = {v.id: v.name for v in db.query(Vendor).all()}
+        return [
+            SourceRow(kind="po", po_no=r.po_no, vendor=vendors_by_id.get(r.vendor_id), qty=r.qty, due_date=r.due_date, status=r.status)
+            for r in rows
+        ]
+
+    # kind == "lead_time" — vendor+item scoped, not depot scoped (matches the schema: Section 3.6)
+    rows = db.query(LeadTimeObservation).filter_by(item_id=item_row.id).order_by(LeadTimeObservation.ordered.desc()).all()
+    vendors_by_id = {v.id: v.name for v in db.query(Vendor).all()}
+    return [
+        SourceRow(
+            kind="lead_time", vendor=vendors_by_id.get(r.vendor_id), ordered=r.ordered, received=r.received,
+            lead_time_days=(r.received - r.ordered).days,
         )
         for r in rows
     ]
