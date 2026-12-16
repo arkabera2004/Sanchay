@@ -121,6 +121,22 @@ def test_runs_list_and_detail():
     assert len(detail) > 0
 
 
+def test_validation_error_has_consistent_detail_shape():
+    resp = client.get("/runs", params={"limit": "not-a-number"})
+    assert resp.status_code == 422
+    assert isinstance(resp.json()["detail"], str)
+
+
+def test_404_errors_have_consistent_detail_shape():
+    for resp in (
+        client.get("/items/PL-NOPE/depots"),
+        client.get("/items/PL-NOPE/depots/DPO-WAG-01"),
+        client.get("/sources", params={"item": "PL-NOPE", "kind": "issues"}),
+    ):
+        assert resp.status_code == 404
+        assert isinstance(resp.json()["detail"], str)
+
+
 def test_settings():
     body = client.get("/settings").json()
     assert body["service_level_by_criticality"]["vital"] == 0.98

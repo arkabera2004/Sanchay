@@ -8,9 +8,10 @@ import io
 from collections.abc import Generator
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from sanchay.agents.a04_policy import SERVICE_LEVEL_BY_CRITICALITY
@@ -76,6 +77,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """Flatten pydantic's list-of-errors shape to match HTTPException's {"detail": str}."""
+    first = exc.errors()[0]
+    loc = ".".join(str(part) for part in first["loc"] if part != "body")
+    return JSONResponse(status_code=422, content={"detail": f"{loc}: {first['msg']}" if loc else first["msg"]})
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=500, content={"detail": "internal server error"})
 
 
 def get_db() -> Generator[Session, None, None]:
