@@ -1,4 +1,21 @@
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const OFFICER_STORAGE_KEY = "sanchay.officer";
+
+export function getCurrentOfficer(): string | null {
+  try {
+    return localStorage.getItem(OFFICER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setCurrentOfficer(officer: string): void {
+  try {
+    localStorage.setItem(OFFICER_STORAGE_KEY, officer);
+  } catch {
+    // ignore — per-viewer convenience only
+  }
+}
 
 export interface Depot {
   id: number;
@@ -148,9 +165,14 @@ export interface PolicyListRow {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const officer = getCurrentOfficer();
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: {
+      "Content-Type": "application/json",
+      ...(officer ? { "X-Officer": officer } : {}),
+      ...init?.headers,
+    },
     cache: "no-store",
   });
   if (!res.ok) {
@@ -178,8 +200,12 @@ export const api = {
   },
   policies: () => request<PolicyListRow[]>("/policies"),
   proposals: () => request<Proposal[]>("/proposals"),
-  decideProposal: (id: number, decision: "approve" | "change" | "reject", note?: string) =>
-    request<Proposal>(`/proposals/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, note }) }),
+  decideProposal: (
+    id: number,
+    decision: "approve" | "change" | "reject",
+    opts: { note?: string; qty?: number; land_by?: string } = {},
+  ) => request<Proposal>(`/proposals/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, ...opts }) }),
+  officers: () => request<string[]>("/officers"),
   runs: (limit = 10) => request<RunSummary[]>(`/runs?limit=${limit}`),
   runDetail: (runId: string) => request<NodeRun[]>(`/runs/${runId}`),
   triggerWeekly: () => request<{ run_id: string }>("/runs/weekly", { method: "POST" }),

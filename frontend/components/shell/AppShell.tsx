@@ -1,12 +1,18 @@
 import type { ReactNode } from "react";
 import { Sidebar } from "./Sidebar";
 import { MobileTabBar } from "./MobileTabBar";
+import { OfficerSelector } from "./OfficerSelector";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-page">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto pb-14 md:pb-0">{children}</main>
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <header className="flex h-12 shrink-0 items-center justify-end border-b border-muted px-4 md:px-8">
+          <OfficerSelector />
+        </header>
+        <main className="flex-1 overflow-y-auto pb-14 md:pb-0">{children}</main>
+      </div>
       <MobileTabBar />
     </div>
   );
