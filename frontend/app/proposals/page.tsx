@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { useToast } from "@/components/ui/Toast";
 
 function statusTone(status: string) {
   if (status === "approved") return "success" as const;
@@ -22,10 +23,16 @@ function statusTone(status: string) {
 
 export default function ProposalsPage() {
   const { data: proposals, loading, error, bumpToken } = useProposalsList();
+  const showToast = useToast();
 
   async function decide(proposal: Proposal, decision: "approve" | "change" | "reject") {
-    await api.decideProposal(proposal.id, decision);
-    bumpToken();
+    try {
+      await api.decideProposal(proposal.id, decision);
+      showToast(`${proposal.item.pl_number} ${decision}d`, "success");
+      bumpToken();
+    } catch {
+      showToast(`Couldn't ${decision} ${proposal.item.pl_number}`, "critical");
+    }
   }
 
   return (
