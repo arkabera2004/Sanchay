@@ -579,6 +579,33 @@ def export_proposals_csv(db: Session = Depends(get_db)) -> Response:
     return _csv_response(data, "proposals.csv")
 
 
+@app.get("/proposals/{proposal_id}/draft-demand")
+def draft_demand_csv(proposal_id: int, db: Session = Depends(get_db)) -> Response:
+    """Phase 2 only — an iMMS-style draft demand CSV for an approved demand
+    proposal. Nothing is written back to iMMS or anywhere else; this is a
+    downloadable preview of what Phase 2's write-back would eventually submit."""
+    if not settings.demand_proposal_write_enabled:
+        raise HTTPException(status_code=403, detail="demand proposal write-back is disabled (DEMAND_PROPOSAL_WRITE_ENABLED=false)")
+
+    proposal = db.get(Proposal, proposal_id)
+    if not proposal:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    if proposal.type != "demand" or proposal.status != "approved":
+        raise HTTPException(status_code=422, detail="draft demand requires an approved demand proposal")
+
+    data = [
+        {
+            "pl_number": proposal.item.pl_number,
+            "depot_code": proposal.depot.code,
+            "qty": proposal.qty,
+            "land_by": proposal.land_by.isoformat(),
+            "requested_by": proposal.officer_decision or "",
+            "reasons": proposal.reasons,
+        }
+    ]
+    return _csv_response(data, f"draft-demand-{proposal_id}.csv")
+
+
 @app.get("/runs")
 def list_runs(limit: int = 10, db: Session = Depends(get_db)) -> list[dict]:
     # Over-fetch AgentRun rows (6 agents/run) so `limit` runs worth are available

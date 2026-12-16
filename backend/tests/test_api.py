@@ -361,3 +361,44 @@ def test_proposals_csv_export():
     assert lines[0] == "pl_number,depot,type,qty,land_by,source_depot,status"
     all_proposals = client.get("/proposals").json()
     assert len(lines) - 1 == len(all_proposals)
+
+
+def test_draft_demand_403_when_flag_off():
+    proposals = client.get("/proposals").json()
+    demand = next(p for p in proposals if p["type"] == "demand")
+    resp = client.get(f"/proposals/{demand['id']}/draft-demand")
+    assert resp.status_code == 403
+
+
+def test_draft_demand_csv_when_flag_on_and_approved():
+    from sanchay.config import settings
+
+    proposals = client.get("/proposals").json()
+    demand = next(p for p in proposals if p["type"] == "demand" and p["status"] == "pending")
+    client.post(f"/proposals/{demand['id']}/decision", json={"decision": "approve"})
+
+    settings.demand_proposal_write_enabled = True
+    try:
+        resp = client.get(f"/proposals/{demand['id']}/draft-demand")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/csv")
+        lines = resp.text.strip().splitlines()
+        assert lines[0] == "pl_number,depot_code,qty,land_by,requested_by,reasons"
+        assert demand["item"]["pl_number"] in lines[1]
+    finally:
+        settings.demand_proposal_write_enabled = False
+
+
+def test_draft_demand_422_when_not_approved_demand():
+    from sanchay.config import settings
+
+    proposals = client.get("/proposals").json()
+    pending_demand = next((p for p in proposals if p["type"] == "demand" and p["status"] == "pending"), None)
+    assert pending_demand is not None
+
+    settings.demand_proposal_write_enabled = True
+    try:
+        resp = client.get(f"/proposals/{pending_demand['id']}/draft-demand")
+        assert resp.status_code == 422
+    finally:
+        settings.demand_proposal_write_enabled = False
