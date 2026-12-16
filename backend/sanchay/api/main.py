@@ -6,6 +6,7 @@ import csv
 import datetime as dt
 import io
 from collections.abc import Generator
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -55,8 +56,18 @@ from sanchay.models import (
 from sanchay.officers import OFFICERS, resolve_officer
 from sanchay.orchestrator import run_daily, run_weekly
 from sanchay.queries import latest_stock_positions
+from sanchay.scheduler import start as start_scheduler
 
-app = FastAPI(title="Sanchay API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    tasks = start_scheduler(run_weekly, run_daily) if settings.scheduler_enabled else []
+    yield
+    for task in tasks:
+        task.cancel()
+
+
+app = FastAPI(title="Sanchay API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
