@@ -1,7 +1,8 @@
 "use client";
 
 import { use, useState } from "react";
-import { api } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { api, type ForecastOut } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Card } from "@/components/ui/Card";
 import { PanelHeader } from "@/components/ui/Panel";
@@ -12,12 +13,36 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { SourcesDrawer } from "@/components/items/SourcesDrawer";
+import { Dropdown } from "@/components/ui/Dropdown";
+
+/** p10-p90 band with a p50 marker, as a plain CSS bar — no charting library. */
+function ForecastBand({ forecast }: { forecast: ForecastOut }) {
+  const span = forecast.p90 - forecast.p10 || 1;
+  const p50Position = ((forecast.p50 - forecast.p10) / span) * 100;
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="relative h-1.5 w-full rounded-full bg-action">
+        <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-[var(--action-primary-default)] opacity-30" />
+        <div
+          className="absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-[var(--action-primary-default)]"
+          style={{ left: `${p50Position}%` }}
+        />
+      </div>
+      <div className="flex justify-between text-caption text-tertiary">
+        <span>{forecast.p10.toFixed(0)}</span>
+        <span>{forecast.p90.toFixed(0)}</span>
+      </div>
+    </div>
+  );
+}
 
 export default function ItemDetailPage({ params }: { params: Promise<{ pl: string; depot: string }> }) {
   const { pl, depot } = use(params);
+  const router = useRouter();
   const [decided, setDecided] = useState<Record<number, string>>({});
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const { data: card, loading, error, refetch } = useApiWithRefetch(() => api.itemCard(pl, depot), [pl, depot]);
+  const { data: depots } = useApi(() => api.depotsForItem(pl), [pl]);
 
   if (loading) {
     return (
@@ -55,6 +80,14 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {depots && depots.length > 1 && (
+            <Dropdown
+              label="Depot"
+              value={card.depot.code}
+              onChange={(code) => router.push(`/items/${pl}/${code}`)}
+              options={depots.map((d) => ({ value: d.depot.code, label: `${d.depot.name} (${d.status})` }))}
+            />
+          )}
           <Button variant="secondary" size="sm" onClick={() => setSourcesOpen(true)}>
             View sources
           </Button>
@@ -69,11 +102,18 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <MetricCard
-          label="Demand"
-          value={card.forecast ? `${card.forecast.p50.toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo` : "—"}
-          sub={card.forecast ? `range ${card.forecast.p10.toFixed(0)}-${card.forecast.p90.toFixed(0)}` : undefined}
-        />
+        {card.forecast ? (
+          <Card>
+            <p className="text-label-sm text-tertiary">Demand</p>
+            <p className="text-display-metric font-display text-primary mt-1 break-words">
+              {card.forecast.p50.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              <span className="font-sans text-caption text-tertiary ml-1">/mo</span>
+            </p>
+            <ForecastBand forecast={card.forecast} />
+          </Card>
+        ) : (
+          <MetricCard label="Demand" value="—" />
+        )}
         <MetricCard
           label="Policy"
           value={card.policy ? card.policy.reorder_point.toLocaleString(undefined, { maximumFractionDigits: 0 }) : "—"}
