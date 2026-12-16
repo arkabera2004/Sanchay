@@ -4,11 +4,13 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Card } from "@/components/ui/Card";
-import { Table, Th, Td } from "@/components/ui/DataTable";
+import { Table, SortableTh, Th, Td } from "@/components/ui/DataTable";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { useSortableRows } from "@/lib/useSortableRows";
+import type { PolicyListRow } from "@/lib/api";
 
 function Delta({ onRecord, proposed }: { onRecord: number | null; proposed: number }) {
   if (onRecord === null || onRecord === 0) return <span className="text-tertiary">—</span>;
@@ -25,6 +27,15 @@ function Delta({ onRecord, proposed }: { onRecord: number | null; proposed: numb
 
 export default function PolicyPage() {
   const { data: policies, loading, error } = useApi(() => api.policies());
+  const { sorted, sortKey, sortDir, requestSort } = useSortableRows(policies, (p: PolicyListRow, key) => {
+    if (key === "item") return p.item.pl_number;
+    if (key === "depot") return p.depot.name;
+    if (key === "service_level") return p.service_level;
+    if (key === "safety_stock") return p.safety_stock;
+    if (key === "reorder_point") return p.reorder_point;
+    if (key === "aac_on_record") return p.aac_on_record ?? -Infinity;
+    return p.proposed_aac;
+  });
 
   return (
     <div className="px-4 py-6 md:p-8 space-y-4">
@@ -49,18 +60,28 @@ export default function PolicyPage() {
           <Table>
             <thead>
               <tr>
-                <Th>Item</Th>
-                <Th>Depot</Th>
-                <Th>Service level</Th>
-                <Th>Safety stock</Th>
-                <Th>Reorder point</Th>
-                <Th>AAC on record</Th>
-                <Th>AAC proposed</Th>
+                <SortableTh sortKey="item" activeSortKey={sortKey} sortDir={sortDir} onSort={requestSort}>Item</SortableTh>
+                <SortableTh sortKey="depot" activeSortKey={sortKey} sortDir={sortDir} onSort={requestSort}>Depot</SortableTh>
+                <SortableTh sortKey="service_level" activeSortKey={sortKey} sortDir={sortDir} onSort={requestSort}>
+                  Service level
+                </SortableTh>
+                <SortableTh sortKey="safety_stock" activeSortKey={sortKey} sortDir={sortDir} onSort={requestSort}>
+                  Safety stock
+                </SortableTh>
+                <SortableTh sortKey="reorder_point" activeSortKey={sortKey} sortDir={sortDir} onSort={requestSort}>
+                  Reorder point
+                </SortableTh>
+                <SortableTh sortKey="aac_on_record" activeSortKey={sortKey} sortDir={sortDir} onSort={requestSort}>
+                  AAC on record
+                </SortableTh>
+                <SortableTh sortKey="proposed_aac" activeSortKey={sortKey} sortDir={sortDir} onSort={requestSort}>
+                  AAC proposed
+                </SortableTh>
                 <Th>Delta</Th>
               </tr>
             </thead>
             <tbody>
-              {policies.map((p, idx) => (
+              {sorted.map((p, idx) => (
                 <tr key={idx} className="hover:bg-action">
                   <Td>
                     <Link href={`/items/${p.item.pl_number}/${p.depot.code}`} className="hover:underline">
