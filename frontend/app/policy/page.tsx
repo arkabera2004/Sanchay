@@ -8,6 +8,20 @@ import { Table, Th, Td } from "@/components/ui/DataTable";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
+import { AppIcon } from "@/components/ui/AppIcon";
+
+function Delta({ onRecord, proposed }: { onRecord: number | null; proposed: number }) {
+  if (onRecord === null || onRecord === 0) return <span className="text-tertiary">—</span>;
+  const pct = ((proposed - onRecord) / onRecord) * 100;
+  const tone = pct > 0 ? "text-warning" : pct < 0 ? "text-success" : "text-tertiary";
+  return (
+    <span className={`inline-flex items-center gap-1 tabular-nums ${tone}`}>
+      {pct !== 0 && <AppIcon name={pct > 0 ? "arrowUp" : "arrowDown"} size="xs" />}
+      {pct > 0 ? "+" : ""}
+      {pct.toFixed(0)}%
+    </span>
+  );
+}
 
 export default function PolicyPage() {
   const { data: policies, loading, error } = useApi(() => api.policies());
@@ -42,6 +56,7 @@ export default function PolicyPage() {
                 <Th>Reorder point</Th>
                 <Th>AAC on record</Th>
                 <Th>AAC proposed</Th>
+                <Th>Delta</Th>
               </tr>
             </thead>
             <tbody>
@@ -58,6 +73,9 @@ export default function PolicyPage() {
                   <Td className="tabular-nums text-tertiary">{p.reorder_point.toFixed(0)}</Td>
                   <Td className="tabular-nums text-tertiary">{p.aac_on_record?.toFixed(0) ?? "—"}</Td>
                   <Td className="tabular-nums text-primary">{p.proposed_aac.toFixed(0)}</Td>
+                  <Td>
+                    <Delta onRecord={p.aac_on_record} proposed={p.proposed_aac} />
+                  </Td>
                 </tr>
               ))}
             </tbody>
