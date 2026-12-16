@@ -18,7 +18,7 @@ export default function SettingsPage() {
 
   return (
     <div className="px-4 py-6 md:p-8 space-y-4 max-w-2xl">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-display-page font-display text-primary">Settings</h1>
         <IllustrativeDataBadge />
       </div>

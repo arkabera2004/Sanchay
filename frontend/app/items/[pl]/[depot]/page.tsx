@@ -71,7 +71,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
 
   return (
     <div className="px-4 py-6 md:p-8 space-y-6">
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <p className="text-caption text-tertiary">Items / {card.item.pl_number}</p>
           <h1 className="text-display-page font-display text-primary">{card.item.pl_number}</h1>
@@ -79,7 +79,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
             {card.item.description} · {card.depot.name} · <span className="capitalize">{card.item.criticality}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {depots && depots.length > 1 && (
             <Dropdown
               label="Depot"
@@ -129,14 +129,14 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
       {card.policy && (
         <Card>
           <PanelHeader title="AAC on record vs proposed" />
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-6 flex-wrap">
             <div>
               <p className="text-label-sm text-tertiary">On record</p>
-              <p className="text-display-metric font-display text-primary">{(card.aac_on_record ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+              <p className="text-display-metric font-display text-primary break-words">{(card.aac_on_record ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
             </div>
             <div>
               <p className="text-label-sm text-tertiary">Proposed</p>
-              <p className="text-display-metric font-display text-success">{card.policy.proposed_aac.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+              <p className="text-display-metric font-display text-success break-words">{card.policy.proposed_aac.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
             </div>
           </div>
           <p className="text-caption text-tertiary mt-2">{card.policy.reason}</p>
