@@ -75,3 +75,19 @@ Phase 10 complete, pushed to main. All of Section 9 is now checked.
 - [x] B4: A06 run idempotency — added _supersede_existing_pending, GET /proposals defaults to excluding superseded. Found+fixed along the way: dev.sh's uvicorn had no --reload, so the fix appeared not to work live (43→86 proposals) until the server actually picked up the code. Verified live after restart: 43→43 with 43 superseded.
 - [x] B5: GET /runs now returns duration_seconds + overall status, limit param. Found+fixed a real bug: A05/A06 hardcoded trigger="daily" always, so weekly runs showed "Daily" in the list. Runs page shows status+duration, failed nodes get error-coloured border + notes. Verified live: fresh weekly run correctly shows "Weekly · success · 7.9s".
 Phase B complete, pushed to main. 5 feature commits + 3 bug-fix commits found along the way (conftest DB isolation, dev.sh --reload, trigger mislabeling).
+
+### Phase C — Backend completeness
+- [x] C1: Exception status workflow — forward-only transition-allowlist (`open → in_progress → resolved`), `assignee` column, `PATCH /exceptions/{id}`, writes AuditLog. Found+fixed schema drift: `Base.metadata.create_all()` doesn't alter existing tables, so the live db lacked the new column until reseeded.
+- [x] C2: Demo "acting officer" identity via `X-Officer` header (`sanchay/officers.py`, `GET /officers`), explicitly logged in DECISIONS.md as not real auth.
+- [x] C3: `decide_proposal` extended — officer attribution, qty/land_by edits on "change" decisions, `payload["previous"]` for audit diffing.
+- [x] C4: `GET /audit` — newest-first, filterable trail of exception/proposal actions.
+- [x] C5: `GET /sources` — item+depot-scoped traceability (lead_time is item-only), 4 source kinds.
+- [x] C6: `GET /outcomes` — forecast vs actual, WAPE (from `Forecast.backtest_error`) + bias%, overall accuracy.
+- [x] C7: `GET /exceptions.csv` + `GET /proposals.csv` via stdlib `csv.DictWriter`, no new dependency.
+- [x] C8: `GET /proposals/{id}/draft-demand` CSV, gated behind `DEMAND_PROPOSAL_WRITE_ENABLED` (403/404/422 logic).
+- [x] C9: In-process scheduler (`sanchay/scheduler.py`) wired into FastAPI lifespan, `SCHEDULER_ENABLED=false` by default (no behavior change). `next_daily_run`/`next_weekly_run` unit-tested across the 06:00 IST boundary. Verified live: `/health` and `/summary` unaffected after restart with the module loaded.
+- Noted: Claude in Chrome extension disconnected partway through C8/C9 (long session, multiple date-change reminders). Per the Round 3 fallback rule, continued backend work without stopping — all C1-C9 verification done via curl/pytest since none of it touches the frontend. Will reconnect or fall back to Playwright for Phase D's UI verification.
+- [x] C10: `GET /settings` — service levels by criticality, review period, default lot size, both feature flags, last weekly/daily run timestamps in one place.
+- [x] C11: Consistent `{"detail": string}` JSON shape on every 4xx/5xx — added handlers that flatten FastAPI's list-shaped validation errors and catch unhandled exceptions as a generic 500. Unknown-PL/depot 404s were already consistent (existing coverage); added a shape-check test.
+- [x] C12: Bodham record refs now carry a `route` to the item-detail page for their item/depot pair (Phase D needs this to turn chips into links). Unknown-PL handling was already graceful; added explicit tests for that plus the Anthropic client path, mocked for both success and failure — previously untested.
+Phase C complete (C1-C12), pushed to main. 85/85 backend tests passing.
