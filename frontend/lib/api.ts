@@ -176,6 +176,20 @@ export interface ForecastListRow {
   confidence: string;
 }
 
+export interface OutcomeRow {
+  item: Item;
+  depot: Depot;
+  forecast_p50: number;
+  actual_recent_mean: number;
+  wape: number;
+  bias_pct: number;
+}
+
+export interface Outcomes {
+  overall_accuracy_pct: number;
+  rows: OutcomeRow[];
+}
+
 export interface Settings {
   service_level_by_criticality: Record<string, number>;
   review_period_months: number;
@@ -240,6 +254,7 @@ export const api = {
   ) => request<Proposal>(`/proposals/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, ...opts }) }),
   officers: () => request<string[]>("/officers"),
   settings: () => request<Settings>("/settings"),
+  outcomes: () => request<Outcomes>("/outcomes"),
   proposalsCsvUrl: () => `${BASE_URL}/proposals.csv`,
   exceptionsCsvUrl: () => `${BASE_URL}/exceptions.csv`,
   updateException: (id: number, status: string, assignee?: string | null) =>
