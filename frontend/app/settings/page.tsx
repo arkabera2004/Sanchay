@@ -1,5 +1,97 @@
-import { StubPage } from "@/components/shell/StubPage";
+"use client";
+
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
+import { Card } from "@/components/ui/Card";
+import { PanelHeader } from "@/components/ui/Panel";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
+
+function formatRunTime(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleString() : "Never run";
+}
 
 export default function SettingsPage() {
-  return <StubPage title="Settings" note="Account and demo settings land here." />;
+  const { data: settings, loading, error } = useApi(() => api.settings());
+
+  return (
+    <div className="px-4 py-6 md:p-8 space-y-4 max-w-2xl">
+      <div className="flex items-center justify-between">
+        <h1 className="text-display-page font-display text-primary">Settings</h1>
+        <IllustrativeDataBadge />
+      </div>
+
+      {loading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : error || !settings ? (
+        <EmptyState icon="info" title="Couldn't load settings" description={error ?? ""} />
+      ) : (
+        <div className="space-y-4">
+          <Card>
+            <PanelHeader title="Service levels by criticality" />
+            <div className="flex gap-6">
+              {Object.entries(settings.service_level_by_criticality).map(([criticality, level]) => (
+                <div key={criticality}>
+                  <p className="text-label-sm text-tertiary capitalize">{criticality}</p>
+                  <p className="text-display-sm font-display text-primary">{(level * 100).toFixed(0)}%</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <PanelHeader title="Policy parameters" />
+            <dl className="space-y-2">
+              <div className="flex justify-between">
+                <dt className="text-body-md text-tertiary">Review period</dt>
+                <dd className="text-body-md text-primary">{settings.review_period_months} months</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-body-md text-tertiary">Default lot size</dt>
+                <dd className="text-body-md text-primary">{settings.default_lot_size}</dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card>
+            <PanelHeader title="Feature flags" />
+            <dl className="space-y-2">
+              <div className="flex items-center justify-between">
+                <dt className="text-body-md text-tertiary">Demand proposal write-back</dt>
+                <dd>
+                  <StatusBadge status={settings.demand_proposal_write_enabled ? "success" : "neutral"}>
+                    {settings.demand_proposal_write_enabled ? "Enabled" : "Disabled"}
+                  </StatusBadge>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-body-md text-tertiary">Scheduler (auto weekly/daily runs)</dt>
+                <dd>
+                  <StatusBadge status={settings.scheduler_enabled ? "success" : "neutral"}>
+                    {settings.scheduler_enabled ? "Enabled" : "Disabled"}
+                  </StatusBadge>
+                </dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card>
+            <PanelHeader title="Last pipeline runs" />
+            <dl className="space-y-2">
+              <div className="flex justify-between">
+                <dt className="text-body-md text-tertiary">Weekly</dt>
+                <dd className="text-body-md text-primary">{formatRunTime(settings.last_weekly_run_at)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-body-md text-tertiary">Daily</dt>
+                <dd className="text-body-md text-primary">{formatRunTime(settings.last_daily_run_at)}</dd>
+              </div>
+            </dl>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
 }
