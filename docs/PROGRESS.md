@@ -91,3 +91,21 @@ Phase B complete, pushed to main. 5 feature commits + 3 bug-fix commits found al
 - [x] C11: Consistent `{"detail": string}` JSON shape on every 4xx/5xx — added handlers that flatten FastAPI's list-shaped validation errors and catch unhandled exceptions as a generic 500. Unknown-PL/depot 404s were already consistent (existing coverage); added a shape-check test.
 - [x] C12: Bodham record refs now carry a `route` to the item-detail page for their item/depot pair (Phase D needs this to turn chips into links). Unknown-PL handling was already graceful; added explicit tests for that plus the Anthropic client path, mocked for both success and failure — previously untested.
 Phase C complete (C1-C12), pushed to main. 85/85 backend tests passing.
+
+### Phase D — Frontend completeness
+- [x] D1: Toast system (context-based, no new dependency), wired into Proposals decisions.
+- [x] D2: Acting-officer selector in a new AppShell top bar, sends `X-Officer` on every request.
+- [x] D3: Proposals overhaul — item/depot grouping (rowSpan), details drawer (reasons/sources/scenarios + gated draft-demand), change-form drawer (qty/land_by), page-level CSV export. Exceeded the 150-line commit budget as one cohesive feature; logged in DECISIONS.md.
+- [x] D4: Exceptions — status dropdown (forward-only transitions only), assignee field, bulk-action bar, page-level CSV export.
+- [x] D5: Sources drawer on item detail (4 tabs: issues/stock/po/lead_time), consuming C5.
+- [x] D6: Item detail depot switcher (jump between depots stocking the item) + a p10/p90 forecast band (plain CSS, no chart lib — only one forecast per item/depot exists, no multi-month history to trend).
+- [x] D7: Forecasts — model filter chips + WAPE/bias columns + overall accuracy, consuming C6.
+- [x] D8: Policy — AAC on-record-vs-proposed delta column with colored arrow.
+- [x] D9: Agent runs — SVG connectors with handoff labels between lanes, a branch connector at Agent 06 (splits into transfer/demand proposals).
+- [x] D10: Bodham — record chips are now real links (consuming C12's `route` field), suggested-question chips replace the single hardcoded example. Fixed a latent bug found while wiring this up: the Ask button passed its click event into `ask()`'s new optional text param.
+- [x] D11: Settings page — replaced the stub, consumes C10 fully (service levels, policy params, feature flags, last run times).
+- [x] D12: Reusable `useSortableRows` hook + `SortableTh`; wired into Items and Policy (the two ~300-row tables).
+- [x] D13: Responsive pass at 375/768/1024/1440/1920px via Playwright (Chrome extension still disconnected). Found and fixed two real regressions from Phase D's new header buttons: several page headers squeezed CSV/trigger buttons into wrapped text instead of dropping to a second line, and the item-detail page's badge/depot-switcher and AAC panel overflowed horizontally at 375px. Fixed with `flex-wrap` + `break-words` throughout.
+- [x] D14: Added `@axe-core/playwright` (small dev-only dep, logged per the brief) across all 10 screens. Found and fixed 3 real findings: a closed Drawer kept its Close button focusable (fixed with React 19's `inert` attribute), a contrast failure on Proposals' "decided" label (quaternary → tertiary gray), and a Dropdown aria-label/visible-text mismatch (replaced with a visually-hidden label prefix in the button's own content). 10/10 screens now pass with zero serious/critical violations.
+- Chrome-disconnection fallback used throughout Phase D: every frontend commit was verified via a throwaway `e2e/_tmp_*.spec.ts` Playwright run against the live dev server (deleted after each check) instead of Claude in Chrome screenshots, per the Round 3 fallback rule.
+Phase D complete (D1-D14), pushed to main.
