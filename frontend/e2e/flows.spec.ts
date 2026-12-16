@@ -66,8 +66,19 @@ test("download proposals CSV", async ({ page }) => {
 test("draft-demand button is disabled when the write-back flag is off", async ({ page }) => {
   await page.goto("/proposals");
   await expect(page.locator("tbody tr").first()).toBeVisible();
-  const approvedDemandRow = page.locator("tbody tr").filter({ hasText: "demand" }).filter({ hasText: "approved" }).first();
-  if ((await approvedDemandRow.count()) === 0) test.skip(true, "no approved demand proposal in this seed to check");
+
+  // Approve a pending demand proposal ourselves rather than relying on one
+  // already being approved — that's incidental state from other tests/seed
+  // runs, not something this test should depend on. Match the Type cell
+  // itself (not hasText on the whole row), since every row's Details
+  // tooltip reads "...draft demand", which would match any row otherwise.
+  const demandTypeCell = page.locator("tbody tr td.capitalize", { hasText: "demand" });
+  const pendingDemandRow = demandTypeCell.locator("xpath=ancestor::tr[contains(., 'pending')]").first();
+  if ((await pendingDemandRow.count()) === 0) test.skip(true, "no pending demand proposal in this seed to check");
+  await pendingDemandRow.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText(/approved/i).last()).toBeVisible();
+
+  const approvedDemandRow = demandTypeCell.locator("xpath=ancestor::tr[contains(., 'approved')]").first();
   await approvedDemandRow.getByLabel("Details").click();
   await expect(page.getByRole("button", { name: "Draft demand CSV" })).toBeDisabled();
 });
