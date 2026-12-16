@@ -29,6 +29,10 @@ def _find_item(db: Session, question: str) -> Item | None:
     return None
 
 
+def _item_route(item: Item, depot_code: str | None) -> str | None:
+    return f"/items/{item.pl_number}/{depot_code}" if depot_code else None
+
+
 def _template_answer(db: Session, question: str) -> BodhamAskOut:
     item = _find_item(db, question)
     if not item:
@@ -54,10 +58,13 @@ def _template_answer(db: Session, question: str) -> BodhamAskOut:
     if proposals:
         parts.append(f"{len(proposals)} pending proposal(s): " + ", ".join(f"{p.type} {p.qty:,.0f}" for p in proposals))
 
-    refs = [{"type": "item", "id": item.id, "pl_number": item.pl_number}]
-    refs += [{"type": "exception", "id": e.id} for e in exceptions]
-    refs += [{"type": "proposal", "id": p.id} for p in proposals]
-    refs += [{"type": "forecast", "id": f.id} for f in forecasts]
+    # Every ref routes to the item-detail page for its own item/depot pair, which is
+    # where exceptions/proposals/forecasts for that pair are shown.
+    default_depot_code = next((r.depot.code for r in (*exceptions, *proposals, *policies, *forecasts)), None)
+    refs = [{"type": "item", "id": item.id, "pl_number": item.pl_number, "route": _item_route(item, default_depot_code)}]
+    refs += [{"type": "exception", "id": e.id, "route": _item_route(item, e.depot.code)} for e in exceptions]
+    refs += [{"type": "proposal", "id": p.id, "route": _item_route(item, p.depot.code)} for p in proposals]
+    refs += [{"type": "forecast", "id": f.id, "route": _item_route(item, f.depot.code)} for f in forecasts]
 
     return BodhamAskOut(answer=" ".join(parts), record_refs=refs)
 
