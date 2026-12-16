@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { api, type ExceptionRow } from "@/lib/api";
+import { api, EXCEPTION_ALLOWED_TRANSITIONS, type ExceptionRow } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Card } from "@/components/ui/Card";
 import { FilterChip } from "@/components/ui/FilterChip";
@@ -11,6 +11,11 @@ import { Table, Th, Td } from "@/components/ui/DataTable";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { Dropdown } from "@/components/ui/Dropdown";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
+
+const STATUS_LABEL: Record<string, string> = { open: "Open", in_progress: "In progress", resolved: "Resolved" };
 
 const PRIORITY_TO_STATUS: Record<string, Status> = { critical: "critical", warning: "warning", info: "info" };
 
@@ -54,7 +59,9 @@ export function ExceptionQueue({
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const { data: exceptions, loading, error } = useApi(() => api.exceptions());
+  const [refetchToken, setRefetchToken] = useState(0);
+  const { data: exceptions, loading, error } = useApi(() => api.exceptions(), [refetchToken]);
+  const showToast = useToast();
 
   const rows: ExceptionRow[] = useMemo(() => exceptions ?? [], [exceptions]);
 
@@ -98,6 +105,33 @@ export function ExceptionQueue({
 
   function toggleAll() {
     setSelected((prev) => (prev.size === filtered.length ? new Set() : new Set(filtered.map((e) => e.id))));
+  }
+
+  async function changeStatus(e: ExceptionRow, status: string) {
+    try {
+      await api.updateException(e.id, status, e.assignee);
+      setRefetchToken((t) => t + 1);
+    } catch {
+      showToast(`Couldn't move ${e.item.pl_number} to ${STATUS_LABEL[status] ?? status}`, "critical");
+    }
+  }
+
+  async function changeAssignee(e: ExceptionRow, assignee: string) {
+    try {
+      await api.updateException(e.id, e.status, assignee || null);
+      setRefetchToken((t) => t + 1);
+    } catch {
+      showToast(`Couldn't update assignee for ${e.item.pl_number}`, "critical");
+    }
+  }
+
+  async function bulkAdvance(status: string) {
+    const targets = rows.filter((e) => selected.has(e.id) && EXCEPTION_ALLOWED_TRANSITIONS[e.status]?.includes(status));
+    const results = await Promise.allSettled(targets.map((e) => api.updateException(e.id, status, e.assignee)));
+    const succeeded = results.filter((r) => r.status === "fulfilled").length;
+    showToast(`${succeeded} of ${targets.length} moved to ${STATUS_LABEL[status] ?? status}`, succeeded === targets.length ? "success" : "critical");
+    setSelected(new Set());
+    setRefetchToken((t) => t + 1);
   }
 
   return (
@@ -157,6 +191,18 @@ export function ExceptionQueue({
         <FilterChip label="Today" active={filter.kind === "today"} count={counts.today} onClick={() => setFilter({ kind: "today" })} />
       </div>
 
+      {showCheckboxes && selected.size > 0 && (
+        <div className="flex items-center gap-2 text-caption text-secondary">
+          <span>{selected.size} selected</span>
+          <Button size="sm" variant="secondary" onClick={() => bulkAdvance("in_progress")}>
+            Mark in progress
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => bulkAdvance("resolved")}>
+            Mark resolved
+          </Button>
+        </div>
+      )}
+
       <Card>
         {loading ? (
           <Skeleton className="h-64 w-full" />
@@ -184,6 +230,7 @@ export function ExceptionQueue({
                 <Th>Reason</Th>
                 <Th>Days left</Th>
                 {showOfficer && <Th>Officer</Th>}
+                <Th>Assignee</Th>
                 <Th>Status</Th>
               </tr>
             </thead>
@@ -222,7 +269,32 @@ export function ExceptionQueue({
                     <Td className="text-tertiary">{e.reason}</Td>
                     <Td className="tabular-nums">{e.days_left}</Td>
                     {showOfficer && <Td className="text-tertiary">{e.officer}</Td>}
-                    <Td className="text-tertiary capitalize">{e.status}</Td>
+                    <Td onClick={(ev) => ev.stopPropagation()}>
+                      <input
+                        aria-label={`Assignee for ${e.item.pl_number}`}
+                        defaultValue={e.assignee ?? ""}
+                        placeholder="Unassigned"
+                        onBlur={(ev) => {
+                          if (ev.target.value !== (e.assignee ?? "")) changeAssignee(e, ev.target.value);
+                        }}
+                        className="w-28 h-7 px-2 rounded-md bg-action text-caption text-primary placeholder:text-quaternary outline-none border border-transparent focus-visible:border-active"
+                      />
+                    </Td>
+                    <Td onClick={(ev) => ev.stopPropagation()}>
+                      {EXCEPTION_ALLOWED_TRANSITIONS[e.status]?.length ? (
+                        <Dropdown
+                          label={STATUS_LABEL[e.status] ?? e.status}
+                          value={e.status}
+                          onChange={(status) => changeStatus(e, status)}
+                          options={[
+                            { value: e.status, label: STATUS_LABEL[e.status] ?? e.status },
+                            ...EXCEPTION_ALLOWED_TRANSITIONS[e.status].map((s) => ({ value: s, label: STATUS_LABEL[s] ?? s })),
+                          ]}
+                        />
+                      ) : (
+                        <span className="text-tertiary capitalize">{e.status}</span>
+                      )}
+                    </Td>
                   </tr>
                 );
               })}

@@ -60,8 +60,15 @@ export interface ExceptionRow {
   priority: "critical" | "warning" | "info";
   status: string;
   officer: string;
+  assignee: string | null;
   created_at: string;
 }
+
+export const EXCEPTION_ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  open: ["in_progress", "resolved"],
+  in_progress: ["resolved"],
+  resolved: [],
+};
 
 export interface ProposalScenarioOption {
   option: string;
@@ -219,6 +226,8 @@ export const api = {
   settings: () => request<Settings>("/settings"),
   proposalsCsvUrl: () => `${BASE_URL}/proposals.csv`,
   exceptionsCsvUrl: () => `${BASE_URL}/exceptions.csv`,
+  updateException: (id: number, status: string, assignee?: string | null) =>
+    request<ExceptionRow>(`/exceptions/${id}`, { method: "PATCH", body: JSON.stringify({ status, assignee }) }),
   draftDemandCsvUrl: (proposalId: number) => `${BASE_URL}/proposals/${proposalId}/draft-demand`,
   runs: (limit = 10) => request<RunSummary[]>(`/runs?limit=${limit}`),
   runDetail: (runId: string) => request<NodeRun[]>(`/runs/${runId}`),
