@@ -1,4 +1,4 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const OFFICER_STORAGE_KEY = "sanchay.officer";
 
 export function getCurrentOfficer(): string | null {
@@ -153,6 +153,16 @@ export interface ForecastListRow {
   confidence: string;
 }
 
+export interface Settings {
+  service_level_by_criticality: Record<string, number>;
+  review_period_months: number;
+  default_lot_size: number;
+  demand_proposal_write_enabled: boolean;
+  scheduler_enabled: boolean;
+  last_weekly_run_at: string | null;
+  last_daily_run_at: string | null;
+}
+
 export interface PolicyListRow {
   item: Item;
   depot: Depot;
@@ -206,6 +216,10 @@ export const api = {
     opts: { note?: string; qty?: number; land_by?: string } = {},
   ) => request<Proposal>(`/proposals/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, ...opts }) }),
   officers: () => request<string[]>("/officers"),
+  settings: () => request<Settings>("/settings"),
+  proposalsCsvUrl: () => `${BASE_URL}/proposals.csv`,
+  exceptionsCsvUrl: () => `${BASE_URL}/exceptions.csv`,
+  draftDemandCsvUrl: (proposalId: number) => `${BASE_URL}/proposals/${proposalId}/draft-demand`,
   runs: (limit = 10) => request<RunSummary[]>(`/runs?limit=${limit}`),
   runDetail: (runId: string) => request<NodeRun[]>(`/runs/${runId}`),
   triggerWeekly: () => request<{ run_id: string }>("/runs/weekly", { method: "POST" }),
