@@ -196,3 +196,13 @@ class OutcomeRow(BaseModel):
 class OutcomesOut(BaseModel):
     overall_accuracy_pct: float
     rows: list[OutcomeRow]
+
+
+class SettingsOut(BaseModel):
+    service_level_by_criticality: dict[str, float]
+    review_period_months: float
+    default_lot_size: int
+    demand_proposal_write_enabled: bool
+    scheduler_enabled: bool
+    last_weekly_run_at: dt.datetime | None
+    last_daily_run_at: dt.datetime | None

@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from sanchay.agents.a04_policy import SERVICE_LEVEL_BY_CRITICALITY
 from sanchay.api.schemas import (
     AuditLogOut,
     BodhamAskIn,
@@ -30,6 +31,7 @@ from sanchay.api.schemas import (
     OutcomesOut,
     PolicyListRow,
     ProposalOut,
+    SettingsOut,
     SourceRow,
     SummaryOut,
 )
@@ -660,6 +662,21 @@ def run_detail(run_id: str, db: Session = Depends(get_db)) -> list[NodeRun]:
     if not nodes:
         raise HTTPException(status_code=404, detail="run not found")
     return nodes
+
+
+@app.get("/settings", response_model=SettingsOut)
+def get_settings(db: Session = Depends(get_db)) -> dict:
+    last_weekly = db.query(AgentRun).filter_by(trigger="weekly").order_by(AgentRun.started_at.desc()).first()
+    last_daily = db.query(AgentRun).filter_by(trigger="daily").order_by(AgentRun.started_at.desc()).first()
+    return {
+        "service_level_by_criticality": SERVICE_LEVEL_BY_CRITICALITY,
+        "review_period_months": settings.review_period_months,
+        "default_lot_size": 1,  # Item.lot_size column default, models.py
+        "demand_proposal_write_enabled": settings.demand_proposal_write_enabled,
+        "scheduler_enabled": settings.scheduler_enabled,
+        "last_weekly_run_at": last_weekly.started_at if last_weekly else None,
+        "last_daily_run_at": last_daily.started_at if last_daily else None,
+    }
 
 
 @app.post("/runs/weekly")

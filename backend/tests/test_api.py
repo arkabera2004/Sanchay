@@ -121,6 +121,14 @@ def test_runs_list_and_detail():
     assert len(detail) > 0
 
 
+def test_settings():
+    body = client.get("/settings").json()
+    assert body["service_level_by_criticality"]["vital"] == 0.98
+    assert body["default_lot_size"] == 1
+    assert body["scheduler_enabled"] is False
+    assert body["last_weekly_run_at"] is not None
+
+
 def test_bodham_ask_without_key():
     resp = client.post("/bodham/ask", json={"question": "What's going on with PL-00231?"})
     assert resp.status_code == 200
