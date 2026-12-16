@@ -56,6 +56,8 @@ Environment variables (`backend/.env`, see `.env.example`):
 | `ANTHROPIC_API_KEY` | unset | Enables a real Ask Bodham answer; app works fully without it (deterministic template fallback) |
 | `CORS_ORIGINS` | `["http://localhost:3000", "http://localhost:3001"]` | Frontend origins allowed to call the API |
 | `DEMAND_PROPOSAL_WRITE_ENABLED` | `false` | Phase 2 feature flag for iMMS draft-demand write-back; phase 1 is read-only |
+| `REVIEW_PERIOD_MONTHS` | `2.0` | Months of p50 demand added to reorder point for Agent 04's `max_qty` |
+| `SCHEDULER_ENABLED` | `false` | In-process asyncio scheduler — weekly Mon 06:00 IST, daily 06:00 IST, when on |
 
 ### Frontend
 
@@ -73,7 +75,7 @@ cd backend && ruff check . && pytest -q       # includes test_golden_brake_block
 cd frontend && npm run lint && npx tsc --noEmit && npm run build
 ```
 
-### End-to-end smoke test
+### End-to-end tests
 
 Requires both servers running (seeded + a weekly run already triggered) so the screens render real data:
 
@@ -82,26 +84,40 @@ cd frontend
 PLAYWRIGHT_BASE_URL=http://localhost:3001 npm run test:e2e   # adjust port to match `next dev`'s actual port
 ```
 
-Screenshots of all 10 screens at 1440x900 land in `docs/screenshots/`.
+Runs all of `frontend/e2e/`: `smoke.spec.ts` (every screen loads, real data, no console errors — screenshots to `docs/screenshots/`), `mobile-screenshots.spec.ts` (same 10 screens at 375px, to `docs/screenshots/mobile/`), `flows.spec.ts` (approve/change/reject, exception status transition, run trigger, Bodham navigation, CSV download, draft-demand disabled), and `a11y.spec.ts` (axe-core, fails on serious/critical violations only). See `docs/TESTING.md` for a manual checklist covering what these don't.
 
 ## API endpoints
+
+Full interactive docs at `/docs` (FastAPI's Swagger UI) once the backend is running.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness check |
 | GET | `/summary` | Cover Health % and healthy/warning/critical counts |
+| GET | `/officers` | Fixed demo roster for the acting-officer selector |
+| GET | `/settings` | Service levels, policy params, feature flags, last run times |
 | GET | `/depots` | All depots |
 | GET | `/items?search=&criticality=` | Searchable item catalog |
+| GET | `/items/{pl}/depots` | Depots stocking an item, worst cover first |
 | GET | `/items/{pl}/depots/{depot_code}` | Full item card: forecast, policy, cover, pending proposals, sources |
-| GET | `/exceptions?status=&priority=` | Exception queue |
+| GET | `/sources?item=&kind=&depot=` | Raw seeded rows behind a number (`issues`\|`stock`\|`po`\|`lead_time`) |
+| GET | `/exceptions?status=&priority=&search=&today=` | Exception queue |
+| GET \| CSV | `/exceptions.csv` | Same query params, CSV export |
+| PATCH | `/exceptions/{id}` | `{"status", "assignee"?}` — forward-only transitions, writes `audit_log` |
 | GET | `/forecasts?confidence=` | Forecast list across the catalog |
+| GET | `/outcomes` | Forecast vs actual — WAPE, bias%, overall accuracy |
 | GET | `/policies` | Policy list across the catalog (today-vs-proposed AAC) |
-| GET | `/proposals` | All proposals |
-| POST | `/proposals/{id}/decision` | `{"decision": "approve"\|"change"\|"reject", "note"?}` — writes `audit_log` |
-| GET | `/runs` | Recent orchestrator runs |
+| GET | `/proposals?include_superseded=` | All proposals |
+| GET \| CSV | `/proposals.csv` | Same query params, CSV export |
+| POST | `/proposals/{id}/decision` | `{"decision": "approve"\|"change"\|"reject", "note"?, "qty"?, "land_by"?}` — writes `audit_log` |
+| GET | `/proposals/{id}/draft-demand` | CSV write-back draft, gated behind `DEMAND_PROPOSAL_WRITE_ENABLED` |
+| GET | `/audit?entity_type=&entity_id=` | Newest-first trail of exception/proposal actions |
+| GET | `/runs?limit=` | Recent orchestrator runs with status/duration |
 | GET | `/runs/{run_id}` | Node-level detail for one run (the Agent runs graph) |
 | POST | `/runs/weekly` / `/runs/daily` | Trigger a run |
-| POST | `/bodham/ask` | `{"question": "..."}` → answer + linked record refs |
+| POST | `/bodham/ask` | `{"question": "..."}` → answer + linked record refs (each with a frontend `route`) |
+
+All endpoints accept an optional `X-Officer` header (see `GET /officers` for valid values) — a demo-only acting identity, not real auth. Every 4xx/5xx response is shaped `{"detail": "..."}`.
 
 ## Docs
 
@@ -110,4 +126,5 @@ Screenshots of all 10 screens at 1440x900 land in `docs/screenshots/`.
 - `docs/DECISIONS.md` — decisions, derivations, and workarounds
 - `docs/DESIGN-REFERENCE.md` — Vakyam visual reference notes
 - `docs/ARCHITECTURE.md` — system architecture
-- `docs/screenshots/` — Playwright smoke-test screenshots of every screen
+- `docs/TESTING.md` — manual test checklist + what the automated suite covers
+- `docs/screenshots/` — Playwright screenshots of every screen (desktop + `mobile/`)
