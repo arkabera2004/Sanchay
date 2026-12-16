@@ -138,7 +138,7 @@ export default function ProposalsPage() {
                           </>
                         ) : (
                           <Tooltip label="Phase 2: write-back to iMMS">
-                            <span className="text-caption text-quaternary">decided</span>
+                            <span className="text-caption text-tertiary">decided</span>
                           </Tooltip>
                         )}
                       </div>

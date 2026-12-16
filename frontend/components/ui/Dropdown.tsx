@@ -28,12 +28,12 @@ export function Dropdown({ options, value, onChange, label }: DropdownProps) {
     >
       <button
         type="button"
-        aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 h-8 px-3 rounded-lg bg-action text-label-sm text-secondary hover:bg-raised"
       >
+        {label && selected && <span className="sr-only">{label}: </span>}
         {selected?.label ?? label ?? "Select"}
         <AppIcon name="chevronDown" size="xs" />
       </button>

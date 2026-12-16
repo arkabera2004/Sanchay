@@ -92,10 +92,8 @@ const ROUTES: { path: string; name: string; check: (page: Page) => Promise<void>
   {
     path: "/settings",
     name: "settings",
-    // Settings is an intentional stub (no backend-wired data exists for it yet) —
-    // only a basic render check applies here.
     check: async (page) => {
-      await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+      await expect(page.getByText("Service levels by criticality")).toBeVisible();
     },
   },
 ];
