@@ -11,10 +11,12 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
+import { SourcesDrawer } from "@/components/items/SourcesDrawer";
 
 export default function ItemDetailPage({ params }: { params: Promise<{ pl: string; depot: string }> }) {
   const { pl, depot } = use(params);
   const [decided, setDecided] = useState<Record<number, string>>({});
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const { data: card, loading, error, refetch } = useApiWithRefetch(() => api.itemCard(pl, depot), [pl, depot]);
 
   if (loading) {
@@ -52,7 +54,12 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
             {card.item.description} · {card.depot.name} · <span className="capitalize">{card.item.criticality}</span>
           </p>
         </div>
-        <IllustrativeDataBadge />
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setSourcesOpen(true)}>
+            View sources
+          </Button>
+          <IllustrativeDataBadge />
+        </div>
       </div>
 
       {card.days_left !== null && (
@@ -116,6 +123,8 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
           </div>
         </Card>
       ))}
+
+      <SourcesDrawer open={sourcesOpen} onClose={() => setSourcesOpen(false)} pl={card.item.pl_number} depot={card.depot.code} />
     </div>
   );
 }

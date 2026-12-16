@@ -110,6 +110,22 @@ export interface PolicyOut {
   reason: string;
 }
 
+export interface SourceRow {
+  kind: "issues" | "stock" | "po" | "lead_time";
+  date?: string | null;
+  qty?: number | null;
+  source_ref?: string | null;
+  flag?: string | null;
+  on_hand?: number | null;
+  po_no?: string | null;
+  vendor?: string | null;
+  due_date?: string | null;
+  status?: string | null;
+  ordered?: string | null;
+  received?: string | null;
+  lead_time_days?: number | null;
+}
+
 export interface ItemCard {
   item: Item;
   depot: Depot;
@@ -228,6 +244,10 @@ export const api = {
   exceptionsCsvUrl: () => `${BASE_URL}/exceptions.csv`,
   updateException: (id: number, status: string, assignee?: string | null) =>
     request<ExceptionRow>(`/exceptions/${id}`, { method: "PATCH", body: JSON.stringify({ status, assignee }) }),
+  sources: (item: string, kind: "issues" | "stock" | "po" | "lead_time", depot?: string) => {
+    const qs = new URLSearchParams({ item, kind, ...(depot ? { depot } : {}) }).toString();
+    return request<SourceRow[]>(`/sources?${qs}`);
+  },
   draftDemandCsvUrl: (proposalId: number) => `${BASE_URL}/proposals/${proposalId}/draft-demand`,
   runs: (limit = 10) => request<RunSummary[]>(`/runs?limit=${limit}`),
   runDetail: (runId: string) => request<NodeRun[]>(`/runs/${runId}`),
