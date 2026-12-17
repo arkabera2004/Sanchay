@@ -79,7 +79,8 @@ class Issue(Base):
     date: Mapped[dt.date] = mapped_column(Date)
     qty: Mapped[float]
     source_ref: Mapped[str] = mapped_column(String, default="UDM")
-    flag: Mapped[str | None] = mapped_column(String, default=None)  # one_off | stockout_gap | wrong_entry
+    # Ground truth only — ignored by every agent, read only by R5's detector-accuracy test.
+    injected_fault: Mapped[str | None] = mapped_column(String, default=None)  # stockout_gap | wrong_entry
 
     item: Mapped[Item] = relationship()
     depot: Mapped[Depot] = relationship()

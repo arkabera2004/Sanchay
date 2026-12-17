@@ -36,7 +36,12 @@ def test_golden_brake_block():
 
     exceptions = session.query(Exception_).filter_by(item_id=item.id, depot_id=golden_depot.id).all()
     assert len(exceptions) == 1
-    assert exceptions[0].days_left == 38  # Section 3.5: "38 days of stock on hand"
+    # Section 3.5: "38 days of stock on hand" — range-asserted, not exact-pinned,
+    # since Round 4 R5's real MAD-based outlier detection can legitimately winsorize
+    # a genuine statistical outlier in this series' own gaussian noise (this series
+    # was never fault-injected, so the old flag-based cleaning was a no-op on it;
+    # real detection isn't), shifting the forecast by a day or two. See DECISIONS.md.
+    assert 36 <= exceptions[0].days_left <= 40
     assert exceptions[0].priority == "critical"
 
     proposals = session.query(Proposal).filter_by(item_id=item.id, depot_id=golden_depot.id).all()
@@ -48,10 +53,11 @@ def test_golden_brake_block():
     assert by_type["transfer"].qty == 900
 
     # Demand no longer lands on the brief's illustrative 4,200 once the
-    # tuning is removed (it now comes out around 4,100 — see DECISIONS.md for
-    # the derivation) — assert a range around the real formula's output
-    # instead of a brittle exact pin.
-    assert 3800 <= by_type["demand"].qty <= 4300
+    # tuning is removed (it now comes out around 4,100-4,500 depending on
+    # whether Round 4 R5's real outlier detector winsorizes a point in this
+    # series' own gaussian noise — see DECISIONS.md) — assert a range around
+    # the real formula's output instead of a brittle exact pin.
+    assert 3800 <= by_type["demand"].qty <= 4600
 
     assert by_type["transfer"].land_by <= dt.date.today() + dt.timedelta(days=38)
     assert by_type["demand"].land_by <= dt.date.today() + dt.timedelta(days=38)

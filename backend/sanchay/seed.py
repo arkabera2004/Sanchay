@@ -275,17 +275,20 @@ def _seed_issue_history(
     for idx, month in enumerate(months):
         mult = _seasonal_multiplier(month.month) if seasonal else 1.0
         qty = max(0.0, random.gauss(base_monthly * mult, noise_std))
-        flag = None
+        injected_fault = None
 
         if idx == stockout_idx:
             qty = 0.0
-            flag = "stockout_gap"
+            injected_fault = "stockout_gap"
+            # Real historical signal for Agent 02 to detect this from, not just the
+            # ground-truth flag (Round 4 R5) — a stock reading of 0 for that month.
+            session.add(StockPosition(item_id=item.id, depot_id=depot.id, date=month, on_hand=0.0))
         elif idx == wrong_entry_idx:
             qty = qty * random.choice([0.1, 4.0])
-            flag = "wrong_entry"
+            injected_fault = "wrong_entry"
 
         qty_rows.append(qty)
-        session.add(Issue(item_id=item.id, depot_id=depot.id, date=month, qty=round(qty, 1), flag=flag))
+        session.add(Issue(item_id=item.id, depot_id=depot.id, date=month, qty=round(qty, 1), injected_fault=injected_fault))
         if random.random() < 0.3:
             session.add(Receipt(item_id=item.id, depot_id=depot.id, date=month, qty=round(qty * 1.1, 1)))
 

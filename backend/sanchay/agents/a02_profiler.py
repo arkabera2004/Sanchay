@@ -14,9 +14,11 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from sanchay.agents.a01_intake import ItemDepotPair
-from sanchay.models import Issue, Item, ItemProfile
+from sanchay.models import Issue, Item, ItemProfile, StockPosition
 from sanchay.node import node, record
 from sanchay.rules import get_rule
+
+MAD_Z_THRESHOLD = 3.5
 
 
 @dataclass
@@ -36,37 +38,69 @@ def _group_issues(issues: list[Issue]) -> dict[tuple[int, int], list[Issue]]:
     return grouped
 
 
+def mad_z_scores(values: list[float]) -> list[float]:
+    """Modified (MAD-based) z-score per Iglewicz & Hoaglin — robust to the outliers
+    themselves, unlike a plain mean/stdev z-score."""
+    if not values:
+        return []
+    median = statistics.median(values)
+    mad = statistics.median(abs(v - median) for v in values)
+    if mad == 0:
+        return [0.0] * len(values)
+    return [0.6745 * (v - median) / mad for v in values]
+
+
 @node("Agent 02", "Clean history")
 def clean_history(issues: list[Issue]) -> dict[tuple[int, int], list[Issue]]:
-    """Flags one-off and wrong entries; winsorizes them to the series median."""
+    """Detects outliers with a robust MAD-based z-score (Round 4 R5) — no longer
+    reads the ground-truth `injected_fault` flag, which exists only for the
+    detector-accuracy test to check against."""
     grouped = _group_issues(issues)
     fixed = 0
     for series in grouped.values():
-        good = [i.qty for i in series if i.flag != "wrong_entry"]
-        median = statistics.median(good) if good else 0.0
-        for i in series:
-            if i.flag == "wrong_entry":
+        qtys = [i.qty for i in series]
+        if len(qtys) < 4:
+            continue
+        z_scores = mad_z_scores(qtys)
+        good = [q for q, z in zip(qtys, z_scores, strict=True) if abs(z) <= MAD_Z_THRESHOLD]
+        median = statistics.median(good) if good else statistics.median(qtys)
+        for i, z in zip(series, z_scores, strict=True):
+            if abs(z) > MAD_Z_THRESHOLD:
                 i.qty = median
                 fixed += 1
-    record(rows_in=len(issues), rows_out=len(issues), notes=f"winsorized {fixed} wrong_entry rows")
+    record(rows_in=len(issues), rows_out=len(issues), notes=f"winsorized {fixed} outlier rows (MAD z-score > {MAD_Z_THRESHOLD})")
     return grouped
 
 
 @node("Agent 02", "Fill stockout gaps")
-def fill_stockout_gaps(grouped: dict[tuple[int, int], list[Issue]]) -> dict[tuple[int, int], list[float]]:
-    """Demand hidden while stock was nil is imputed from the surrounding months."""
+def fill_stockout_gaps(
+    session: Session, grouped: dict[tuple[int, int], list[Issue]]
+) -> dict[tuple[int, int], list[float]]:
+    """A zero-issue month is treated as hidden demand (not genuine zero demand) when
+    a stock_positions reading for that item/depot/month shows on_hand == 0 (Round 4
+    R5) — reads the real source table, not the ground-truth `injected_fault` flag."""
+    item_ids = {key[0] for key in grouped}
+    zero_stock_dates: dict[tuple[int, int], set] = defaultdict(set)
+    if item_ids:
+        zero_positions = (
+            session.query(StockPosition).filter(StockPosition.item_id.in_(item_ids), StockPosition.on_hand == 0).all()
+        )
+        for p in zero_positions:
+            zero_stock_dates[(p.item_id, p.depot_id)].add(p.date)
+
     result: dict[tuple[int, int], list[float]] = {}
     filled = 0
     for key, series in grouped.items():
         values = [i.qty for i in series]
+        zero_dates = zero_stock_dates.get(key, set())
         for idx, issue in enumerate(series):
-            if issue.flag == "stockout_gap":
+            if issue.qty == 0 and issue.date in zero_dates:
                 neighbors = [v for j, v in enumerate(values) if j != idx and abs(j - idx) <= 3]
                 if neighbors:
                     values[idx] = statistics.median(neighbors)
                     filled += 1
         result[key] = values
-    record(rows_in=len(grouped), rows_out=len(result), notes=f"imputed {filled} stockout-gap rows")
+    record(rows_in=len(grouped), rows_out=len(result), notes=f"imputed {filled} stockout-gap rows (zero issues + zero stock on hand)")
     return result
 
 
@@ -197,7 +231,7 @@ def write_item_profiles(
 
 def run(session: Session, pairs: list[ItemDepotPair], all_issues: list[Issue]) -> dict[tuple[int, int], DemandSeries]:
     grouped = clean_history(all_issues)
-    values_by_pair = fill_stockout_gaps(grouped)
+    values_by_pair = fill_stockout_gaps(session, grouped)
     patterns = classify_demand(values_by_pair)
     crit_by_item = criticality(session, pairs)
 

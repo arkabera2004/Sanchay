@@ -483,7 +483,7 @@ def list_sources(
 
     if kind == "issues":
         rows = db.query(Issue).filter_by(item_id=item_row.id, depot_id=depot_row.id).order_by(Issue.date.desc()).limit(100).all()
-        return [SourceRow(kind="issues", date=r.date, qty=r.qty, source_ref=r.source_ref, flag=r.flag) for r in rows]
+        return [SourceRow(kind="issues", date=r.date, qty=r.qty, source_ref=r.source_ref, flag=r.injected_fault) for r in rows]
 
     if kind == "stock":
         rows = (

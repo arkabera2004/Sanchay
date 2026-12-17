@@ -55,7 +55,7 @@ def test_items_search():
 
 def test_item_card_golden():
     body = client.get("/items/PL-00231/depots/DPO-WAG-01").json()
-    assert body["days_left"] == 38
+    assert 36 <= body["days_left"] <= 40  # range-asserted — see test_golden_brake_block.py
     assert body["forecast"]["p50"] > 0
     assert len(body["proposals"]) == 2
 
@@ -71,7 +71,7 @@ def test_depots_for_item_golden():
     # The depot below its reorder point (the golden critical example) sorts first.
     assert body[0]["depot"]["code"] == "DPO-WAG-01"
     assert body[0]["status"] == "critical"
-    assert body[0]["days_left"] == 38
+    assert 36 <= body[0]["days_left"] <= 40  # range-asserted — see test_golden_brake_block.py
 
 
 def test_depots_for_item_404():
