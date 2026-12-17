@@ -145,6 +145,14 @@ def test_settings():
     assert body["last_weekly_run_at"] is not None
 
 
+def test_rules_endpoint():
+    rules = client.get("/rules").json()
+    assert len(rules) > 0
+    by_id = {r["id"]: r for r in rules}
+    assert by_id["transfer_donor_margin"]["status"] == "assumed"
+    assert by_id["coverage_A"]["status"] == "to_verify"
+
+
 def test_bodham_ask_without_key():
     resp = client.post("/bodham/ask", json={"question": "What's going on with PL-00231?"})
     assert resp.status_code == 200

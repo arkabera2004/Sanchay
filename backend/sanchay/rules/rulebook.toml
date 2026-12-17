@@ -1,0 +1,192 @@
+# Sanchay rule book — single source of truth for every policy constant.
+#
+# status: "official" (verified against a cited, reachable source document),
+#         "assumed" (textbook/standard practice, no primary source),
+#         "to_verify" (a source was cited but could not be confirmed — the
+#         URL didn't load, or the exact value wasn't found in the document).
+#
+# As of 2026-12-17, all four cited SECR/ECR PDF links returned HTTP 404
+# (checked via curl + WebFetch; the site root loads fine, so these specific
+# file paths have moved or been taken down). Per the honesty rule, every
+# rule that only has one of these as its source is "to_verify", not
+# "official" — see docs/DECISIONS.md for the full note.
+
+[[rule]]
+id = "aac_baseline"
+value = "average of the last 3 fiscal years' consumption"
+unit = "description"
+description = "AAC (Average Annual Consumption) is computed as the average of the last 3 years' consumption for an item at a depot."
+status = "to_verify"
+source_title = "SECR, Recoupment of Stock items"
+source_url = "https://secr.indianrailways.gov.in/uploads/files/1742272513706-Recoupment%20of%20Stock%20items.pdf"
+source_section = ""
+
+[[rule]]
+id = "coverage_A"
+value = 3
+unit = "months"
+description = "Coverage period for A-class items (highest annual issue value)."
+status = "to_verify"
+source_title = "SECR, Recoupment of Stock items"
+source_url = "https://secr.indianrailways.gov.in/uploads/files/1742272513706-Recoupment%20of%20Stock%20items.pdf"
+source_section = ""
+
+[[rule]]
+id = "coverage_B"
+value = 6
+unit = "months"
+description = "Coverage period for B-class items."
+status = "to_verify"
+source_title = "SECR, Recoupment of Stock items"
+source_url = "https://secr.indianrailways.gov.in/uploads/files/1742272513706-Recoupment%20of%20Stock%20items.pdf"
+source_section = ""
+
+[[rule]]
+id = "coverage_C"
+value = 12
+unit = "months"
+description = "Coverage period for C-class items (lowest annual issue value)."
+status = "to_verify"
+source_title = "SECR, Recoupment of Stock items"
+source_url = "https://secr.indianrailways.gov.in/uploads/files/1742272513706-Recoupment%20of%20Stock%20items.pdf"
+source_section = ""
+
+[[rule]]
+id = "recoupment_methods"
+value = ["Max-Min", "Annual Estimate Sheet", "Fixed Level"]
+unit = "list"
+description = "Named recoupment methods recognized for stock items."
+status = "to_verify"
+source_title = "SECR, Recoupment of Stock items"
+source_url = "https://secr.indianrailways.gov.in/uploads/files/1742272513706-Recoupment%20of%20Stock%20items.pdf"
+source_section = ""
+
+[[rule]]
+id = "aac_review_annual"
+value = "AAC/EAR reviewed for all items every year and updated in iMMS"
+unit = "description"
+description = "Annual review cadence for AAC/Estimated Annual Requirement."
+status = "to_verify"
+source_title = "ECR Stores Instruction No. 132"
+source_url = "https://ecr.indianrailways.gov.in/uploads/files/1739337556598-Stores%20Instruction%20No%20132%20.pdf"
+source_section = ""
+
+[[rule]]
+id = "npq_cap_AB"
+value = 1.5
+unit = "multiplier of max single-year consumption (last 3 FYs)"
+description = "NPQ cap for A/B items: AAC is capped at max consumption +50% when AAC exceeds it."
+status = "to_verify"
+source_title = "ECR Stores Instruction No. 136"
+source_url = "https://ecr.indianrailways.gov.in/uploads/files/1745311837691-Stores%20Instruction%20No%20136%20.pdf"
+source_section = ""
+
+[[rule]]
+id = "npq_cap_C"
+value = 2.0
+unit = "multiplier of max single-year consumption (last 3 FYs)"
+description = "NPQ cap for C items: AAC is capped at max consumption +100% when AAC exceeds it."
+status = "to_verify"
+source_title = "ECR Stores Instruction No. 136"
+source_url = "https://ecr.indianrailways.gov.in/uploads/files/1745311837691-Stores%20Instruction%20No%20136%20.pdf"
+source_section = ""
+
+[[rule]]
+id = "new_item_first_buy"
+value = 6
+unit = "months of requirement (up to 1 AAC for safety items)"
+description = "First-buy quantity for a new item with no consumption history."
+status = "to_verify"
+source_title = "ECR Stores Instruction No. 136"
+source_url = "https://ecr.indianrailways.gov.in/uploads/files/1745311837691-Stores%20Instruction%20No%20136%20.pdf"
+source_section = ""
+
+[[rule]]
+id = "udm_stock_counted"
+value = 2
+unit = "months of requirement, threshold above which UDM stock is netted off"
+description = "UDM-held stock above this many months of requirement is subtracted from the net requirement."
+status = "to_verify"
+source_title = "ECR Stores Instruction No. 136"
+source_url = "https://ecr.indianrailways.gov.in/uploads/files/1745311837691-Stores%20Instruction%20No%20136%20.pdf"
+source_section = ""
+
+[[rule]]
+id = "safety_item_nil_rule"
+value = 1
+unit = "months, threshold below which safety-item stock counts as NIL"
+description = "A safety item's on-hand stock below this many months of requirement is treated as NIL stock for cover purposes."
+status = "to_verify"
+source_title = "ECR Stores, PPT 21.08.2024"
+source_url = "https://ecr.indianrailways.gov.in/uploads/files/1724249405801-PPT%20Stores%2021.08.2024.pdf"
+source_section = ""
+
+[[rule]]
+id = "service_level_vital"
+value = 0.98
+unit = "fraction"
+description = "Target service level for vital-criticality items."
+status = "assumed"
+source_title = "Textbook inventory practice"
+source_url = ""
+source_section = ""
+
+[[rule]]
+id = "service_level_essential"
+value = 0.95
+unit = "fraction"
+description = "Target service level for essential-criticality items."
+status = "assumed"
+source_title = "Textbook inventory practice"
+source_url = ""
+source_section = ""
+
+[[rule]]
+id = "service_level_desirable"
+value = 0.90
+unit = "fraction"
+description = "Target service level for desirable-criticality items."
+status = "assumed"
+source_title = "Textbook inventory practice"
+source_url = ""
+source_section = ""
+
+[[rule]]
+id = "abc_threshold_a"
+value = 0.70
+unit = "cumulative fraction of annual issue value"
+description = "A-class cutoff: items making up the top 70% of cumulative annual issue value."
+status = "assumed"
+source_title = "Standard ABC analysis"
+source_url = ""
+source_section = ""
+
+[[rule]]
+id = "abc_threshold_b"
+value = 0.20
+unit = "cumulative fraction of annual issue value"
+description = "B-class cutoff: the next 20% of cumulative annual issue value after A."
+status = "assumed"
+source_title = "Standard ABC analysis"
+source_url = ""
+source_section = ""
+
+[[rule]]
+id = "abc_threshold_c"
+value = 0.10
+unit = "cumulative fraction of annual issue value"
+description = "C-class cutoff: the remaining 10% of cumulative annual issue value."
+status = "assumed"
+source_title = "Standard ABC analysis"
+source_url = ""
+source_section = ""
+
+[[rule]]
+id = "transfer_donor_margin"
+value = 0.5
+unit = "months of p50 demand, kept on top of reorder point"
+description = "A donor depot must retain at least reorder point plus this many months of demand after sourcing a transfer."
+status = "assumed"
+source_title = "—"
+source_url = ""
+source_section = ""

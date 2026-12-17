@@ -32,6 +32,7 @@ from sanchay.api.schemas import (
     OutcomesOut,
     PolicyListRow,
     ProposalOut,
+    RuleOut,
     SettingsOut,
     SourceRow,
     SummaryOut,
@@ -59,6 +60,7 @@ from sanchay.models import (
 from sanchay.officers import OFFICERS, resolve_officer
 from sanchay.orchestrator import run_daily, run_weekly
 from sanchay.queries import latest_stock_positions
+from sanchay.rules import Rule, load_rules
 from sanchay.scheduler import start as start_scheduler
 
 
@@ -691,6 +693,11 @@ def get_settings(db: Session = Depends(get_db)) -> dict:
         "last_weekly_run_at": last_weekly.started_at if last_weekly else None,
         "last_daily_run_at": last_daily.started_at if last_daily else None,
     }
+
+
+@app.get("/rules", response_model=list[RuleOut])
+def list_rules() -> list[Rule]:
+    return list(load_rules().values())
 
 
 @app.post("/runs/weekly")

@@ -90,6 +90,19 @@ Phase 4 (original build) deliberately used an abstract geometric mark (`SanchayM
 
 The user explicitly asked to override that: use the real Wayam AI logo, sourced from the sibling Wayam AI product portfolio (same gradient-tile mark used in `railpulse-ai` and other Wayam AI demo apps — Vakyam itself only has its own app-specific tile, not a separate parent-brand asset, so the mark came from `railpulse-ai/public/brand/wayam-mark.svg` instead). Copied to `frontend/public/brand/wayam-mark.svg`, rendered via a new `WayamMark` component, and swapped into the Sidebar (`SanchayMark` deleted — it had no other usages). The sidebar logo now also links to `/`, matching the convention in sibling Wayam AI apps.
 
+## Round 4 — R1: all four cited SECR/ECR source documents are dead links
+
+Checked all four source URLs given in the Round 4 brief, both via `WebFetch` and independently via `curl -I` (to rule out a WebFetch-specific issue):
+
+- SECR "Recoupment of Stock items" (`secr.indianrailways.gov.in/uploads/files/1742272513706-...pdf`) → **404**
+- ECR Stores Instruction No. 132 (`ecr.indianrailways.gov.in/uploads/files/1739337556598-...pdf`) → **404**
+- ECR Stores Instruction No. 136 (`ecr.indianrailways.gov.in/uploads/files/1745311837691-...pdf`) → **404**
+- ECR Stores, PPT 21.08.2024 (`ecr.indianrailways.gov.in/uploads/files/1724249405801-...pdf`) → **404**
+
+Both `secr.indianrailways.gov.in` and `ecr.indianrailways.gov.in` resolve fine (200 on the domain root), so this isn't a network/DNS problem — these specific uploaded-file paths have moved or been taken down since the brief was written.
+
+Per R1's own honesty rule ("if a URL doesn't load... set status = to_verify"), every rule whose only source is one of these four documents is marked `to_verify` in `rulebook.toml`, not `official` — that's `aac_baseline`, `coverage_A/B/C`, `recoupment_methods`, `aac_review_annual`, `npq_cap_AB`, `npq_cap_C`, `new_item_first_buy`, `udm_stock_counted`, and `safety_item_nil_rule`. The values themselves are kept as given in the brief (they're plausible, commonly-cited Indian Railways stores-policy figures) and the source URLs are kept as-is in the rule book so a future check can retry them — but nothing in the app may claim they're verified-official until someone finds a working link or the actual document text. The three genuinely `assumed` rules (service levels, ABC thresholds, transfer donor margin) are unaffected — they were never claimed to have a primary source.
+
 ## Workarounds
 
 (none yet)

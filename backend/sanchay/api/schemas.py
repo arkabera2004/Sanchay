@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -206,3 +207,14 @@ class SettingsOut(BaseModel):
     scheduler_enabled: bool
     last_weekly_run_at: dt.datetime | None
     last_daily_run_at: dt.datetime | None
+
+
+class RuleOut(BaseModel):
+    id: str
+    value: Any
+    unit: str
+    description: str
+    status: str
+    source_title: str
+    source_url: str
+    source_section: str
