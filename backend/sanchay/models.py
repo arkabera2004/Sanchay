@@ -178,6 +178,7 @@ class Forecast(Base):
     p90: Mapped[float]
     backtest_error: Mapped[float]
     confidence: Mapped[str] = mapped_column(String, default="normal")  # normal | low
+    candidate_scores: Mapped[dict] = mapped_column(JSON, default=dict)  # {model: {"mase", "wape"}} — Round 4 R6
 
     item: Mapped[Item] = relationship()
     depot: Mapped[Depot] = relationship()
