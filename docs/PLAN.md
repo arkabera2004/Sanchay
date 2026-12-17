@@ -30,6 +30,14 @@
 ## Round 3 — finish backend + frontend, live in Chrome, atomic commits
 **Phase A — Dev loop:** [ ] A1 scripts/dev.sh + reset-data.sh [ ] A2 turbopack.root [ ] A3 start live, open Chrome tab
 **Phase B — Visible fixes:** [x] B1 item panel overflow [x] B2 shared ExceptionQueue component [x] B3 DepotMap tooltip/legend/share-coloring/click-filter [x] B4 run idempotency (superseded status) [x] B5 agent runs list (last 10)
-**Phase C — Backend completeness:** [ ] C1 PATCH /exceptions/{id} [ ] C2 officer identity (X-Officer) [ ] C3 proposal Change qty/land_by [ ] C4 GET /audit [ ] C5 GET /sources [ ] C6 GET /outcomes [ ] C7 CSV exports [ ] C8 draft-demand endpoint [ ] C9 scheduler (off by default) [ ] C10 GET /settings [ ] C11 consistent error shape [ ] C12 Bodham robustness + mocked LLM test
-**Phase D — Frontend completeness:** [ ] D1 toasts [ ] D2 officer selector [ ] D3 Proposals page overhaul [ ] D4 Exceptions status/assignee/bulk/CSV [ ] D5 Sources drawer [ ] D6 Item detail depot switcher + chart [ ] D7 Forecasts filters+accuracy [ ] D8 Policy today-vs-Sanchay deltas [ ] D9 Agent runs lanes+connectors [ ] D10 Bodham chips+suggestions [ ] D11 Settings page real [ ] D12 table sorting [ ] D13 responsive pass [ ] D14 axe accessibility
-**Phase E — QA/handoff:** [ ] E1 Playwright flow tests [ ] E2 refresh screenshots + mobile [ ] E3 docs/TESTING.md + README [ ] E4 final gate
+**Phase C — Backend completeness:** [x] C1 PATCH /exceptions/{id} [x] C2 officer identity (X-Officer) [x] C3 proposal Change qty/land_by [x] C4 GET /audit [x] C5 GET /sources [x] C6 GET /outcomes [x] C7 CSV exports [x] C8 draft-demand endpoint [x] C9 scheduler (off by default) [x] C10 GET /settings [x] C11 consistent error shape [x] C12 Bodham robustness + mocked LLM test
+**Phase D — Frontend completeness:** [x] D1 toasts [x] D2 officer selector [x] D3 Proposals page overhaul [x] D4 Exceptions status/assignee/bulk/CSV [x] D5 Sources drawer [x] D6 Item detail depot switcher + chart [x] D7 Forecasts filters+accuracy [x] D8 Policy today-vs-Sanchay deltas [x] D9 Agent runs lanes+connectors [x] D10 Bodham chips+suggestions [x] D11 Settings page real [x] D12 table sorting [x] D13 responsive pass [x] D14 axe accessibility
+**Phase E — QA/handoff:** [x] E1 Playwright flow tests [x] E2 refresh screenshots + mobile [x] E3 docs/TESTING.md + README [x] E4 final gate
+
+Post-Round-3: [x] real Wayam AI logo in sidebar (replaces abstract SanchayMark) + favicon
+
+## Round 4 — Backend: real rules, real-data readiness, correct logic
+[ ] R1 rulebook.toml + GET /rules [ ] R2 agents read the rule book [ ] R3 ABC/D classification [ ] R4 exception priority from real logic [ ] R5 real data-quality detection (injected_fault, MAD z-score, stockout gaps) [ ] R6 proper model selection (MASE/WAPE, rolling-origin backtest) [ ] R7 12-month forecast horizon [ ] R8 NPQ for demand proposals [ ] R9 transfer donor margin [ ] R10 data contract + importer [ ] R11 real-world car-parts benchmark [ ] R12 final gate
+
+## Round 4 — Frontend: surface the new rules/data honestly
+[ ] F1 Wayam AI logo (file check) [ ] F2 Rule book page [ ] F3 rule-basis chips [ ] F4 AssumptionBadge [ ] F5 data-mode banner [ ] F6 forecasts upgrade (12-month chart + model comparison) [ ] F7 exceptions/proposals show new logic [ ] F8 data import status [ ] F9 benchmark page [ ] F10 accessibility (landmark-unique, heading-order) [ ] F11 tests + handoff
