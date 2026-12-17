@@ -128,6 +128,7 @@ class ItemCardOut(BaseModel):
     proposals: list[ProposalOut]
     aac_on_record: float | None
     sources: list[str]
+    abc_class: str | None
 
 
 class NodeRunOut(BaseModel):

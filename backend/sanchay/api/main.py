@@ -249,6 +249,7 @@ def item_card(pl: str, depot_code: str, db: Session = Depends(get_db)) -> ItemCa
         proposals=proposals,
         aac_on_record=aac.on_record_qty if aac else None,
         sources=["UDM issue ledger", "iMMS stock and dues", "IREPS delivery history"] + ([f"profile: {profile.drivers}"] if profile else []),
+        abc_class=profile.abc_class if profile else None,
     )
 
 

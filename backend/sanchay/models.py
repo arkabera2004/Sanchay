@@ -33,6 +33,7 @@ class Item(Base):
     criticality: Mapped[str] = mapped_column(String)  # vital | essential | desirable
     unit: Mapped[str] = mapped_column(String, default="nos")
     lot_size: Mapped[int] = mapped_column(default=1)  # recoupment quantities round to this many units
+    unit_price: Mapped[float] = mapped_column(default=100.0)  # Round 4 R3: for ABC classification by issue value
 
 
 class Depot(Base):
@@ -158,6 +159,8 @@ class ItemProfile(Base):
     pattern: Mapped[str] = mapped_column(String)  # steady | seasonal | lumpy | new
     demand_class: Mapped[str] = mapped_column(String)
     drivers: Mapped[str] = mapped_column(String, default="")
+    abc_class: Mapped[str] = mapped_column(String, default="D")  # A | B | C | D (Round 4 R3)
+    annual_issue_value: Mapped[float] = mapped_column(default=0.0)  # unit_price x last-12-months issues
 
 
 class Forecast(Base):

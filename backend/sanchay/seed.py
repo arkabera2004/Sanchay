@@ -30,6 +30,16 @@ from sanchay.models import (
 
 RNG_SEED = 42
 CATEGORIES = ["Brake gear", "Wheel sets", "Electrical", "Couplers", "Bogie parts", "Fasteners"]
+# Round 4 R3: plausible per-unit price ranges (INR) by category, for ABC classification by
+# annual issue value — Wheel sets/Bogie parts are large castings (expensive), Fasteners are cheap.
+PRICE_RANGE_BY_CATEGORY = {
+    "Brake gear": (400, 1500),
+    "Wheel sets": (8000, 25000),
+    "Electrical": (200, 3000),
+    "Couplers": (2000, 9000),
+    "Bogie parts": (5000, 18000),
+    "Fasteners": (10, 150),
+}
 CRITICALITIES = ["vital", "essential", "desirable"]
 PATTERNS = ["steady", "seasonal", "lumpy", "new"]
 MONTHS_OF_HISTORY = 36
@@ -50,6 +60,10 @@ def _seasonal_multiplier(month: int) -> float:
 
 def seed() -> None:
     random.seed(RNG_SEED)
+    # Separate RNG for unit_price (Round 4 R3) so adding it doesn't shift the
+    # existing deterministic stream's draw order and perturb unrelated data
+    # (stock positions, issue noise, etc.) that depends on `random` directly.
+    price_rng = random.Random(RNG_SEED + 1)
     today = dt.date.today()
 
     Base.metadata.drop_all(bind=engine)
@@ -86,6 +100,7 @@ def seed() -> None:
         criticality="vital",
         unit="nos",
         lot_size=100,  # supplied in pallets of 100
+        unit_price=850.0,
     )
     session.add(golden_item)
     session.commit()
@@ -164,6 +179,7 @@ def seed() -> None:
             category=category,
             criticality=criticality,
             unit="nos",
+            unit_price=price_rng.uniform(*PRICE_RANGE_BY_CATEGORY[category]),
         )
         session.add(item)
         session.commit()
