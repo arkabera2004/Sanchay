@@ -182,6 +182,16 @@ source_url = ""
 source_section = ""
 
 [[rule]]
+id = "review_period_months"
+value = 2.0
+unit = "months of p50 demand, added to reorder point"
+description = "Order-up-to buffer above the reorder point: max_qty = reorder_point + this many months of p50 demand."
+status = "assumed"
+source_title = "Internal buffer-sizing choice, not an official railway rule"
+source_url = ""
+source_section = ""
+
+[[rule]]
 id = "transfer_donor_margin"
 value = 0.5
 unit = "months of p50 demand, kept on top of reorder point"

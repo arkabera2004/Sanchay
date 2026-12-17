@@ -108,6 +108,7 @@ class PolicyListRow(BaseModel):
     max_qty: float
     proposed_aac: float
     aac_on_record: float | None
+    rule_ids: list[str] = []
 
 
 class DecisionIn(BaseModel):

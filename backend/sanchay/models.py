@@ -191,6 +191,7 @@ class Policy(Base):
     max_qty: Mapped[float]
     proposed_aac: Mapped[float]
     reason: Mapped[str] = mapped_column(String, default="")
+    rule_ids: Mapped[list] = mapped_column(JSON, default=list)  # rulebook rule ids used to compute this policy
 
     item: Mapped[Item] = relationship()
     depot: Mapped[Depot] = relationship()

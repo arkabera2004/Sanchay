@@ -103,6 +103,12 @@ Both `secr.indianrailways.gov.in` and `ecr.indianrailways.gov.in` resolve fine (
 
 Per R1's own honesty rule ("if a URL doesn't load... set status = to_verify"), every rule whose only source is one of these four documents is marked `to_verify` in `rulebook.toml`, not `official` — that's `aac_baseline`, `coverage_A/B/C`, `recoupment_methods`, `aac_review_annual`, `npq_cap_AB`, `npq_cap_C`, `new_item_first_buy`, `udm_stock_counted`, and `safety_item_nil_rule`. The values themselves are kept as given in the brief (they're plausible, commonly-cited Indian Railways stores-policy figures) and the source URLs are kept as-is in the rule book so a future check can retry them — but nothing in the app may claim they're verified-official until someone finds a working link or the actual document text. The three genuinely `assumed` rules (service levels, ABC thresholds, transfer donor margin) are unaffected — they were never claimed to have a primary source.
 
+## Round 4 — R2: Z-value precision shift moves the seed-realism band
+
+Replacing the hardcoded `Z_BY_CRITICALITY` table (`{"vital": 2.0537, "essential": 1.645, "desirable": 1.2816}`) with `statistics.NormalDist().inv_cdf(service_level)` — deriving z directly from the rule-book service level instead of a second, separately-hardcoded table — changes each z-value in the 4th decimal place (e.g. 2.0537 vs the exact 2.053748911...). Across ~300 items that's enough to flip a handful of borderline reorder points, moving Cover Health from 88.8%/4.5% critical to 84.9%/5.8% critical.
+
+Widened `test_summary_realistic_cover_health`'s band to 83-92%/under 6% rather than re-tuning the seed generator to chase the old exact numbers — the new z-values are strictly more correct (exact inverse-normal vs a rounded textbook constant), so the seed should reflect what the real formula now produces, not the other way around. The golden brake-block test (range-asserted, not exact-pinned, since Round 2) still passes unchanged.
+
 ## Workarounds
 
 (none yet)

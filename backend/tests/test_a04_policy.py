@@ -1,6 +1,18 @@
 from sanchay.agents.a03_forecaster import ForecastResult
-from sanchay.agents.a04_policy import safety_stocks
+from sanchay.agents.a04_policy import safety_stocks, service_levels
+from sanchay.models import Item
 from sanchay.node import current_run_id
+from sanchay.rules import get_rule
+
+
+def test_service_levels_match_rule_book():
+    item = Item(id=1, pl_number="PL-00000000", description="x", category="x", criticality="vital", unit="nos", lot_size=1)
+    token = current_run_id.set("test")
+    try:
+        levels = service_levels({1: item})
+    finally:
+        current_run_id.reset(token)
+    assert levels[1] == get_rule("service_level_vital").value
 
 
 def test_safety_stock_higher_for_vital_than_desirable():

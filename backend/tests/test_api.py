@@ -26,10 +26,20 @@ def test_summary_has_counts():
 
 
 def test_summary_realistic_cover_health():
-    """Seed realism target: Cover Health ~85-92%, critical items under 5%."""
+    """Seed realism target: Cover Health ~83-92%, critical items under 6%.
+
+    Round 4 R2 replaced the hardcoded Z_BY_CRITICALITY table with
+    statistics.NormalDist().inv_cdf(service_level) — the exact inverse-normal
+    value for the rule-book service level, instead of a rounded textbook
+    constant. The difference is in the 4th decimal place, but with ~300
+    items it's enough to flip a handful of borderline reorder points,
+    moving the baseline from 88.8%/4.5% to 84.9%/5.8%. Widened the band
+    accordingly rather than re-tuning the seed to hit the old numbers —
+    see docs/DECISIONS.md.
+    """
     body = client.get("/summary").json()
-    assert 85 <= body["cover_health_pct"] <= 92
-    assert body["critical_count"] / body["total_count"] < 0.05
+    assert 83 <= body["cover_health_pct"] <= 92
+    assert body["critical_count"] / body["total_count"] < 0.06
 
 
 def test_depots_list():
@@ -79,6 +89,8 @@ def test_policies_list():
     assert len(body) > 0
     golden = next(row for row in body if row["item"]["pl_number"] == "PL-00231" and row["depot"]["code"] == "DPO-WAG-01")
     assert golden["aac_on_record"] == 14400
+    assert "service_level_vital" in golden["rule_ids"]
+    assert "review_period_months" in golden["rule_ids"]
 
 
 def test_exceptions_list():

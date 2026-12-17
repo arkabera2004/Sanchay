@@ -56,7 +56,6 @@ Environment variables (`backend/.env`, see `.env.example`):
 | `ANTHROPIC_API_KEY` | unset | Enables a real Ask Bodham answer; app works fully without it (deterministic template fallback) |
 | `CORS_ORIGINS` | `["http://localhost:3000", "http://localhost:3001"]` | Frontend origins allowed to call the API |
 | `DEMAND_PROPOSAL_WRITE_ENABLED` | `false` | Phase 2 feature flag for iMMS draft-demand write-back; phase 1 is read-only |
-| `REVIEW_PERIOD_MONTHS` | `2.0` | Months of p50 demand added to reorder point for Agent 04's `max_qty` |
 | `SCHEDULER_ENABLED` | `false` | In-process asyncio scheduler — weekly Mon 06:00 IST, daily 06:00 IST, when on |
 
 ### Frontend
@@ -96,6 +95,7 @@ Full interactive docs at `/docs` (FastAPI's Swagger UI) once the backend is runn
 | GET | `/summary` | Cover Health % and healthy/warning/critical counts |
 | GET | `/officers` | Fixed demo roster for the acting-officer selector |
 | GET | `/settings` | Service levels, policy params, feature flags, last run times |
+| GET | `/rules` | The rule book — every policy constant with its status (`official`/`assumed`/`to_verify`) and source |
 | GET | `/depots` | All depots |
 | GET | `/items?search=&criticality=` | Searchable item catalog |
 | GET | `/items/{pl}/depots` | Depots stocking an item, worst cover first |

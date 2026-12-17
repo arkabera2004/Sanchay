@@ -14,7 +14,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
-from sanchay.agents.a04_policy import SERVICE_LEVEL_BY_CRITICALITY
 from sanchay.api.schemas import (
     AuditLogOut,
     BodhamAskIn,
@@ -234,6 +233,7 @@ def item_card(pl: str, depot_code: str, db: Session = Depends(get_db)) -> ItemCa
             "max_qty": policy.max_qty,
             "proposed_aac": policy.proposed_aac,
             "reason": policy.reason,
+            "rule_ids": policy.rule_ids,
         }
         if policy
         else None
@@ -378,7 +378,7 @@ def list_policies(db: Session = Depends(get_db)) -> list[PolicyListRow]:
         PolicyListRow(
             item=p.item, depot=p.depot, service_level=p.service_level, safety_stock=p.safety_stock,
             reorder_point=p.reorder_point, max_qty=p.max_qty, proposed_aac=p.proposed_aac,
-            aac_on_record=aac_by_key.get((p.item_id, p.depot_id)),
+            aac_on_record=aac_by_key.get((p.item_id, p.depot_id)), rule_ids=p.rule_ids,
         )
         for p in policies
     ]
@@ -684,9 +684,14 @@ def run_detail(run_id: str, db: Session = Depends(get_db)) -> list[NodeRun]:
 def get_settings(db: Session = Depends(get_db)) -> dict:
     last_weekly = db.query(AgentRun).filter_by(trigger="weekly").order_by(AgentRun.started_at.desc()).first()
     last_daily = db.query(AgentRun).filter_by(trigger="daily").order_by(AgentRun.started_at.desc()).first()
+    rules = load_rules()
     return {
-        "service_level_by_criticality": SERVICE_LEVEL_BY_CRITICALITY,
-        "review_period_months": settings.review_period_months,
+        "service_level_by_criticality": {
+            "vital": rules["service_level_vital"].value,
+            "essential": rules["service_level_essential"].value,
+            "desirable": rules["service_level_desirable"].value,
+        },
+        "review_period_months": rules["review_period_months"].value,
         "default_lot_size": 1,  # Item.lot_size column default, models.py
         "demand_proposal_write_enabled": settings.demand_proposal_write_enabled,
         "scheduler_enabled": settings.scheduler_enabled,
