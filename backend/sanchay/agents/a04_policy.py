@@ -120,11 +120,13 @@ def write_policies(
     rop_max_by_key: dict[tuple[int, int], tuple[float, float]],
     service_level_by_item: dict[int, float],
     criticality_by_item: dict[int, str],
+    lead_time_by_key: dict[tuple[int, int], tuple[float, float]],
 ) -> list[Policy]:
     written = []
     for key, f in forecasts.items():
         rop, max_qty = rop_max_by_key[key]
         proposed_aac = f.p50 * 12
+        lt_mean, _ = lead_time_by_key.get(key, (45.0, 5.0))
         existing = session.query(Policy).filter_by(item_id=key[0], depot_id=key[1]).one_or_none()
         reason = f"proposed AAC {proposed_aac:,.0f} from forecast (model={f.model}); shown beside the AAC on record"
         rule_ids = [_service_level_rule_id(criticality_by_item.get(key[0], "essential")), "review_period_months"]
@@ -136,12 +138,13 @@ def write_policies(
             existing.proposed_aac = proposed_aac
             existing.reason = reason
             existing.rule_ids = rule_ids
+            existing.lead_time_mean_days = lt_mean
             written.append(existing)
         else:
             policy = Policy(
                 item_id=key[0], depot_id=key[1], service_level=service_level_by_item.get(key[0], 0.95),
                 safety_stock=safety_stock_by_key[key], reorder_point=rop, max_qty=max_qty,
-                proposed_aac=proposed_aac, reason=reason, rule_ids=rule_ids,
+                proposed_aac=proposed_aac, reason=reason, rule_ids=rule_ids, lead_time_mean_days=lt_mean,
             )
             session.add(policy)
             written.append(policy)
@@ -160,5 +163,5 @@ def run(
     service_by_item = service_levels(items_by_id)
     ss_by_key = safety_stocks(forecasts, lt_by_key, criticality_by_item)
     rop_max_by_key = reorder_points(forecasts, ss_by_key, lt_by_key)
-    policies = write_policies(session, forecasts, ss_by_key, rop_max_by_key, service_by_item, criticality_by_item)
+    policies = write_policies(session, forecasts, ss_by_key, rop_max_by_key, service_by_item, criticality_by_item, lt_by_key)
     return {(p.item_id, p.depot_id): p for p in policies}

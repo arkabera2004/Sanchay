@@ -109,6 +109,10 @@ Replacing the hardcoded `Z_BY_CRITICALITY` table (`{"vital": 2.0537, "essential"
 
 Widened `test_summary_realistic_cover_health`'s band to 83-92%/under 6% rather than re-tuning the seed generator to chase the old exact numbers — the new z-values are strictly more correct (exact inverse-normal vs a rounded textbook constant), so the seed should reflect what the real formula now produces, not the other way around. The golden brake-block test (range-asserted, not exact-pinned, since Round 2) still passes unchanged.
 
+## Round 4 — R4: "safety item" defined as vital-criticality
+
+The brief's exception-priority rule references a "safety item" for the `safety_item_nil_rule` 30-day floor, but neither the rulebook nor anywhere else in the brief defines which items qualify. Used `criticality == "vital"` as the working definition — vital items are exactly the ones a railway would treat as safety-critical (brake gear, etc., per the golden example itself), and it's the only existing categorical field that fits. Logged here in case a real CRIS "safety item" flag turns out to be a distinct, narrower set.
+
 ## Workarounds
 
 (none yet)

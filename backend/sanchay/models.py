@@ -195,6 +195,7 @@ class Policy(Base):
     proposed_aac: Mapped[float]
     reason: Mapped[str] = mapped_column(String, default="")
     rule_ids: Mapped[list] = mapped_column(JSON, default=list)  # rulebook rule ids used to compute this policy
+    lead_time_mean_days: Mapped[float] = mapped_column(default=45.0)  # stored so A05 can read it on daily-only runs
 
     item: Mapped[Item] = relationship()
     depot: Mapped[Depot] = relationship()

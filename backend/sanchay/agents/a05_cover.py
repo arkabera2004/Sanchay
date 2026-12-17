@@ -7,10 +7,12 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from sanchay.agents.a02_profiler import coverage_months_for_abc
 from sanchay.agents.a03_forecaster import ForecastResult
-from sanchay.models import Exception_, Policy, PurchaseOrder
+from sanchay.models import Exception_, Item, ItemProfile, Policy, PurchaseOrder
 from sanchay.node import node, record
 from sanchay.queries import latest_stock_positions
+from sanchay.rules import get_rule
 
 
 @dataclass
@@ -22,10 +24,18 @@ class CoverStatus:
     below_reorder_point: bool
 
 
-def priority_for_days_left(days_left: int) -> str:
-    if days_left < 60:
+def classify_priority(days_left: int, lead_time_mean_days: float, coverage_months: float, is_safety_item: bool) -> str:
+    """Round 4 R4: priority from real lead-time/coverage math, not fixed 60/120-day cutoffs.
+
+    `is_safety_item` means vital-criticality — the rulebook doesn't define "safety item"
+    beyond the `safety_item_nil_rule` threshold itself, so vital is the working definition
+    here (vital items are the ones a railway would call safety-critical), logged in
+    docs/DECISIONS.md.
+    """
+    safety_floor_days = get_rule("safety_item_nil_rule").value * 30
+    if days_left < lead_time_mean_days or (is_safety_item and days_left < safety_floor_days):
         return "critical"
-    if days_left < 120:
+    if days_left < lead_time_mean_days + (coverage_months * 30) / 2:
         return "warning"
     return "info"
 
@@ -105,13 +115,23 @@ def raise_exceptions(
     days_left_by_key: dict[tuple[int, int], int],
     policies: dict[tuple[int, int], Policy],
 ) -> list[Exception_]:
+    item_ids = {key[0] for key in below}
+    criticality_by_item = {i.id: i.criticality for i in session.query(Item).filter(Item.id.in_(item_ids)).all()}
+    abc_by_key = {
+        (p.item_id, p.depot_id): p.abc_class
+        for p in session.query(ItemProfile).filter(ItemProfile.item_id.in_(item_ids)).all()
+    }
+
     raised = []
     for key in below:
         days_left = days_left_by_key.get(key, 0)
         policy = policies[key]
-        reason = f"on hand below reorder point ({policy.reorder_point:,.0f}); {days_left} days of cover left"
+        lt_mean = policy.lead_time_mean_days
+        coverage_months = coverage_months_for_abc(abc_by_key.get(key, "D"))
+        is_safety_item = criticality_by_item.get(key[0]) == "vital"
+        priority = classify_priority(days_left, lt_mean, coverage_months, is_safety_item)
+        reason = f"cover {days_left} days vs lead time {lt_mean:.0f} days; on hand below reorder point ({policy.reorder_point:,.0f})"
         existing = session.query(Exception_).filter_by(item_id=key[0], depot_id=key[1], status="open").one_or_none()
-        priority = priority_for_days_left(days_left)
         if existing:
             existing.days_left = days_left
             existing.reason = reason
