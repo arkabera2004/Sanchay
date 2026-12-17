@@ -84,6 +84,12 @@ DepotMap's dots were already colored by each depot's worst-exception status (cri
 - **Proposals page overhaul (D3) exceeded the ~150-line commit budget** (209 insertions across 2 files): grouping, the details drawer, the change-form drawer, the CSV export link, and the gated draft-demand button are one cohesive UI change — splitting them into separate commits would mean shipping a page that's half-wired (e.g. a Change button with no drawer to open) between commits, which is worse than one slightly-oversized but fully-working commit. Lockfiles/screenshots were already excluded from the budget by the brief; this is the one other exception made this round, and it's called out here rather than silently ignored.
 - **Chrome extension verification fell back to Playwright for all of Phase D**, per the Round 3 fallback rule — `mcp__claude-in-chrome__tabs_context_mcp` still reports "Browser extension is not connected" as of this phase. Every frontend commit is still screenshotted (via a throwaway `e2e/_tmp_*.spec.ts` run against the live dev server on :3001, deleted after each check) and checked for console/page errors before committing, matching the spirit of the live-verification rule even though the tool differs.
 
+## Post-Round-3: real Wayam AI logo replaces the abstract SanchayMark
+
+Phase 4 (original build) deliberately used an abstract geometric mark (`SanchayMark` — three stacked bars) in the sidebar instead of Vakyam's actual brand image, reasoning that Sanchay shouldn't just copy another product's logo.
+
+The user explicitly asked to override that: use the real Wayam AI logo, sourced from the sibling Wayam AI product portfolio (same gradient-tile mark used in `railpulse-ai` and other Wayam AI demo apps — Vakyam itself only has its own app-specific tile, not a separate parent-brand asset, so the mark came from `railpulse-ai/public/brand/wayam-mark.svg` instead). Copied to `frontend/public/brand/wayam-mark.svg`, rendered via a new `WayamMark` component, and swapped into the Sidebar (`SanchayMark` deleted — it had no other usages). The sidebar logo now also links to `/`, matching the convention in sibling Wayam AI apps.
+
 ## Workarounds
 
 (none yet)
