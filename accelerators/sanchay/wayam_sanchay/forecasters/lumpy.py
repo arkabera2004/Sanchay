@@ -11,9 +11,9 @@ demand methods).
 from __future__ import annotations
 
 import datetime as dt
-import math
 
 from wayam_sanchay.backtest import wape
+from wayam_sanchay.confidence import backtest_residuals, split_conformal_range
 from wayam_sanchay.models import ForecastResult, next_months
 
 BACKTEST_ORIGINS = 12
@@ -21,7 +21,6 @@ BACKTEST_MIN_TRAIN = 24
 CROSTON_ALPHA = 0.1
 TSB_ALPHA = 0.1
 TSB_BETA = 0.1
-QUANTILE_Z = 1.2816  # the 10th/90th percentile of a standard normal
 
 
 def croston_sbc(series: list[float], alpha: float = CROSTON_ALPHA) -> float:
@@ -89,25 +88,31 @@ def choose_method(series: list[float], n_origins: int = BACKTEST_ORIGINS, min_tr
 
 def forecast_lumpy(series: list[float], months: list[dt.date], horizon: int = 12) -> ForecastResult:
     """A flat per-period rate for the whole horizon from whichever of
-    Croston-SBC or TSB won this pair's own backtest, with quantiles
-    from a lognormal approximation around that rate using the series'
-    own coefficient of variation - Lumpy demand doesn't have a
-    month-to-month shape to forecast, just a rate and a spread."""
+    Croston-SBC or TSB won this pair's own backtest, with a
+    split-conformal range from that same winner's backtest residuals
+    (Board 4 S4R.17), widening by sqrt(months ahead) - Lumpy demand
+    doesn't have a month-to-month shape to forecast, just a rate and a
+    spread."""
     scores = choose_method(series)
-    point = croston_sbc(series) if scores["winner"] == "croston_sbc" else tsb(series)
+    method = croston_sbc if scores["winner"] == "croston_sbc" else tsb
+    point = method(series)
+    residuals = backtest_residuals(series, method)
+
+    q10_list, q50_list, q90_list = [], [], []
+    for k in range(1, horizon + 1):
+        lo, hi = split_conformal_range(residuals, point, months_ahead=k)
+        q10_list.append(lo)
+        q50_list.append(point)
+        q90_list.append(hi)
+
     nonzero = [v for v in series if v > 0]
     cv2 = (sum((v - sum(nonzero) / len(nonzero)) ** 2 for v in nonzero) / len(nonzero)) / (sum(nonzero) / len(nonzero)) ** 2 if nonzero else 0.0
-    sigma = math.sqrt(math.log1p(max(cv2, 0.0)))
-
-    q50 = point
-    q10 = point * math.exp(-QUANTILE_Z * sigma)
-    q90 = point * math.exp(QUANTILE_Z * sigma)
 
     return ForecastResult(
         model="Croston-SBC" if scores["winner"] == "croston_sbc" else "TSB",
         horizon_months=next_months(months, horizon),
-        q10=[q10] * horizon,
-        q50=[q50] * horizon,
-        q90=[q90] * horizon,
+        q10=q10_list,
+        q50=q50_list,
+        q90=q90_list,
         drivers={"cv2": cv2, "croston_wape": scores["croston_wape"], "tsb_wape": scores["tsb_wape"]},
     )
