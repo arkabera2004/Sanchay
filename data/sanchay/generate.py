@@ -20,7 +20,7 @@ from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
 from genlib.ledger import build_udm_ledger, split_monthly_to_issues
 from genlib.mess import add_units, inject_duplicates, inject_negative_corrections
 from genlib.months import history_months
-from genlib.planted import apply_final_overrides, inject_named_items, override_hero_series
+from genlib.planted import apply_final_overrides, apply_hero_udm_shift, inject_named_items, override_hero_series
 from genlib.policy import write_policy_json
 from genlib.stock import simulate_stock
 from genlib.variants import write_variants
@@ -213,6 +213,7 @@ def main() -> None:
     issue_rows = inject_duplicates(rng, issue_rows)
     issue_rows = inject_negative_corrections(rng, issue_rows)
     udm_rows = build_udm_ledger(rng, series, months, as_of_date)
+    apply_hero_udm_shift(udm_rows, as_of_date)
 
     write_depots(out, depots)
     write_vendors(out, vendors)
