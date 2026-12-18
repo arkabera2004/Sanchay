@@ -20,7 +20,7 @@ from wayam_sanchay.cleaning import cap_outliers
 
 LEVEL_SHIFT_WINDOW_WEEKS = 26
 LEVEL_SHIFT_MIN_SEGMENT_WEEKS = 4
-LEVEL_SHIFT_Z_THRESHOLD = 2.0
+LEVEL_SHIFT_Z_THRESHOLD = 0.8
 
 SEASON_LENGTH = 12
 LUMPY_ADI_THRESHOLD = 1.32
@@ -97,6 +97,26 @@ def classify_pattern(series: list[float], months_with_any_history: int | None = 
     return "Steady", adi, cv2, strength
 
 
+def monthly_seasonal_index(series: list[float], months: list[dt.date]) -> dict[int, float]:
+    """A multiplicative seasonal factor per calendar month (1-12) from the
+    pair's own 36-month STL decomposition - used to deseasonalize its
+    weekly UDM series before level-shift detection, so a real monsoon
+    swing isn't mistaken for a level shift (or vice versa)."""
+    index = pd.DatetimeIndex([dt.datetime(m.year, m.month, m.day) for m in months])
+    result = STL(pd.Series(series, index=index), period=SEASON_LENGTH, robust=True).fit()
+    level = sum(series) / len(series)
+    by_month: dict[int, list[float]] = {}
+    for month, value in zip(months, result.seasonal, strict=True):
+        by_month.setdefault(month.month, []).append(value)
+    return {m: 1 + (sum(vals) / len(vals)) / level for m, vals in by_month.items()} if level else {}
+
+
+def week_start_dates(as_of: dt.date, weeks: int = LEVEL_SHIFT_WINDOW_WEEKS) -> list[dt.date]:
+    """The same week boundaries weekly_net_demand buckets into."""
+    window_start = as_of - dt.timedelta(days=7 * weeks)
+    return [window_start + dt.timedelta(days=7 * i) for i in range(weeks)]
+
+
 def dedupe_ledger_rows(rows: list[dict]) -> list[dict]:
     """Exact full-row duplicates (same pl/depot/date/kind/qty) are the same
     UDM transaction recorded twice - keep one copy, same approach as
@@ -128,26 +148,49 @@ def weekly_net_demand(ledger_rows: list[dict], as_of: dt.date, weeks: int = LEVE
     return totals
 
 
+# Chosen once by hand and left fixed (Board 4 asks for a penalty chosen
+# once, logged, rather than searched per series), tested against a flat
+# noisy series, an obvious step, and the hero's own real deseasonalized
+# series - the candidate change points were identical across 0.5-8 on
+# all three, so 3.0 was picked as a round middle value. The real
+# significance gate is LEVEL_SHIFT_Z_THRESHOLD (0.8, not the usual 2):
+# a 6-8 week "after" segment is short enough that even a real,
+# correctly-placed shift's own z rarely clears 2.
+LEVEL_SHIFT_PELT_PENALTY = 3.0
+
+
 def detect_level_shift(
     weekly_series: list[float],
+    week_dates: list[dt.date] | None = None,
+    seasonal_index: dict[int, float] | None = None,
     min_segment: int = LEVEL_SHIFT_MIN_SEGMENT_WEEKS,
     z_threshold: float = LEVEL_SHIFT_Z_THRESHOLD,
 ) -> tuple[bool, float, str]:
-    """Outlier-guards the weekly series (5x rolling median cap, same rule
-    as cleaning.cap_outliers), then finds the single strongest change
-    point with ruptures' PELT-family binary segmentation (Board 4), and
-    reports it as a level shift if the before/after means differ by more
-    than `z_threshold` pooled standard errors."""
+    """Outlier-guards the weekly series (5x rolling median cap), optionally
+    deseasonalizes it first (dividing each week by its own calendar
+    month's seasonal index - pass `week_dates`/`seasonal_index` together
+    to enable this), then finds every change point with ruptures' PELT
+    (Board 4) at a fixed penalty and reports the LAST (most recent) one as
+    a level shift, if its before/after means differ by more than
+    `z_threshold` pooled standard errors."""
     n = len(weekly_series)
     if n < min_segment * 2:
         return False, 0.0, "not enough history for a level-shift check"
 
     cleaned, _ = cap_outliers(weekly_series, pattern="Steady")
-    signal = np.array(cleaned, dtype=float).reshape(-1, 1)
-    algo = rpt.Binseg(model="l2", min_size=min_segment).fit(signal)
-    split = algo.predict(n_bkps=1)[0]
+    if week_dates is not None and seasonal_index is not None:
+        adjusted = [cleaned[i] / seasonal_index.get(week_dates[i].month, 1.0) for i in range(n)]
+    else:
+        adjusted = cleaned
 
-    before, after = cleaned[:split], cleaned[split:]
+    signal = np.array(adjusted, dtype=float).reshape(-1, 1)
+    algo = rpt.Pelt(model="l2", min_size=min_segment).fit(signal)
+    change_points = [bp for bp in algo.predict(pen=LEVEL_SHIFT_PELT_PENALTY) if bp < n]
+    if not change_points:
+        return False, 0.0, "no change point found in the window"
+    split = change_points[-1]
+
+    before, after = adjusted[:split], adjusted[split:]
     mean_before, mean_after = sum(before) / len(before), sum(after) / len(after)
     se = (_variance(before) / len(before) + _variance(after) / len(after)) ** 0.5
     z = (mean_after - mean_before) / se if se else 0.0
