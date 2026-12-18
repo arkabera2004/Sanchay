@@ -147,6 +147,25 @@ noise level at only 3 cycles of history, which S3.G4 explicitly keeps
 fixed per Board 4. The test asserts >= 0.54 (2 points below the measured
 held-out figure) rather than inflating it.
 
+**S3.H1 added a significance gate and found the real lever**: the
+smoother wasn't the miscalibration - the 0.30 threshold itself was too
+low given STL's F_s lands around 0.33 on pure noise with only 3
+observations per calendar month. Adding a one-way ANOVA significance
+gate (p < 0.01, fixed up front, not tuned against groundtruth) alongside
+the unchanged 0.30 threshold took held-out accuracy from 56.4% to
+**87.5%** - see STAGE-03.md for the new confusion matrix. The gate
+trades Steady-vs-Seasonal false positives (1,170 -> 12 on the full
+dataset's scale) for the opposite error: 46% of true Seasonal pairs now
+read as Steady, since many real but modest-amplitude seasonal signals
+don't clear p < 0.01 on only 3 cycles either. Net accuracy gain is large;
+92% is still not reached. **S3.H2**: per instruction, thresholds weren't
+tuned further once below 92% - STAGE-03.md instead lists the 12
+remaining held-out Steady pairs that still cross both gates, with their
+F_s, ANOVA p, base rate, drift, and level-shift flag. 3 of the 12 also
+carry a real level shift (which can itself look seasonal in a 36-month
+STL fit); the other 9 are simply short, noisy Steady series with high
+incidental variance.
+
 **The hero's pattern label — fixed in S3.F4**: `override_hero_series()`
 originally gave the hero a flat ~1,200/month baseline plus a late level
 shift with no actual calendar-seasonal shape, so the profiler (correctly,

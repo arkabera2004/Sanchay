@@ -148,6 +148,34 @@ real but modest-amplitude seasonal signals don't clear p < 0.01 either
 on only 3 cycles of history. Net effect is a large accuracy gain (56.4%
 -> 87.5%), still short of 92%.
 
+### Worst remaining misclassifications (S3.H2): Steady -> Seasonal
+
+All 12 held-out Steady pairs still crossing both gates (F_s and ANOVA p),
+sorted by F_s - level-shift flag is from the same deseasonalized PELT
+detector used for the hero (S3.G3), run on each pair's own UDM ledger:
+
+| pair | F_s | ANOVA p | base rate (mean/mo) | drift (units/mo) | level shift? |
+|---|---|---|---|---|---|
+| 3017 8052 @ WD-C | 0.836 | 0.00047 | 1,475.5 | -9.44 | yes |
+| 3013 9562 @ WD-C | 0.812 | 0.00449 | 56.3 | +0.55 | no |
+| 3010 3038 @ WD-K | 0.802 | 0.00265 | 1,260.6 | +1.35 | no |
+| 3020 1385 @ WD-G | 0.761 | 0.00544 | 614.1 | +4.20 | no |
+| 3020 1337 @ WD-I | 0.711 | 0.00333 | 927.6 | -8.43 | yes |
+| 3021 8042 @ WD-D | 0.702 | 0.00290 | 603.9 | -1.90 | yes |
+| 3011 0352 @ WD-B | 0.644 | 0.00341 | 19.2 | -0.13 | no |
+| 3010 1745 @ WD-H | 0.620 | 0.00914 | 432.8 | +2.05 | no |
+| 3014 7443 @ WD-H | 0.619 | 0.00493 | 712.4 | +5.62 | no |
+| 3011 9619 @ WD-G | 0.619 | 0.00526 | 524.8 | +0.78 | no |
+| 3011 1970 @ WD-C | 0.544 | 0.00815 | 1,284.5 | +10.29 | no |
+| 3017 8336 @ WD-E | 0.525 | 0.00486 | 39.0 | -0.46 | no |
+
+3 of the 12 (3017 8052, 3020 1337, 3021 8042) also carry a real level
+shift of their own, which can itself produce a spurious seasonal-looking
+pattern in a 36-month STL fit; the other 9 have no such excuse and are
+simply short, noisy Steady series with high incidental variance (several
+have a visible drift too). Thresholds aren't changed further per S3.H2 -
+this is the honest remainder once the significance gate is in.
+
 ## Deviations from the literal spec (all logged in DECISIONS.md)
 
 - **Pattern-label held-out accuracy is 87.5%, not 92%** - see above.
