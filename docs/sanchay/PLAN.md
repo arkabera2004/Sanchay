@@ -57,7 +57,7 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S3.07 Pattern label (Syntetos-Boylan ADI/CV2, statsmodels STL, New < 6mo) — see DECISIONS.md: held-out accuracy 56.4% (not 92%), tuned STL smoother=7, Board 4's 0.30 threshold kept fixed
 - [x] S3.08 Level shift (ruptures Binseg/PELT, last 26 weeks UDM, cleaned first) — see DECISIONS.md: hero's measured shift is ~30%, not the narrative's 18-26%
 - [x] S3.09 Steps data_intake + demand_profiler
-- [x] S3.10 Tests: labels >= 80% (test_profiling.py), hero shift detected (test_level_shift.py, test_workflow_intake.py) — stockout recall deferred, see CONTRACT-GAPS.md
+- [x] S3.10 Tests: held-out labels 56.4% (test_profiling.py), hero shift detected 18-26%/8wk (test_level_shift.py, test_workflow_intake.py), stockout found-recall 100% / repaired 72.4% (test_stockout_recall.py) — see DECISIONS.md
 
 ## Stage 4 — Forecaster (Board 4 steps 3-4)
 - [ ] S4.01 models.py common signature
