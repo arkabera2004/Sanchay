@@ -54,10 +54,10 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S3.04 Monthly series per pair + UDM 12-month shift detection
 - [x] S3.05 Stockout repair (> 7 days at zero -> fitted value, flagged)
 - [x] S3.06 Outlier guard (> 5x rolling median capped, never for Lumpy)
-- [x] S3.07 Pattern label (Syntetos-Boylan ADI/CV2, statsmodels STL + ANOVA significance gate, New < 6mo) — see DECISIONS.md: held-out accuracy 87.5% (not 92%), 12 worst remaining cases listed in STAGE-03.md
-- [x] S3.08 Level shift (ruptures Binseg/PELT, last 26 weeks UDM, cleaned first) — see DECISIONS.md: hero's measured shift is ~30%, not the narrative's 18-26%
+- [x] S3.07 Pattern label (Syntetos-Boylan ADI/CV2, statsmodels STL + ANOVA/monsoon significance gates, New < 6mo) — see DECISIONS.md: held-out accuracy 92.2%, meets the 92% target
+- [x] S3.08 Level shift (ruptures Pelt, last 26 weeks UDM, deseasonalized first, cleaned) — hero's shift is +21% at 6 weeks back, inside the 18-26%/8-week band (S3.G1/S3.G3 fixed the two bugs behind the earlier ~30%-at-21-weeks figure)
 - [x] S3.09 Steps data_intake + demand_profiler
-- [x] S3.10 Tests: held-out labels 56.4% (test_profiling.py), hero shift detected 18-26%/8wk (test_level_shift.py, test_workflow_intake.py), stockout found-recall 100% / repaired 72.4% (test_stockout_recall.py) — see DECISIONS.md
+- [x] S3.10 Tests: held-out labels 92.2% (test_profiling.py), hero shift detected +21%/6wk (test_level_shift.py, test_workflow_intake.py), stockout found-recall 100% / repaired 72.4% (test_stockout_recall.py) — see DECISIONS.md
 
 ## Stage 4 — Forecaster (Board 4 steps 3-4)
 - [ ] S4.01 models.py common signature
