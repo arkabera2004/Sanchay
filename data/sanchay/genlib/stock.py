@@ -9,6 +9,7 @@ assigned vendor's own lead-time distribution, including its late share.
 
 from __future__ import annotations
 
+import calendar
 import datetime as dt
 import random
 from dataclasses import dataclass, field
@@ -32,10 +33,30 @@ class Order:
 @dataclass
 class StockSim:
     monthend: dict[tuple[str, str], list[float]] = field(default_factory=dict)
+    days_at_zero: dict[tuple[str, str], list[int]] = field(default_factory=dict)
     orders: list[Order] = field(default_factory=list)
     receipts: list[dict] = field(default_factory=list)
     groundtruth_events: list[dict] = field(default_factory=list)
     stock_today: dict[tuple[str, str], float] = field(default_factory=dict)
+
+
+def _days_at_zero_in_month(opening: float, daily_rate: float, days_in_month: int, receipt_day: int | None, receipt_qty: float) -> int:
+    """How many of this month's days the running balance sat at zero,
+    given a uniform daily depletion rate and (if any) one receipt landing
+    on `receipt_day`. A day-level approximation over the month-level sim's
+    own opening/receipt/demand numbers, not a full daily re-simulation."""
+    if daily_rate <= 0:
+        return 0
+    balance = opening
+    zero_days = 0
+    for day in range(days_in_month):
+        if receipt_day == day:
+            balance += receipt_qty
+        balance -= daily_rate
+        if balance <= 0:
+            zero_days += 1
+            balance = 0.0
+    return zero_days
 
 
 def _vendor_for_item(rng: random.Random, item, vendors_by_group: dict) -> object:
@@ -74,10 +95,17 @@ def simulate_stock(
         stock = reorder_point * rng.uniform(1.0, 2.0)
         pending: Order | None = None
         monthend_values = []
+        days_at_zero_values = []
 
         for month, demand in zip(months, series[key], strict=True):
+            opening = stock
+            days_in_month = calendar.monthrange(month.year, month.month)[1]
+            receipt_day, receipt_qty = None, 0.0
+
             if pending and month >= pending.due_on:
                 received_qty = pending.qty * rng.uniform(0.97, 1.0)
+                receipt_day = max(0, min(days_in_month - 1, (pending.due_on - month).days))
+                receipt_qty = received_qty
                 stock += received_qty
                 pending.received_on = pending.due_on
                 pending.received_qty = round(received_qty)
@@ -108,6 +136,9 @@ def simulate_stock(
                 })
             stock = max(0.0, stock - issued)
             monthend_values.append(round(stock))
+            days_at_zero_values.append(
+                _days_at_zero_in_month(opening, demand / days_in_month, days_in_month, receipt_day, receipt_qty)
+            )
 
             if stock <= reorder_point and pending is None and vendor is not None:
                 po_counter += 1
@@ -126,6 +157,7 @@ def simulate_stock(
                 sim.orders.append(pending)
 
         sim.monthend[key] = monthend_values
+        sim.days_at_zero[key] = days_at_zero_values
         sim.stock_today[key] = monthend_values[-1] if monthend_values else 0.0
 
         if pending is not None and pending.status == "open":
