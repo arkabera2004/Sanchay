@@ -271,3 +271,21 @@ were not attempted in this pass - a real multi-session undertaking per
 PROGRESS.md's existing scale note, not something to fake or rush.
 Logged here rather than silently reusing the old (wrongly-measured)
 numbers.
+
+## Stage 4R: Seasonal's model rework moved the number, didn't close it
+
+S4R.05-S4R.14 replaced the per-pair LightGBM with Board 4's one global
+model (shared across every Seasonal pair, fleet/overhaul exogenous
+features, a SARIMA challenger per pair, split-conformal range
+widening). Re-measured on the same 160-pair sample: Seasonal pooled
+accuracy 70.3% -> 74.6% (target 87%), range coverage 59.0% -> 75.3%
+(target band 78-84%, now close). Steady and Lumpy are untouched this
+pass (their own rework items, S4R.15-19, weren't reached) so their
+numbers are identical to the earlier "Before" measurement. The
+ceiling/oracle check (S4R.03) was not built, so there's no answer yet
+to "is 87% reachable on this generator's noise, or is 74.6% close to
+the ceiling" - logging the gap rather than guessing. Per S4R.23's
+decision rule, a 12-point shortfall without a ceiling to compare
+against doesn't yet qualify as "within 3 points of the ceiling, accept
+it" - it stays open, to revisit once the ceiling check exists or
+further rework (hyperparameter/feature iteration) is attempted.

@@ -74,13 +74,64 @@ figures (Steady 78.8% -> 78.7% ~same, Seasonal 70.1% -> 70.3% ~same,
 **Lumpy 4.1% -> 20.9%**, overall 45.4% -> 73.1%) - the old method's
 worst distortion was Lumpy and the overall figure, exactly because a
 few single-pair WAPE blowups were dragging a simple mean far below what
-the pooled, floored number says. None of the four targets are met yet;
-S4R.05-S4R.24 (the Board 4 model rework: one global LightGBM for
-Seasonal with fleet/overhaul features, SARIMA challenger per pair,
-split-conformal ranges, Board 4's own New similarity formula) is the
-next phase and has not been started in this pass - see DECISIONS.md.
+the pooled, floored number says. None of the four targets are met yet.
 
-## Original (pre-S4R) accuracy note - superseded by the table above
+## Stage 4R: the Seasonal model rework (S4R.05-S4R.14)
+
+Built, replacing the old per-pair LightGBM:
+
+- `forecasters/seasonal_features.py`: lags 1/2/3/6/12, rolling means
+  3/12, raw month, and a Jul-Sep monsoon flag (replacing the old
+  cyclical month_sin/cos + trend + lag_12 set).
+- `forecasters/seasonal_exog.py`: `wagons_based` (fleet_holdings.csv)
+  and overhaul due this/+1/+2 months (overhaul_schedule.csv).
+  `rakes_examined` isn't in the data contract - see CONTRACT-GAPS.md.
+- `forecasters/seasonal_categories.py`: item family/criticality/depot
+  as LightGBM native categoricals.
+- `forecasters/seasonal_global.py`: **one** LightGBM model (q10/q50/q90)
+  trained across every Seasonal pair at once - target = issues / the
+  pair's own first-12-months mean, calendar-time split (train <24,
+  validate 24-29, backtest >=30), Board 4's own hyperparameters
+  (400 trees, lr 0.05, 31 leaves, min 20/leaf, feature_fraction 0.8,
+  early stopping), saved to `var/sanchay/models/` and retrained every
+  run; a recursive 12-month forecast (each month's own q50 feeds the
+  next month's lag/rolling features); grouped SHAP into
+  Season/Fleet/Overhaul, summing to 100%.
+- `forecasters/seasonal_challenger.py`: a SARIMAX challenger with the
+  same exogenous inputs, backtested on the same months-30-35 window;
+  whichever of the two scores lower WAPE wins **per pair**, both
+  scores stored; the winner's range is widened to its own backtest's
+  split-conformal margin (confidence.py, reused as-is); a safe wrapper
+  so one bad pair degrades to the shared fallback instead of failing
+  the run.
+- Wired into `workflow.py`'s `forecaster` step (trained once per run,
+  not per pair) and into `run_accuracy.py` (Seasonal pairs are scored
+  on the training frame's own backtest window with whichever model won,
+  instead of the generic 12-origin rolling backtest every other pattern
+  uses).
+
+### "After" - same 160-pair seed-73 sample, Seasonal rebuilt (Steady/Lumpy/New untouched)
+
+| true pattern | n | pooled accuracy (before -> after) | target | range coverage (before -> after) |
+|---|---|---|---|---|
+| Steady | 40 | 0.787 (unchanged) | 0.91 | 0.767 -> 0.770 |
+| **Seasonal** | 40 | **0.703 -> 0.746** | 0.87 | **0.590 -> 0.753** |
+| Lumpy | 40 | 0.209 (unchanged) | 0.72 | 0.244 (unchanged) |
+| **Overall** | 120 | **0.731 -> 0.756** | 0.86 | 0.616 -> 0.675 |
+
+Seasonal's range coverage moved from well short of Board 4's 78-84%
+band to just under it (conformal widening from the pair's own backtest
+is working as designed); pooled accuracy improved 4.3 points but is
+still 12 points short of the 87% target. Per S4R.23's decision rule,
+this is a real model gap (more than 3 points below any ceiling this
+data could plausibly support), not a measurement artifact - but the
+ceiling check itself (S4R.03) wasn't built in this pass, so "how much
+of that 12-point gap is reachable" isn't answered yet. Steady and
+Lumpy are unchanged because S4R.15-19 (their own rework items) weren't
+reached this session; New and the full decision/ceiling pass
+(S4R.15-24) remain open - see PROGRESS.md.
+
+## Original (pre-S4R) accuracy note - superseded by the tables above
 
 Board 4's targets (1 - WAPE on a 12-origin rolling backtest, Lumpy on
 3-month totals) are Steady >= 91%, Seasonal >= 87%, Lumpy >= 72%, New

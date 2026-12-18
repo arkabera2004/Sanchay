@@ -1,9 +1,13 @@
 # Progress / resume point
 
-**Current task: S4R.05 — Seasonal feature builder (lags/rolling means/
-monsoon flag) for the Board 4 model rework. Stage 3 and Stage 4's first
-pass are both merged/open; S4R.01-S4R.04 (the accuracy-measurement fix)
-are done on `sanchay/stage-04`, PR #11 still open.**
+**Current task: S4R.15 — Steady's SES-vs-damped-trend-ETS AICc check
+(confirm it, per Board 4). S4R.01-S4R.14 are done and wired in on
+`sanchay/stage-04` (PR #11 still open): the accuracy-measurement fix,
+and Seasonal's full model rework (one global LightGBM, fleet/overhaul
+exog, categoricals, SARIMA challenger per pair, conformal range
+widening) - trained once per run inside workflow.py's `forecaster`
+step and measured by run_accuracy.py. Steady/Lumpy/New are still the
+Stage-4-first-pass models; S4R.15-21 rework them next.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -61,6 +65,28 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   then the oracle ceiling check) or straight to S4R.05 (Seasonal feature
   builder) - either is a reasonable next task; PLAN.md's checklist is the
   tie-breaker if resuming cold.
+- 2026-12-19 (cont.): Built and wired in Seasonal's full Board 4 rework
+  (S4R.05-S4R.14): `seasonal_features.py` (lags/rolling/monsoon),
+  `seasonal_exog.py` (fleet/overhaul, `rakes_examined` logged as a
+  contract gap), `seasonal_categories.py` (family/criticality/depot),
+  `seasonal_global.py` (the one global LightGBM model - training frame,
+  train/save/load, recursive forecast, grouped SHAP), and
+  `seasonal_challenger.py` (SARIMA challenger, per-pair winner,
+  conformal range widening, a safe fallback wrapper) - then wired both
+  into `workflow.py`'s `forecaster` step (trained once per run) and
+  `eval/run_accuracy.py` (scored on the global model's own backtest
+  window). Re-measured (same 160-pair sample): Seasonal pooled accuracy
+  70.3% -> 74.6% (target 87%, not met), range coverage 59.0% -> 75.3%
+  (target band 78-84%, close). Steady/Lumpy/New untouched. 10 commits,
+  all pushed; `pytest tests/sanchay -q` -> 143 passed; `ruff check .`
+  clean. See STAGE-04.md's "After" table and DECISIONS.md.
+- Next: S4R.15-19 (Steady AICc confirmation, Lumpy Croston-SBC/TSB
+  winner-takes-pair + split-conformal range, New's weighted similarity
+  formula), S4R.20-21 (store winner/challenger scores per pair, 12-origin
+  confidence bands replacing the 2-origin shortcut), then S4R.22-24 (the
+  ceiling check and the final Before/After/Ceiling decision pass) before
+  Stage 5 (policy/planner) and Stage 6 (API) - all still ahead, per the
+  scale note below.
 
 ## Known scale note
 
