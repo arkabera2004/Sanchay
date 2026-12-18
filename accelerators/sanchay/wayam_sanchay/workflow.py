@@ -142,17 +142,18 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
         if pairs_limit is not None:
             profiles = profiles[:pairs_limit]
 
-        items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family FROM sanchay_items")}
+        items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
         monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
         series_by_key: dict[tuple[str, str], list[float]] = {}
         for row in monthly_rows:
             series_by_key.setdefault((row["pl_number"], row["depot_code"]), []).append(row["qty_cleaned"])
 
-        candidate_texts, candidate_series = {}, {}
+        candidate_texts, candidate_meta, candidate_series = {}, {}, {}
         for pl, depot, label in ((r["pl_number"], r["depot_code"], r["pattern_label"]) for r in profiles):
             if label != "New" and pl in items_by_pl:
                 item = items_by_pl[pl]
                 candidate_texts[f"{pl}|{depot}"] = f"{item['description']} {item['family']}"
+                candidate_meta[f"{pl}|{depot}"] = {"depot": depot, "wagon_use": item["wagon_use"], "family": item["family"], "vendor_group": item["vendor_group"]}
                 candidate_series[f"{pl}|{depot}"] = series_by_key.get((pl, depot), [])
 
         # Seasonal is the one pattern Board 4 asks for a single model
@@ -188,7 +189,11 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
                 if label == "New":
                     item = items_by_pl.get(key[0])
                     item_text = f"{item['description']} {item['family']}" if item else ""
-                    kwargs = {"item_text": item_text, "candidate_texts": candidate_texts, "candidate_series": candidate_series}
+                    item_meta = {"depot": key[1], "wagon_use": item["wagon_use"] if item else "", "family": item["family"] if item else "", "vendor_group": item["vendor_group"] if item else ""}
+                    kwargs = {
+                        "item_text": item_text, "item_meta": item_meta,
+                        "candidate_texts": candidate_texts, "candidate_meta": candidate_meta, "candidate_series": candidate_series,
+                    }
 
                 result = safe_forecast(series, months, label, horizon=12, **kwargs)
                 is_fallback = result.model.startswith("fallback")

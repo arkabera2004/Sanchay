@@ -289,3 +289,33 @@ decision rule, a 12-point shortfall without a ceiling to compare
 against doesn't yet qualify as "within 3 points of the ceiling, accept
 it" - it stays open, to revisit once the ceiling check exists or
 further rework (hyperparameter/feature iteration) is attempted.
+
+## S4R.18: "same depot and fleet" interpreted as same depot and family
+
+Board 4's New similarity formula names four components: wagon use
+(0.4), "same depot and fleet" (0.3), vendor group (0.15), and TF-IDF
+description similarity (0.15). The handoff doesn't define "fleet" as
+a data field anywhere in the contract (depots.csv has `kind`/
+`wagons_based`, items.csv has no fleet column), and "same depot" is
+also stated elsewhere as a hard requirement on its own ("same depot
+only"), not a 30%-weighted toggle that's otherwise always 1 once
+candidates are already depot-filtered. `new.py`'s `weighted_similarity()`
+therefore treats same-depot as the hard pre-filter (0 similarity for
+any other-depot candidate, per the explicit rule) and reads "fleet" in
+the 0.3 weight as the item's own `family` (Board 4's other item-
+grouping field, e.g. "Brake gear," "Hoses and pipes" - the closest
+thing to "what kind of equipment this part serves" in the contract).
+Logged as an interpretation, not a literal spec match, since no field
+named "fleet" exists to test against.
+
+## S4R.18: "switch to its own model after 6 months" is already structural
+
+`profiling.classify_pattern`'s `NEW_ITEM_MIN_MONTHS = 6` already routes
+any pair with >= 6 months of real issue history to Steady/Seasonal/
+Lumpy instead of New - this is the switch Board 4 asks for, and it was
+built in Stage 3, not new in S4R.18. "Log the switch" (an audit-trail
+or dashboard entry noting a specific pair was promoted out of New)
+needs a per-run history of each pair's own pattern_label over time,
+which doesn't exist yet (sanchay_profile is overwritten every run, not
+versioned) - that's a Stage 5/6 concern (the audit log / Sources tab),
+not something Stage 4's forecaster module itself can log.

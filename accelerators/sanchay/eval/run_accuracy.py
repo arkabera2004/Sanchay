@@ -49,15 +49,16 @@ def _load_pairs(sample_per_pattern: int | None) -> list[dict]:
             series_by_key.setdefault((row["pl_number"], row["depot_code"]), []).append(row["qty_cleaned"])
         months_rows = conn.execute("SELECT DISTINCT month FROM sanchay_demand_monthly ORDER BY month").fetchall()
         months = [dt.date.fromisoformat(r["month"]) for r in months_rows]
-        items_by_pl = {r["pl_number"]: r for r in conn.execute("SELECT pl_number, description, family FROM sanchay_items")}
+        items_by_pl = {r["pl_number"]: r for r in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
     finally:
         conn.close()
 
-    candidate_texts, candidate_series = {}, {}
+    candidate_texts, candidate_meta, candidate_series = {}, {}, {}
     for (pl, depot), (label, _) in profiles.items():
         if label != "New" and pl in items_by_pl:
             item = items_by_pl[pl]
             candidate_texts[f"{pl}|{depot}"] = f"{item['description']} {item['family']}"
+            candidate_meta[f"{pl}|{depot}"] = {"depot": depot, "wagon_use": item["wagon_use"], "family": item["family"], "vendor_group": item["vendor_group"]}
             candidate_series[f"{pl}|{depot}"] = series_by_key.get((pl, depot), [])
 
     keys = list(item_depot.keys())
@@ -78,7 +79,11 @@ def _load_pairs(sample_per_pattern: int | None) -> list[dict]:
         if predicted_label == "New":
             item = items_by_pl.get(key[0])
             item_text = f"{item['description']} {item['family']}" if item else ""
-            kwargs = {"item_text": item_text, "candidate_texts": candidate_texts, "candidate_series": candidate_series}
+            item_meta = {"depot": key[1], "wagon_use": item["wagon_use"] if item else "", "family": item["family"] if item else "", "vendor_group": item["vendor_group"] if item else ""}
+            kwargs = {
+                "item_text": item_text, "item_meta": item_meta,
+                "candidate_texts": candidate_texts, "candidate_meta": candidate_meta, "candidate_series": candidate_series,
+            }
         pairs.append({
             "key": key,
             "true_pattern": item_depot[key],
