@@ -96,6 +96,22 @@ const ROUTES: { path: string; name: string; check: (page: Page) => Promise<void>
       await expect(page.getByText("Service levels by criticality")).toBeVisible();
     },
   },
+  {
+    path: "/rulebook",
+    name: "rulebook",
+    check: async (page) => {
+      await expect(page.locator("tbody tr")).not.toHaveCount(0);
+      await expect(page.getByText("transfer_donor_margin")).toBeVisible();
+    },
+  },
+  {
+    path: "/benchmark",
+    name: "benchmark",
+    check: async (page) => {
+      await expect(page.getByText(/Series scored: [\d,]+/)).toBeVisible();
+      await expect(page.locator("tbody tr")).not.toHaveCount(0);
+    },
+  },
 ];
 
 for (const route of ROUTES) {

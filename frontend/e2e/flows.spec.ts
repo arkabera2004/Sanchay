@@ -39,12 +39,16 @@ test("move an exception through a status transition", async ({ page }) => {
   await expect(firstRow.getByText("In progress")).toBeVisible();
 });
 
-test("trigger a weekly run and see it appear in the run list", async ({ page }) => {
+test("trigger a daily run and see it appear in the run list", async ({ page }) => {
+  // Daily (A05-A06 only), not weekly — Round 4 R6 made the weekly run's real
+  // rolling-origin backtest take minutes, not seconds, and the dev server is
+  // single-worker, so a weekly trigger here would block every other test
+  // sharing this backend. Daily reuses existing forecasts and stays fast.
   await page.goto("/runs");
-  await page.getByRole("button", { name: "Run weekly" }).click();
+  await page.getByRole("button", { name: "Run daily" }).click();
   await expect(page.getByText("Running…")).toBeVisible();
   await expect(page.getByText("Running…")).toBeHidden({ timeout: 15000 });
-  await expect(page.locator("text=Weekly").first()).toBeVisible();
+  await expect(page.locator("text=Daily").first()).toBeVisible();
 });
 
 test("ask Bodham and navigate via a record chip", async ({ page }) => {
@@ -61,6 +65,36 @@ test("download proposals CSV", async ({ page }) => {
   await page.goto("/proposals");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /export csv/i }).click()]);
   expect(download.suggestedFilename()).toBe("proposals.csv");
+});
+
+test("rule book page lists rules with a status badge and source link", async ({ page }) => {
+  await page.goto("/rulebook");
+  await expect(page.locator("tbody tr")).not.toHaveCount(0);
+  const row = page.locator("tbody tr", { hasText: "transfer_donor_margin" });
+  await expect(row.getByText("Assumed")).toBeVisible();
+});
+
+test("rule basis chip opens a Drawer with the matched rule's description and status", async ({ page }) => {
+  await page.goto("/policy");
+  await page.getByRole("button", { name: "Rule basis" }).first().click();
+  const drawer = page.getByRole("heading", { name: "Rule basis" });
+  await expect(drawer).toBeVisible();
+  await expect(page.getByText(/Target service level|Order-up-to buffer/).first()).toBeVisible();
+});
+
+test("data-mode banner shows the live mode with a tooltip", async ({ page }) => {
+  await page.goto("/");
+  const badge = page.getByText("Synthetic demo").first();
+  await expect(badge).toBeVisible();
+  await badge.hover();
+  await expect(page.getByRole("tooltip", { name: /synthetic/i })).toBeVisible();
+});
+
+test("item detail 12-month forecast chart shows a model comparison table with a winner", async ({ page }) => {
+  await page.goto("/items/PL-00231/DPO-WAG-01");
+  await expect(page.getByText("12-month forecast")).toBeVisible();
+  await expect(page.getByText("Winner")).toBeVisible();
+  await expect(page.locator("tbody tr", { hasText: "ADIDA" })).toBeVisible();
 });
 
 test("draft-demand button is disabled when the write-back flag is off", async ({ page }) => {

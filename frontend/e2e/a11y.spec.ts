@@ -8,7 +8,20 @@ import AxeBuilder from "@axe-core/playwright";
  * since a few are expected on a dark, data-dense dashboard (e.g. color
  * contrast on muted secondary text) and aren't worth blocking the gate over.
  */
-const ROUTES = ["/", "/items", "/items/PL-00231/DPO-WAG-01", "/exceptions", "/forecasts", "/policy", "/proposals", "/runs", "/bodham", "/settings"];
+const ROUTES = [
+  "/",
+  "/items",
+  "/items/PL-00231/DPO-WAG-01",
+  "/exceptions",
+  "/forecasts",
+  "/policy",
+  "/proposals",
+  "/runs",
+  "/bodham",
+  "/settings",
+  "/rulebook",
+  "/benchmark",
+];
 
 for (const route of ROUTES) {
   test(`a11y: ${route}`, async ({ page }) => {
