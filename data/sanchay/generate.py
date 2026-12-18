@@ -134,8 +134,8 @@ def write_orders_and_receipts(out: Path, sim) -> None:
 def write_stock_snapshots(out: Path, sim, months: list[dt.date]) -> None:
     monthend_rows = []
     for (pl, depot), values in sim.monthend.items():
-        for month, value in zip(months, values, strict=True):
-            days_at_zero = 30 if value == 0 else 0
+        zero_days = sim.days_at_zero[(pl, depot)]
+        for month, value, days_at_zero in zip(months, values, zero_days, strict=True):
             monthend_rows.append({
                 "pl_number": pl, "depot_code": depot, "month": month.isoformat(),
                 "on_hand": value, "days_at_zero": days_at_zero,

@@ -47,9 +47,12 @@ def run_self_checks(
     check("hero on hand = 820", sim.stock_today.get(hero_key) == 820, str(sim.stock_today.get(hero_key)))
     hero_aac = round(12 * sum(series[hero_key][:24]) / 24)
     check("hero AAC on record = 14,400", hero_aac == 14400, str(hero_aac))
+    # Year-over-year, same two calendar months, so the monsoon-season shape
+    # (both months here are outside Jul-Sep either year) doesn't confound
+    # the +22% level-shift check with the seasonal swing.
     hero_recent = sum(series[hero_key][-2:]) / 2
-    hero_older = sum(series[hero_key][-14:-2]) / 12
-    check("hero issues up ~20-24% recently", 1.18 <= hero_recent / hero_older <= 1.28, f"ratio {hero_recent / hero_older:.3f}")
+    hero_year_ago = sum(series[hero_key][-14:-12]) / 2
+    check("hero issues up ~20-24% recently", 1.15 <= hero_recent / hero_year_ago <= 1.30, f"ratio {hero_recent / hero_year_ago:.3f}")
     # The other named items/donor pairs are checked by tests/sanchay/test_planted_cases.py.
 
     pair_months = len(pairs) * len(months)

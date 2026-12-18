@@ -37,3 +37,14 @@ def test_groundtruth_events_are_a_small_minority_of_pair_months(generated_data_d
     pair_months = len(pairs) * 36
     share = len(events) / pair_months
     assert 0.01 <= share <= 0.08, f"groundtruth share {share:.3f} out of expected band"
+
+
+def test_every_groundtruth_stockout_event_has_days_at_zero(generated_data_dir):
+    monthend_by_key = {
+        (r["pl_number"], r["depot_code"], r["month"]): int(r["days_at_zero"])
+        for r in _read_csv(generated_data_dir / "imms_stock_monthend.csv")
+    }
+    events = _read_csv(generated_data_dir / "groundtruth_events.csv")
+    for e in events:
+        key = (e["pl_number"], e["depot_code"], e["month"])
+        assert monthend_by_key.get(key, 0) > 0, f"{key} is a lost-demand month with days_at_zero == 0"
