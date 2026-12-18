@@ -14,7 +14,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import lightgbm as lgb
+import numpy as np
 import pandas as pd
+import shap
 
 from wayam_sanchay.forecasters.seasonal_categories import CATEGORY_FEATURE_NAMES, category_row
 from wayam_sanchay.forecasters.seasonal_exog import EXOG_FEATURE_NAMES, exog_row
@@ -35,6 +37,12 @@ LGBM_PARAMS = {
 }
 QUANTILES = {"q10": 0.1, "q50": 0.5, "q90": 0.9}
 EARLY_STOPPING_ROUNDS = 30
+
+# Every raw feature -> the human-readable driver it belongs to (S4R.14:
+# Board 4 asks for Season/Fleet/Overhaul, summing to 100%).
+FEATURE_GROUPS = {name: "season" for name in FEATURE_NAMES + CATEGORY_FEATURE_NAMES}
+FEATURE_GROUPS["wagons_based"] = "fleet"
+FEATURE_GROUPS["overhaul_due_0"] = FEATURE_GROUPS["overhaul_due_1"] = FEATURE_GROUPS["overhaul_due_2"] = "overhaul"
 
 
 @dataclass
@@ -165,6 +173,23 @@ def forecast_pair(
         extended_months.append(next_month)
         extended_series.append(preds["q50"][0] * scale)
     return out
+
+
+def grouped_shap_drivers(model, features: pd.DataFrame) -> dict[str, float]:
+    """Mean |SHAP value| per raw feature on q50, summed into Season/
+    Fleet/Overhaul and normalized to percentages that sum to 100
+    (Board 4 S4R.14) - 0.0 for every group if the model has no signal
+    at all on this feature row (e.g. a constant series)."""
+    shap_values = shap.TreeExplainer(model).shap_values(features[ALL_FEATURE_NAMES])
+    mean_abs = np.abs(shap_values).mean(axis=0)
+    raw: dict[str, float] = {}
+    for name, value in zip(ALL_FEATURE_NAMES, mean_abs, strict=True):
+        group = FEATURE_GROUPS[name]
+        raw[group] = raw.get(group, 0.0) + float(value)
+    total = sum(raw.values())
+    if total == 0:
+        return dict.fromkeys(raw, 0.0)
+    return {group: 100.0 * value / total for group, value in raw.items()}
 
 
 def predict_quantiles(models: dict[str, lgb.LGBMRegressor], features: pd.DataFrame) -> dict[str, list[float]]:

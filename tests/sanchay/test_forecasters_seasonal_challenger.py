@@ -51,6 +51,7 @@ def test_forecast_with_challenger_returns_a_sorted_horizon_and_scores():
     for lo, mid, hi in zip(out["q10"], out["q50"], out["q90"], strict=True):
         assert 0 <= lo <= mid <= hi
     assert "winner" in scores
+    assert abs(sum(out["drivers"].values()) - 100.0) < 1e-6
 
 
 def test_forecast_with_challenger_widens_a_too_narrow_band_to_the_backtest_margin():

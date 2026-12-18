@@ -11,7 +11,7 @@ from statsmodels.tsa.statespace.sarimax import SARIMAX
 from wayam_sanchay.backtest import wape
 from wayam_sanchay.confidence import conformal_margin, widen_to_margin
 from wayam_sanchay.forecasters.seasonal_exog import exog_row
-from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, forecast_pair, predict_quantiles
+from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, forecast_pair, grouped_shap_drivers, predict_quantiles
 from wayam_sanchay.models import next_months
 
 SARIMA_ORDER = (1, 1, 1)
@@ -96,4 +96,7 @@ def forecast_with_challenger(
 
     margin = conformal_margin(scores["backtest_rows"])
     out["q10"], out["q90"] = widen_to_margin(out["q10"], out["q90"], margin)
+
+    pair_rows = frame[frame["key"] == f"{pair.pl_number}|{pair.depot}"]
+    out["drivers"] = grouped_shap_drivers(models["q50"], pair_rows)
     return out, scores

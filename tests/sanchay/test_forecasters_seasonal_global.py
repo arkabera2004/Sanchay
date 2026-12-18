@@ -5,6 +5,7 @@ from wayam_sanchay.forecasters.seasonal_global import (
     SeasonalPairInput,
     build_training_frame,
     forecast_pair,
+    grouped_shap_drivers,
     load_models,
     pair_scale,
     predict_quantiles,
@@ -132,3 +133,13 @@ def next_months_for_test(months: list[dt.date], horizon: int) -> list[dt.date]:
     last = months[-1]
     total = last.year * 12 + (last.month - 1)
     return [dt.date((total + k) // 12, (total + k) % 12 + 1, 1) for k in range(1, horizon + 1)]
+
+
+def test_grouped_shap_drivers_sum_to_100():
+    frame = build_training_frame(_many_seasonal_pairs(), fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+    backtest_rows = frame[frame["split"] == "backtest"]
+    drivers = grouped_shap_drivers(models["q50"], backtest_rows)
+    assert set(drivers) <= {"season", "fleet", "overhaul"}
+    assert abs(sum(drivers.values()) - 100.0) < 1e-6
+    assert all(v >= 0 for v in drivers.values())
