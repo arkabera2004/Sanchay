@@ -16,6 +16,7 @@ from pathlib import Path
 from genlib.demand import assign_pattern_params, assign_patterns, simulate_monthly_demand
 from genlib.entities import build_depots, build_item_depot_pairs, build_items, build_vendors
 from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
+from genlib.ledger import build_udm_ledger, split_monthly_to_issues
 from genlib.months import history_months
 from genlib.stock import simulate_stock
 
@@ -143,6 +144,11 @@ def write_stock_snapshots(out: Path, sim, months: list[dt.date]) -> None:
     _write_csv(out / "imms_stock_today.csv", today_rows, ["pl_number", "depot_code", "on_hand"])
 
 
+def write_issues_and_ledger(out: Path, issue_rows: list[dict], udm_rows: list[dict]) -> None:
+    _write_csv(out / "imms_issues.csv", issue_rows, ["pl_number", "depot_code", "date", "posted_on", "qty", "late_posting"])
+    _write_csv(out / "udm_ledger.csv", udm_rows, ["pl_number", "depot_code", "date", "kind", "qty"])
+
+
 def write_groundtruth(out: Path, sim, pairs) -> None:
     _write_csv(
         out / "groundtruth_events.csv", sim.groundtruth_events,
@@ -190,6 +196,10 @@ def main() -> None:
         vendors_by_group.setdefault(v.vendor_group, []).append(v)
     sim = simulate_stock(pairs, series, months, items_by_pl, vendors_by_group, rng)
 
+    patterns_by_key = {(p.pl_number, p.depot_code): p.pattern for p in pairs}
+    issue_rows = split_monthly_to_issues(rng, series, patterns_by_key, months)
+    udm_rows = build_udm_ledger(rng, series, months)
+
     write_depots(out, depots)
     write_vendors(out, vendors)
     write_items(out, items)
@@ -198,11 +208,13 @@ def main() -> None:
     write_orders_and_receipts(out, sim)
     write_stock_snapshots(out, sim, months)
     write_groundtruth(out, sim, pairs)
+    write_issues_and_ledger(out, issue_rows, udm_rows)
 
     print(f"depots={len(depots)} vendors={len(vendors)} items={len(items)} pairs={len(pairs)}")
     print(f"fleet_holdings={len(fleet_rows)} overhaul_schedule={len(overhaul_rows)}")
     print(f"ireps_orders={len(sim.orders)} imms_receipts={len(sim.receipts)}")
     print(f"groundtruth_events={len(sim.groundtruth_events)} ({100 * len(sim.groundtruth_events) / (len(pairs) * len(months)):.2f}% of pair-months)")
+    print(f"imms_issues={len(issue_rows)} udm_ledger={len(udm_rows)}")
 
 
 if __name__ == "__main__":
