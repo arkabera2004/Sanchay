@@ -131,6 +131,55 @@ Lumpy are unchanged because S4R.15-19 (their own rework items) weren't
 reached this session; New and the full decision/ceiling pass
 (S4R.15-24) remain open - see PROGRESS.md.
 
+## Stage 4R: Steady/Lumpy/New rework (S4R.15-S4R.19)
+
+- **Steady** (S4R.15): confirmed AICc already picks damped-trend ETS on
+  a known drifting series (no code change needed - this was already
+  correct from Stage 4's first pass).
+- **Lumpy** (S4R.16-17): `choose_method()` now backtests Croston-SBC
+  and TSB on the same rolling origins (3-month totals) and uses
+  whichever wins per pair, storing both WAPE scores; its range is
+  split-conformal from the winner's own backtest residuals instead of
+  a lognormal approximation.
+- **Steady** (S4R.17): same split-conformal range swap, from the
+  winning model's (SES or damped-trend ETS) own one-step backtest
+  residuals instead of ETSModel's built-in Gaussian prediction
+  interval.
+- **New** (S4R.18): similarity is now Board 4's weighted formula -
+  wagon_use match (0.4) + family match as a same-depot-and-fleet
+  stand-in (0.3) + vendor_group match (0.15) + TF-IDF description
+  similarity (0.15) - with same-depot as a hard filter, and analog
+  blending scaled by the ratio of each series' own first real month's
+  value. See DECISIONS.md for the "fleet" interpretation.
+- **Confidence bands** (S4R.19): removed the 2-origin shortcut: every
+  non-Seasonal pattern now bands confidence from the same full
+  12-origin backtest the rest of the pipeline uses; thresholds
+  corrected to Board 4's exact 80%/60% (were 85%/65%).
+
+### "After-all" - same 160-pair seed-73 sample, every pattern rebuilt (New still excluded by the 3-month-real-history sample quirk)
+
+| true pattern | n | pooled accuracy | target | range coverage | range coverage before rework |
+|---|---|---|---|---|---|
+| Steady | 40 | 0.787 | 0.91 | **0.513** | 0.767 |
+| Seasonal | 40 | 0.746 | 0.87 | 0.551 | 0.590 |
+| Lumpy | 40 | 0.206 | 0.72 | **0.700** | 0.244 |
+| **Overall** | 120 | **0.756** | 0.86 | 0.557 | 0.616 |
+
+Pooled accuracy is essentially unchanged for Steady and Lumpy (their
+point forecasts didn't change - AICc selection and the Croston/TSB
+winner were already what the backtest preferred most of the time on
+this sample) and up 4.3 points for Seasonal. The real movement is in
+**range coverage**, and it isn't uniformly better: **Lumpy's jumped
+from 24% to 70%** (the lognormal band was badly miscalibrated; split
+conformal is a large, honest improvement there), but **Steady's
+dropped from 77% to 51%** - its own backtest residuals, scaled by
+sqrt(months ahead), produce a narrower band on this sample than
+ETSModel's built-in Gaussian interval did. That's a real regression,
+not a reporting artifact, and it isn't fixed in this pass - logged in
+DECISIONS.md rather than left quiet. None of the four accuracy targets
+are met; the ceiling check (S4R.03) still doesn't exist, so "how close
+is close enough" remains unanswered for every pattern.
+
 ## Original (pre-S4R) accuracy note - superseded by the tables above
 
 Board 4's targets (1 - WAPE on a 12-origin rolling backtest, Lumpy on

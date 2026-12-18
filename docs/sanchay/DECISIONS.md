@@ -319,3 +319,20 @@ needs a per-run history of each pair's own pattern_label over time,
 which doesn't exist yet (sanchay_profile is overwritten every run, not
 versioned) - that's a Stage 5/6 concern (the audit log / Sources tab),
 not something Stage 4's forecaster module itself can log.
+
+## S4R.17: split conformal helped Lumpy's range a lot, hurt Steady's
+
+Re-measuring the same 160-pair sample after swapping Steady and
+Lumpy's ranges to split conformal (S4R.17): Lumpy's range coverage
+went 24.4% -> 70.0% (a large, genuine fix - the old lognormal band was
+badly miscalibrated against this data's real volatility). Steady's
+went the other way, 76.7% -> 51.3% - its own one-step backtest
+residuals, scaled by sqrt(months ahead), produce a *narrower* band on
+this sample than ETSModel's built-in Gaussian prediction interval did.
+Both changes come from the exact same helper (confidence.py's
+split_conformal_range), applied as Board 4 specifies; this isn't a
+bug to silently patch by reverting Steady alone, since that would mean
+two patterns using two different range methods again - it's logged
+here as a real, mixed result and left for a future tuning pass (e.g.
+widening the residual window, or blending with the model's own
+interval) rather than guessed at now.

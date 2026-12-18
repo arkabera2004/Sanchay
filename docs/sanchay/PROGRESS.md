@@ -1,13 +1,15 @@
 # Progress / resume point
 
-**Current task: S4R.15 — Steady's SES-vs-damped-trend-ETS AICc check
-(confirm it, per Board 4). S4R.01-S4R.14 are done and wired in on
+**Current task: S4R.03 (the ceiling/oracle check - not built yet) or
+S4R.20-21 (store per-pair winner/challenger scores and feature rows;
+Board 4's feature-row persistence needs schema work that's really a
+Stage 5/6 concern). S4R.01-S4R.19 are done and wired in on
 `sanchay/stage-04` (PR #11 still open): the accuracy-measurement fix,
-and Seasonal's full model rework (one global LightGBM, fleet/overhaul
-exog, categoricals, SARIMA challenger per pair, conformal range
-widening) - trained once per run inside workflow.py's `forecaster`
-step and measured by run_accuracy.py. Steady/Lumpy/New are still the
-Stage-4-first-pass models; S4R.15-21 rework them next.**
+Seasonal's full model rework, Lumpy's Croston-SBC/TSB winner-takes-pair,
+Steady and Lumpy's split-conformal ranges, New's weighted same-depot
+similarity, and full-12-origin confidence bands everywhere. S4R.22-24
+(the final decision pass per pattern) still needs the ceiling check to
+mean anything.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -80,13 +82,35 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   (target band 78-84%, close). Steady/Lumpy/New untouched. 10 commits,
   all pushed; `pytest tests/sanchay -q` -> 143 passed; `ruff check .`
   clean. See STAGE-04.md's "After" table and DECISIONS.md.
-- Next: S4R.15-19 (Steady AICc confirmation, Lumpy Croston-SBC/TSB
-  winner-takes-pair + split-conformal range, New's weighted similarity
-  formula), S4R.20-21 (store winner/challenger scores per pair, 12-origin
-  confidence bands replacing the 2-origin shortcut), then S4R.22-24 (the
-  ceiling check and the final Before/After/Ceiling decision pass) before
-  Stage 5 (policy/planner) and Stage 6 (API) - all still ahead, per the
-  scale note below.
+- 2026-12-19 (cont.): Finished S4R.15-19. Steady: confirmed AICc
+  already picks damped-trend ETS correctly (no change needed).
+  Lumpy: `choose_method()` backtests Croston-SBC vs TSB on 3-month
+  totals, winner-takes-pair, both WAPE scores stored. Steady and
+  Lumpy: ranges swapped to split-conformal (confidence.py's new
+  `backtest_residuals`/`split_conformal_range`), replacing ETSModel's
+  Gaussian interval and the lognormal approximation respectively. New:
+  Board 4's weighted same-depot similarity (wagon_use 0.4 + family 0.3
+  + vendor_group 0.15 + TF-IDF 0.15), scaled by first-real-month ratio
+  - "fleet" interpreted as family, logged in DECISIONS.md. Confidence
+  bands: removed the 2-origin shortcut (full 12-origin everywhere now),
+  corrected thresholds to 80%/60%. 5 commits, pushed; `pytest
+  tests/sanchay -q` -> 152 passed; `ruff check .` clean. Re-measured
+  (same 160-pair sample, "after-all"): Steady/Lumpy pooled accuracy
+  essentially unchanged (0.787/0.206), Seasonal 0.746 (up from 0.703).
+  Range coverage: Lumpy 24.4% -> 70.0% (a real fix), **Steady 76.7% ->
+  51.3% (a real regression from the same split-conformal swap)** -
+  logged honestly in DECISIONS.md, not reverted or hidden. See
+  STAGE-04.md's "After-all" table.
+- Next: S4R.03 (the ceiling/oracle check - needs the generator to
+  persist each pair's PatternParams for eval-only reading) is the most
+  valuable next step, since without it "is 74.6% close to the best this
+  data allows, or a real gap" can't be answered for any pattern.
+  S4R.20-21 (store per-pair winner/challenger scores and the feature row
+  used, for the Sources tab) is schema work that may be cleaner to do
+  alongside Stage 6's API design. S4R.22-24 (the final decision pass)
+  waits on S4R.03. Stage 5 (policy/planner) and Stage 6 (API) remain
+  entirely unstarted - per the scale note below, this is still a
+  multi-session build.
 
 ## Known scale note
 
