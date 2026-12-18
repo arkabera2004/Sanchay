@@ -200,6 +200,17 @@ export interface Settings {
   last_daily_run_at: string | null;
 }
 
+export interface Rule {
+  id: string;
+  value: unknown;
+  unit: string;
+  description: string;
+  status: "official" | "assumed" | "to_verify";
+  source_title: string;
+  source_url: string;
+  source_section: string;
+}
+
 export interface PolicyListRow {
   item: Item;
   depot: Depot;
@@ -269,4 +280,5 @@ export const api = {
   triggerWeekly: () => request<{ run_id: string }>("/runs/weekly", { method: "POST" }),
   triggerDaily: () => request<{ run_id: string }>("/runs/daily", { method: "POST" }),
   bodhamAsk: (question: string) => request<BodhamAnswer>("/bodham/ask", { method: "POST", body: JSON.stringify({ question }) }),
+  rules: () => request<Rule[]>("/rules"),
 };

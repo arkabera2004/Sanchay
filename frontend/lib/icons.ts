@@ -28,6 +28,7 @@ import {
   faArrowsRotate,
   faArrowUp,
   faArrowUpRightFromSquare,
+  faBookOpen,
   faBoxArchive,
   faBoxOpen,
   faBullseye,
@@ -74,6 +75,7 @@ export const icons = {
   proposals: faFileLines,
   runs: faLayerGroup,
   bodham: faWandMagicSparkles,
+  rulebook: faBookOpen,
   settings: faGear,
   home: faHouse,
 

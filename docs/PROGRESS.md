@@ -137,3 +137,4 @@ Round 4 — Backend complete. Backend servers left running (`http://localhost:80
 
 ## Round 4 — Frontend: surface the new rules/data honestly
 - [x] F1: Wayam AI logo — already present (sidebar 32px + favicon, from post-Round-3 work using `wayam-mark.svg`). Fixed `<title>` to "Sanchay · Wayam AI" (was just "Sanchay") and added a "by Wayam AI" byline (16px mark + text) at the bottom of the Settings page. Lint/tsc clean; verified via a throwaway Playwright screenshot at 1440px and 375px (Chrome extension not connected).
+- [x] F2: Rule book page — new "Rule book" nav item (`faBookOpen`), `/rulebook` route fetching `GET /rules` via a new `api.rules()`, status badges (Official green/Assumed amber/To verify grey via `StatusBadge`), source links open in a new tab with `rel="noopener"`. Lint/tsc clean; verified at 1440px and 375px (mobile table overflow matches the existing Policy page's own pattern, not a new issue).
