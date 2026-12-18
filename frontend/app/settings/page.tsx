@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
+import { WayamMark } from "@/components/brand/WayamMark";
 
 function formatRunTime(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "Never run";
@@ -92,6 +93,11 @@ export default function SettingsPage() {
           </Card>
         </div>
       )}
+
+      <div className="flex items-center gap-2 pt-2 text-caption text-tertiary">
+        <WayamMark size={16} />
+        <span>by Wayam AI</span>
+      </div>
     </div>
   );
 }

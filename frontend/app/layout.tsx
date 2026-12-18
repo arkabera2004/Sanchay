@@ -4,7 +4,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sanchay",
+  title: "Sanchay · Wayam AI",
   description: "CRIS Procurement Intelligence — demand and inventory intelligence for Indian Railways stores.",
 };
 
