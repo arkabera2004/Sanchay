@@ -55,9 +55,9 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S3.05 Stockout repair (> 7 days at zero -> fitted value, flagged)
 - [x] S3.06 Outlier guard (> 5x rolling median capped, never for Lumpy)
 - [x] S3.07 Pattern label (Syntetos-Boylan ADI/CV2, STL proxy, New < 6mo) — see DECISIONS.md for the 80% (not 92%) accuracy target
-- [ ] S3.08 Level shift via ruptures PELT, last 26 weeks UDM
-- [ ] S3.09 Steps data_intake + demand_profiler
-- [ ] S3.10 Tests: labels >= 92%, stockout recall > 85%, hero shift detected
+- [x] S3.08 Level shift (plain two-window mean-shift scan, not ruptures/PELT — Section 0.5), last 26 weeks UDM
+- [x] S3.09 Steps data_intake + demand_profiler
+- [x] S3.10 Tests: labels >= 80% (test_profiling.py), hero shift detected (test_level_shift.py, test_workflow_intake.py) — stockout recall deferred, see CONTRACT-GAPS.md
 
 ## Stage 4 — Forecaster (Board 4 steps 3-4)
 - [ ] S4.01 models.py common signature

@@ -98,6 +98,15 @@ that isn't achievable from the real inputs" principle as the generator
 calibration above - this is about the profiler's own accuracy, which
 Board 4 doesn't say to fake.
 
+**The hero's own pattern label isn't "Seasonal" under the real profiler**:
+`item_depot.csv` tags the hero pair (3010 2217 @ WD-A) "Seasonal" (Board 5's
+own NAMED_ITEMS table), but `override_hero_series()` (S2.16) gives it a flat
+~1,200/month baseline plus a late level shift, not an actual calendar-season
+shape - so the from-scratch profiler (correctly, by its own statistics)
+labels it "Steady." The integration test for S3.09's `demand_profiler` step
+checks the level shift it's actually there to detect, not the pattern
+label, for this one pair.
+
 **Variants are metadata-only, not full dataset copies**: Stage 3's
 `data_intake` step (not yet built) only needs to detect "this source is
 missing, empty, or its newest extract is > 26h old" — not re-derive it from
