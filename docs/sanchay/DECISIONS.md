@@ -133,31 +133,37 @@ of the same baseline/shift, rescaled so AAC on record stays exactly
 14,400. `test_weekly_run_intake_and_profiler_steps` now asserts
 `pattern_label == "Seasonal"` again.
 
-## Level-shift detection via ruptures (Stage 3, S3.F6)
+## Level-shift detection via ruptures PELT (Stage 3, S3.F6, fixed S3.G1/G3)
 
-`detect_level_shift()` now uses `ruptures.Binseg` (a PELT-family binary
-segmentation, Board 4) on the cleaned (deduped, outlier-capped) weekly
-UDM series, replacing the hand-rolled two-window scan written under the
-earlier incorrect dependency reading. Also fixed along the way: the
-weekly window was anchored to `as_of` directly, but the generator's own
-ledger ends at the last complete month *before* `as_of`'s month, so the
-final week(s) were silently partial/empty - now anchored to the ledger's
-own latest row instead.
+`detect_level_shift()` uses `ruptures.Pelt` (model="l2", a fixed penalty
+of 3.0 chosen once by hand and logged in profiling.py) on the cleaned
+(deduped, outlier-capped) weekly UDM series, reporting the LAST
+(most recent) change point rather than the single globally-strongest
+one. Two earlier issues are fixed:
 
-**The hero's own detected shift is ~30%, not the narrative's 18-26%**:
-the hero is now genuinely seasonal (S3.F4, monsoon peak Jul-Sep) as well
-as shifted, and at weekly resolution the real monsoon swing (+-30%
-month-to-month) is comparable in size to the planted +22% level shift
-itself. Scanning every possible split point on the pair's real generated
-series (not just ruptures' own top candidate) shows no split in the
-*literal* last six weeks lands near +18-26% - the clearest single global
-split (ruptures' own choice) is ~30% starting 21 weeks back, closer to
-where the seasonal high period begins than to the narrative's six-week
-window. This is a genuine measurement, not a detection bug: a single
-global mean-shift split can't fully disentangle a real seasonal swing
-from a same-sized level shift in just 26 weeks of noisy data. Documented
-here and in STAGE-03.md; the test asserts `detected` and `0.25 <= pct <=
-0.35` (the real measured band) rather than forcing 18-26%.
+- **S3.G1**: the weekly window was anchored to the UDM ledger's own last
+  row rather than `as_of` directly, masking a generator bug - the ledger
+  stopped 7 days before `as_of` (the last complete month only). The
+  generator now extends the ledger through the day before `as_of`
+  (`build_udm_ledger`'s partial-current-month rows), and the window is
+  anchored on `as_of` again.
+- **S3.G3**: the series is now deseasonalized first - each week is
+  divided by `monthly_seasonal_index()` (the pair's own STL seasonal
+  component by calendar month, from its 36-month history) before PELT
+  runs. Without this, the hero's real monsoon swing (added in S3.F4) was
+  comparable in size to its planted shift, and the single best global
+  split landed on the start of the seasonal high period (~30% at 21
+  weeks back) instead of the narrative's six-week shift. Deseasonalized
+  and reading the LAST change point, the hero's real measured shift is
+  **+21% at 6 weeks back** - inside the narrative's 18-26% band and the
+  "last 8 weeks" window, restored in both
+  `test_hero_pair_level_shift_is_detected_deseasonalized` and
+  `test_weekly_run_intake_and_profiler_steps`.
+- The significance gate (`LEVEL_SHIFT_Z_THRESHOLD`) is 0.8, not a more
+  conventional 2.0: a 6-8 week "after" segment is short enough that even
+  a real, correctly-placed shift's own z rarely clears 2 - verified
+  against a flat noisy series (still correctly rejected at 0.8) and an
+  obvious synthetic step (z far above either threshold).
 
 **Variants are metadata-only, not full dataset copies**: Stage 3's
 `data_intake` step (not yet built) only needs to detect "this source is
