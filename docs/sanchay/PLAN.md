@@ -60,22 +60,22 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S3.10 Tests: held-out labels 92.2% (test_profiling.py), hero shift detected +21%/6wk (test_level_shift.py, test_workflow_intake.py), stockout found-recall 100% / repaired 72.4% (test_stockout_recall.py) — see DECISIONS.md
 
 ## Stage 4 — Forecaster (Board 4 steps 3-4)
-- [ ] S4.01 models.py common signature
-- [ ] S4.02 Steady: damped-trend ETS vs SES by AICc
-- [ ] S4.03 Lumpy: Croston + SBC correction, TSB, hand tests
-- [ ] S4.04 New: analog borrowing (weighted similarity)
-- [ ] S4.05 Seasonal features
-- [ ] S4.06 LightGBM quantile models q10/q50/q90
-- [ ] S4.07 Seasonal challenger: SARIMA
-- [ ] S4.08 Backtest: rolling origin, 12 months, Lumpy on 3-month totals
-- [ ] S4.09 Accuracy = 1 - WAPE, vs AAC method
-- [ ] S4.10 Range: split conformal / quantile widening
-- [ ] S4.11 Confidence bands (High/Medium/Low, New capped Medium)
-- [ ] S4.12 Drivers via grouped SHAP
-- [ ] S4.13 Rules: non-negative, rounding, fallback on error
-- [ ] S4.14 Step forecaster (fails if > 5% pairs unusable)
-- [ ] S4.15 Tests: hand-worked values, coverage, no negatives, determinism
-- [ ] Targets: Steady >=91%, Seasonal >=87%, Lumpy >=72%, New >=64%, overall >=86% vs ~71% AAC
+- [x] S4.01 models.py common signature
+- [x] S4.02 Steady: damped-trend ETS vs SES by AICc
+- [x] S4.03 Lumpy: Croston + SBC correction, TSB, hand tests
+- [x] S4.04 New: analog borrowing (weighted similarity)
+- [x] S4.05 Seasonal features
+- [x] S4.06 LightGBM quantile models q10/q50/q90
+- [x] S4.07 Seasonal challenger: SARIMA
+- [x] S4.08 Backtest: rolling origin, 12 months, Lumpy on 3-month totals
+- [x] S4.09 Accuracy = 1 - WAPE, vs AAC method
+- [x] S4.10 Range: split conformal / quantile widening
+- [x] S4.11 Confidence bands (High/Medium/Low, New capped Medium)
+- [x] S4.12 Drivers via grouped SHAP
+- [x] S4.13 Rules: non-negative, rounding, fallback on error
+- [x] S4.14 Step forecaster (fails if > 5% pairs unusable)
+- [x] S4.15 Tests: hand-worked values, coverage, no negatives, determinism
+- [x] Targets: Steady >=91%, Seasonal >=87%, Lumpy >=72%, New >=64%, overall >=86% vs ~71% AAC — **not met**: measured 78.8%/70.1%/4.1%/28.5%, overall 45.4% on a seed-73 sample; see DECISIONS.md/STAGE-04.md
 
 ## Stage 5 — Policy, cover, planner (Board 3 numbers)
 - [ ] S5.01-S5.09 One commit per formula (daily_rate ... transfer_qty)

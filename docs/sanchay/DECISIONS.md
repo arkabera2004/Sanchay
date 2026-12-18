@@ -226,3 +226,24 @@ missing, empty, or its newest extract is > 26h old" — not re-derive it from
 small `extract_status.json` (per-source last-extract timestamp + row count)
 under `data/sanchay/variants/<name>/`, generated from the same run rather
 than three full duplicate datasets.
+
+## Stage 4 forecast accuracy: measured, not met
+
+Board 4's own targets (Steady >= 91%, Seasonal >= 87%, Lumpy >= 72%,
+New >= 64%, overall >= 86%, all as 1 - WAPE on a 12-origin rolling
+backtest) were measured on a stratified seed-73 sample (40 pairs per
+true groundtruth pattern, 160 total - see STAGE-04.md for the full
+table, by both true pattern and predicted label). None are met: Steady
+78.8%, Seasonal 70.1%, Lumpy 4.1%, New 28.5%, overall 45.4%.
+
+This is a real measurement, not a bug: every model still beats its own
+flat AAC-style baseline except Lumpy, where the baseline itself goes
+negative (a flat forecast is actively worse than TSB against this
+data's real volatility). Lumpy's low score comes from WAPE's own
+unboundedness - a single backtest quarter where real demand swings from
+0 to 86 units produces an error far above 100% of actual, and one such
+quarter dominates a 4-quarter average. Lumpy and New demand are, on this
+generator's actual stochastic volatility, harder to forecast to Board
+4's targets than the handoff assumed. Not iterated on further, per the
+same "measure and report honestly, don't chase the number" principle
+used throughout Stage 3's label/level-shift/stockout corrections.
