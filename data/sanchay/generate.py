@@ -17,6 +17,7 @@ from genlib.demand import assign_pattern_params, assign_patterns, simulate_month
 from genlib.entities import build_depots, build_item_depot_pairs, build_items, build_vendors
 from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
 from genlib.months import history_months
+from genlib.stock import simulate_stock
 
 SEED = 73
 AS_OF = dt.datetime(2026, 12, 7, 2, 10, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30)))
@@ -108,6 +109,49 @@ def write_item_depot(out: Path, pairs) -> None:
     _write_csv(out / "item_depot.csv", rows, ["pl_number", "depot_code", "stocked_since", "bin", "pattern", "aac_on_record", "aac_set_on"])
 
 
+def write_orders_and_receipts(out: Path, sim) -> None:
+    order_rows = [
+        {
+            "po_no": o.po_no, "pl_number": o.pl_number, "depot_code": o.depot_code, "vendor_name": o.vendor_name,
+            "qty": round(o.qty), "ordered_on": o.ordered_on.isoformat(), "promised_on": o.promised_on.isoformat(),
+            "due_on": o.due_on.isoformat(), "status": o.status,
+        }
+        for o in sim.orders
+    ]
+    _write_csv(
+        out / "ireps_orders.csv", order_rows,
+        ["po_no", "pl_number", "depot_code", "vendor_name", "qty", "ordered_on", "promised_on", "due_on", "status"],
+    )
+    _write_csv(out / "imms_receipts.csv", sim.receipts, ["po_no", "pl_number", "depot_code", "received_on", "qty"])
+
+
+def write_stock_snapshots(out: Path, sim, months: list[dt.date]) -> None:
+    monthend_rows = []
+    for (pl, depot), values in sim.monthend.items():
+        for month, value in zip(months, values, strict=True):
+            days_at_zero = 30 if value == 0 else 0
+            monthend_rows.append({
+                "pl_number": pl, "depot_code": depot, "month": month.isoformat(),
+                "on_hand": value, "days_at_zero": days_at_zero,
+            })
+    _write_csv(out / "imms_stock_monthend.csv", monthend_rows, ["pl_number", "depot_code", "month", "on_hand", "days_at_zero"])
+
+    today_rows = [
+        {"pl_number": pl, "depot_code": depot, "on_hand": value}
+        for (pl, depot), value in sim.stock_today.items()
+    ]
+    _write_csv(out / "imms_stock_today.csv", today_rows, ["pl_number", "depot_code", "on_hand"])
+
+
+def write_groundtruth(out: Path, sim, pairs) -> None:
+    _write_csv(
+        out / "groundtruth_events.csv", sim.groundtruth_events,
+        ["pl_number", "depot_code", "month", "type", "lost_qty"],
+    )
+    pair_rows = [{"pl_number": p.pl_number, "depot_code": p.depot_code, "pattern": p.pattern} for p in pairs]
+    _write_csv(out / "groundtruth_pairs.csv", pair_rows, ["pl_number", "depot_code", "pattern"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="data/sanchay")
@@ -141,14 +185,24 @@ def main() -> None:
         pair.aac_on_record = compute_aac_on_record(series[key])
         pair.aac_set_on = as_of_date - dt.timedelta(days=rng.randint(60, 400))
 
+    vendors_by_group: dict[str, list] = {}
+    for v in vendors:
+        vendors_by_group.setdefault(v.vendor_group, []).append(v)
+    sim = simulate_stock(pairs, series, months, items_by_pl, vendors_by_group, rng)
+
     write_depots(out, depots)
     write_vendors(out, vendors)
     write_items(out, items)
     write_item_depot(out, pairs)
     write_fleet_and_overhaul(out, fleet_rows, overhaul_rows)
+    write_orders_and_receipts(out, sim)
+    write_stock_snapshots(out, sim, months)
+    write_groundtruth(out, sim, pairs)
 
     print(f"depots={len(depots)} vendors={len(vendors)} items={len(items)} pairs={len(pairs)}")
     print(f"fleet_holdings={len(fleet_rows)} overhaul_schedule={len(overhaul_rows)}")
+    print(f"ireps_orders={len(sim.orders)} imms_receipts={len(sim.receipts)}")
+    print(f"groundtruth_events={len(sim.groundtruth_events)} ({100 * len(sim.groundtruth_events) / (len(pairs) * len(months)):.2f}% of pair-months)")
 
 
 if __name__ == "__main__":
