@@ -18,3 +18,14 @@ real per-month count rather than the generator's own answer key). Every
 `groundtruth_events.csv` lost-demand month has `days_at_zero > 0` (S3.F2's
 test). `demand_profiler` (accelerators/sanchay/wayam_sanchay/workflow.py)
 reads it and passes it to `repair_stockout_months()` as of S3.F3.
+
+## No `rakes_examined` column for the Seasonal model's fleet features
+
+Board 4's Seasonal feature set asks for `wagons_based` *and*
+`rakes_examined` per depot/month. The generator's `fleet_holdings.csv`
+only carries `wagons_based` - there's no rake-examination signal
+anywhere in the data contract (`genlib/fleet.py` never generates one).
+`seasonal_exog.py` (S4R.06) uses `wagons_based` plus the overhaul
+schedule (this month, +1, +2) and leaves `rakes_examined` out rather
+than inventing a column or tuning the generator to add one. If a real
+signal is ever added upstream, wire it in here.
