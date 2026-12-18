@@ -15,10 +15,10 @@ from statsmodels.tsa.statespace.sarimax import SARIMAX
 from wayam_sanchay.forecasters.seasonal_features import FEATURE_NAMES, build_features, build_future_features
 from wayam_sanchay.models import ForecastResult, next_months
 
-# Raw feature -> the human-readable driver it belongs to (S4.12): a
-# consumer cares about "seasonality" or "last year's level," not a
-# month_sin coefficient.
-FEATURE_GROUPS = {"month_sin": "seasonality", "month_cos": "seasonality", "trend": "trend", "lag_12": "year_ago_level"}
+# Raw feature -> the human-readable driver it belongs to (S4R.14: Board
+# 4 asks for Season/Fleet/Overhaul buckets; fleet and overhaul features
+# land in S4R.06-07, so every current feature is still "season").
+FEATURE_GROUPS = {name: "season" for name in FEATURE_NAMES}
 
 LGBM_PARAMS = {"n_estimators": 60, "max_depth": 3, "min_child_samples": 3, "learning_rate": 0.1, "verbosity": -1, "random_state": 73}
 QUANTILES = {"q10": 0.1, "q50": 0.5, "q90": 0.9}
@@ -63,11 +63,11 @@ def _sarima_aic(series: list[float]) -> float:
 
 
 def forecast_seasonal(series: list[float], months: list[dt.date], horizon: int = 12) -> ForecastResult:
-    """LightGBM quantile regressors on (cyclical month, trend, lag-12),
-    with a SARIMA model's AIC logged as a challenger comparison (Board 4
-    asks for a challenger, not necessarily for it to win - LightGBM's own
-    quantile loss is what q10/q90 need, which SARIMAX gives only via a
-    Gaussian approximation)."""
+    """LightGBM quantile regressors on lags/rolling means/month/monsoon
+    (S4R.05), with a SARIMA model's AIC logged as a challenger comparison
+    (Board 4 asks for a challenger, not necessarily for it to win -
+    LightGBM's own quantile loss is what q10/q90 need, which SARIMAX
+    gives only via a Gaussian approximation)."""
     features = build_features(months, series)
     models = _fit_lightgbm_quantiles(features, series)
 
