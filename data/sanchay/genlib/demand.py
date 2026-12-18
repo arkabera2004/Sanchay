@@ -31,8 +31,12 @@ class PatternParams:
     analog_key: tuple[str, str] | None = None
 
 
-def assign_patterns(rng: random.Random, pairs: list) -> None:
-    """Mutates each pair's .pattern in place, 1420/760/540/120."""
+def assign_patterns(rng: random.Random, pairs: list, as_of: dt.date | None = None) -> None:
+    """Mutates each pair's .pattern in place, 1420/760/540/120.
+
+    A "New" pair is one with less than 6 months on the shelf, so its own
+    stocked_since is pulled forward to match — otherwise it would carry a
+    stocked_since from years ago with no real newness signal in the data."""
     pattern_pool = (
         ["Steady"] * PATTERN_COUNTS["Steady"]
         + ["Seasonal"] * PATTERN_COUNTS["Seasonal"]
@@ -42,6 +46,8 @@ def assign_patterns(rng: random.Random, pairs: list) -> None:
     rng.shuffle(pattern_pool)
     for pair, pattern in zip(pairs, pattern_pool, strict=True):
         pair.pattern = pattern
+        if pattern == "New" and as_of is not None:
+            pair.stocked_since = as_of - dt.timedelta(days=rng.randint(30, 150))
 
 
 def _base_level(rng: random.Random, criticality: str) -> float:
@@ -167,6 +173,7 @@ def simulate_monthly_demand(
             continue
         series[key] = simulate_one(key, p)
 
+    pairs_by_key = {(p.pl_number, p.depot_code): p for p in pairs}
     for pair in pairs:
         key = (pair.pl_number, pair.depot_code)
         p = params[key]
@@ -174,7 +181,8 @@ def simulate_monthly_demand(
             continue
         analog_series = series.get(p.analog_key, [0.0] * len(months))
         ratio = rng.uniform(0.8, 1.2)
-        series[key] = [v * ratio for v in analog_series]
+        stocked_since = pairs_by_key[key].stocked_since
+        series[key] = [v * ratio if month >= stocked_since else 0.0 for v, month in zip(analog_series, months, strict=True)]
 
     return series
 

@@ -1,1 +1,123 @@
-"""sanchay_* table definitions (Board 3). Filled in at Stage 3."""
+"""sanchay_* table definitions (Board 3). Plain stdlib sqlite3, matching
+core/db.py's own approach — Section 0.5 allows only lightgbm/shap as new
+dependencies, so no ORM is added here either. A fresh connection per call
+avoids sqlite3's cross-thread restrictions under FastAPI.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).parent.parent.parent.parent / "var" / "sanchay.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS sanchay_depots (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    division TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    wagons_based INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_vendors (
+    name TEXT PRIMARY KEY,
+    vendor_group TEXT NOT NULL,
+    families TEXT NOT NULL,
+    state TEXT NOT NULL,
+    mean_lead_time_days REAL NOT NULL,
+    lead_time_spread_days REAL NOT NULL,
+    late_share REAL NOT NULL,
+    unreliable INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_items (
+    pl_number TEXT PRIMARY KEY,
+    description TEXT NOT NULL,
+    family TEXT NOT NULL,
+    criticality TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    pack_size INTEGER NOT NULL,
+    unit_rate_rs REAL NOT NULL,
+    wagon_use TEXT NOT NULL,
+    vendor_group TEXT NOT NULL,
+    introduced_on TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_item_depot (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    stocked_since TEXT NOT NULL,
+    bin TEXT NOT NULL,
+    pattern TEXT NOT NULL,
+    aac_on_record REAL,
+    aac_set_on TEXT,
+    PRIMARY KEY (pl_number, depot_code)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_stock_today (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    on_hand REAL NOT NULL,
+    PRIMARY KEY (pl_number, depot_code)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_orders (
+    po_no TEXT PRIMARY KEY,
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    vendor_name TEXT NOT NULL,
+    qty REAL NOT NULL,
+    ordered_on TEXT NOT NULL,
+    promised_on TEXT NOT NULL,
+    due_on TEXT NOT NULL,
+    status TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_demand_monthly (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    qty_raw REAL NOT NULL,
+    qty_cleaned REAL NOT NULL,
+    was_stockout_repaired INTEGER NOT NULL DEFAULT 0,
+    was_outlier_capped INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (pl_number, depot_code, month)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_profile (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    pattern_label TEXT NOT NULL,
+    adi REAL,
+    cv2 REAL,
+    seasonal_strength REAL,
+    months_of_history INTEGER NOT NULL,
+    level_shift_detected INTEGER NOT NULL DEFAULT 0,
+    level_shift_pct REAL,
+    level_shift_note TEXT,
+    PRIMARY KEY (pl_number, depot_code)
+);
+"""
+
+
+def get_connection() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def reset_schema() -> None:
+    """Drops and recreates every sanchay_* table — used by data_intake on a
+    fresh load, and by tests."""
+    conn = get_connection()
+    try:
+        tables = [r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'sanchay_%'")]
+        for t in tables:
+            conn.execute(f"DROP TABLE IF EXISTS {t}")
+        conn.commit()
+    finally:
+        conn.close()
+    get_connection().close()  # recreate the schema immediately after dropping

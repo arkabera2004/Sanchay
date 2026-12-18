@@ -2,6 +2,7 @@ import csv
 import hashlib
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 GENERATOR = Path(__file__).parent.parent.parent / "data" / "sanchay" / "generate.py"
@@ -16,28 +17,23 @@ def _read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def test_entity_counts(tmp_path):
-    _run_generator(tmp_path)
-    assert len(_read_csv(tmp_path / "depots.csv")) == 12
-    assert len(_read_csv(tmp_path / "vendors.csv")) == 180
-    assert len(_read_csv(tmp_path / "items.csv")) == 260
-    assert len(_read_csv(tmp_path / "item_depot.csv")) == 2840
+def test_entity_counts(generated_data_dir):
+    assert len(_read_csv(generated_data_dir / "depots.csv")) == 12
+    assert len(_read_csv(generated_data_dir / "vendors.csv")) == 180
+    assert len(_read_csv(generated_data_dir / "items.csv")) == 260
+    assert len(_read_csv(generated_data_dir / "item_depot.csv")) == 2840
 
 
-def test_vendors_has_25_unreliable(tmp_path):
-    _run_generator(tmp_path)
-    vendors = _read_csv(tmp_path / "vendors.csv")
+def test_vendors_has_25_unreliable(generated_data_dir):
+    vendors = _read_csv(generated_data_dir / "vendors.csv")
     unreliable = [v for v in vendors if v["unreliable"] == "True"]
     assert len(unreliable) == 25
     for v in unreliable:
         assert float(v["late_share"]) > 0.40
 
 
-def test_item_depot_counts_per_depot_within_range(tmp_path):
-    _run_generator(tmp_path)
-    pairs = _read_csv(tmp_path / "item_depot.csv")
-    from collections import Counter
-
+def test_item_depot_counts_per_depot_within_range(generated_data_dir):
+    pairs = _read_csv(generated_data_dir / "item_depot.csv")
     counts = Counter(p["depot_code"] for p in pairs)
     assert len(counts) == 12
     for depot, count in counts.items():
@@ -45,6 +41,7 @@ def test_item_depot_counts_per_depot_within_range(tmp_path):
 
 
 def test_determinism_two_runs_produce_identical_output(tmp_path):
+    # The one test that genuinely needs two independent runs.
     out1, out2 = tmp_path / "run1", tmp_path / "run2"
     _run_generator(out1)
     _run_generator(out2)
