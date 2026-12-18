@@ -1,0 +1,141 @@
+# Sanchay rebuild — task checklist
+
+Source: `docs/sanchay/handoff/SPEC.md` (Developer Handoff Boards 1-6). The
+boards win on any conflict with this checklist; this file is for tracking
+only. If context resets, read this file + PROGRESS.md + DECISIONS.md and
+continue from the first unchecked task.
+
+Repo: working in `/Users/arkabera/Desktop/Wayam AI/Sanchay`
+(`arkabera2004/Sanchay.git`) — no existing Wayam Accelerators Backend repo
+found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
+
+## Stage 0 — setup
+- [x] S0.01 Save handoff boards + screens/states into docs/sanchay/
+- [x] S0.02 Resolve target repo (not found elsewhere -> this repo, recreate paths)
+- [ ] S0.03 Write PLAN.md, PROGRESS.md, DECISIONS.md (this commit)
+- [ ] S0.04 Move Round 1-4 code to legacy/ in one commit
+- [ ] S0.05 Create branch `sanchay` from main, then `sanchay/stage-01`
+
+## Stage 1 — Scaffold
+- [ ] S1.01 accelerators/sanchay/pyproject.toml, package wayam_sanchay, empty modules
+- [ ] S1.02 Empty APIRouter(prefix="/sanchay"), mounted in api/main.py, health list
+- [ ] S1.03 data/sanchay/, tests/sanchay/, tests/golden/sanchay/ with .gitkeep + README stubs
+- [ ] S1.04 Add lightgbm, shap to requirements.txt
+- [ ] S1.05 Test: GET /health lists sanchay
+- [ ] S1.06 core/ shim (step decorator, Workflow, ctx.log, ctx.needs_you, ctx.audit hash chain, ctx.llm fallback, inbox, /runs, /audit, /audit/verify) + docs/sanchay/CORE_SHIM.md
+
+## Stage 2 — Data generator (Board 5)
+- [ ] S2.01 Seed 73, as_of.json Monday 7 Dec 2026 02:10 IST, CLI
+- [ ] S2.02 depots.csv (12 depots)
+- [ ] S2.03 vendors.csv (180, 25 unreliable)
+- [ ] S2.04 items.csv (260 PL numbers 30xx xxxx, 12 families)
+- [ ] S2.05 item_depot.csv (2,840 pairs)
+- [ ] S2.06 Pattern mix 1420/760/540/120, pair params
+- [ ] S2.07 Steady/Seasonal demand formula + Poisson/NB draw
+- [ ] S2.08 Lumpy demand (Bernoulli + lognormal lot)
+- [ ] S2.09 fleet_holdings.csv + overhaul_schedule.csv (576 rows each)
+- [ ] S2.10 Monthly split -> imms_issues.csv (~1.2M)
+- [ ] S2.11 Stock simulation month by month, groundtruth_events (~4%)
+- [ ] S2.12 ireps_orders.csv (9,410) + imms_receipts.csv (~21,000)
+- [ ] S2.13 imms_stock_monthend.csv (~102,000) + imms_stock_today.csv (2,840)
+- [ ] S2.14 udm_ledger.csv (~640,000)
+- [ ] S2.15 Extract mess (dupes, late postings, negative corrections, missing unit)
+- [ ] S2.16 Planted cases (hero PL 3010 2217 + 14 exceptions + named lumpy/new/transfers)
+- [ ] S2.17 policy.json with source field (assumed/to_verify/official)
+- [ ] S2.18 groundtruth_pairs.csv + groundtruth_events.csv
+- [ ] S2.19 Variants: udm_f_empty, imms_stale, empty-first-use
+- [ ] S2.20 Self-checks + SUMMARY.md
+- [ ] S2.21 Tests: determinism, counts, planted cases, runtime < 2 min
+
+## Stage 3 — Intake and profiler (Board 4 steps 1-2, Board 3)
+- [ ] S3.01 store.py sanchay_* tables
+- [ ] S3.02 analysis.py loaders + column-mapping layer
+- [ ] S3.03 Dedupe, late posting, negative corrections, missing units
+- [ ] S3.04 Monthly series per pair + UDM 12-month shift detection
+- [ ] S3.05 Stockout repair (> 7 days at zero -> fitted value, flagged)
+- [ ] S3.06 Outlier guard (> 5x rolling median capped, never for Lumpy)
+- [ ] S3.07 Pattern label (Syntetos-Boylan ADI/CV2, STL, New < 6mo)
+- [ ] S3.08 Level shift via ruptures PELT, last 26 weeks UDM
+- [ ] S3.09 Steps data_intake + demand_profiler
+- [ ] S3.10 Tests: labels >= 92%, stockout recall > 85%, hero shift detected
+
+## Stage 4 — Forecaster (Board 4 steps 3-4)
+- [ ] S4.01 models.py common signature
+- [ ] S4.02 Steady: damped-trend ETS vs SES by AICc
+- [ ] S4.03 Lumpy: Croston + SBC correction, TSB, hand tests
+- [ ] S4.04 New: analog borrowing (weighted similarity)
+- [ ] S4.05 Seasonal features
+- [ ] S4.06 LightGBM quantile models q10/q50/q90
+- [ ] S4.07 Seasonal challenger: SARIMA
+- [ ] S4.08 Backtest: rolling origin, 12 months, Lumpy on 3-month totals
+- [ ] S4.09 Accuracy = 1 - WAPE, vs AAC method
+- [ ] S4.10 Range: split conformal / quantile widening
+- [ ] S4.11 Confidence bands (High/Medium/Low, New capped Medium)
+- [ ] S4.12 Drivers via grouped SHAP
+- [ ] S4.13 Rules: non-negative, rounding, fallback on error
+- [ ] S4.14 Step forecaster (fails if > 5% pairs unusable)
+- [ ] S4.15 Tests: hand-worked values, coverage, no negatives, determinism
+- [ ] Targets: Steady >=91%, Seasonal >=87%, Lumpy >=72%, New >=64%, overall >=86% vs ~71% AAC
+
+## Stage 5 — Policy, cover, planner (Board 3 numbers)
+- [ ] S5.01-S5.09 One commit per formula (daily_rate ... transfer_qty)
+- [ ] S5.10 Exception raised rule
+- [ ] S5.11 Purti in-process call + fallback
+- [ ] S5.12 Sankalp 3 priced options + fallback estimate
+- [ ] S5.13 Reasons with source + record_ref
+- [ ] S5.14 Steps stock_policy, cover_monitor, recoupment_planner + needs_you consent
+- [ ] S5.15 Workflows weekly_run (6 steps) + nightly_cover_check
+- [ ] S5.16 Decide/undo/comment/policy draft-preview-send + audit hash chain
+- [ ] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run
+- [ ] Done when: PR-0412 drafted for hero case, pause/approve/resume, audit/verify passes
+
+## Stage 6 — API views (Board 3 API)
+- [ ] S6.01 POST /sanchay/runs
+- [ ] S6.02 GET /sanchay/snapshot
+- [ ] S6.03 GET /sanchay/home
+- [ ] S6.04 GET /sanchay/exceptions
+- [ ] S6.05 GET /sanchay/items
+- [ ] S6.06 GET /sanchay/items/{pl}/{depot}
+- [ ] S6.07 POST /sanchay/items/{pl}/{depot}/reviewed
+- [ ] S6.08 GET /sanchay/proposals + /proposals/{id}
+- [ ] S6.09 POST /sanchay/proposals/{id}/decide
+- [ ] S6.10 POST .../undo
+- [ ] S6.11 POST .../comments
+- [ ] S6.12 GET /sanchay/depots
+- [ ] S6.13 GET /sanchay/accuracy
+- [ ] S6.14 GET/PUT/POST /sanchay/policy...
+- [ ] S6.15 GET/POST /sanchay/sources...
+- [ ] S6.16 POST /sanchay/ask (Bodham)
+- [ ] S6.17 Rights via X-Role/X-Depot
+- [ ] S6.18 Fixture mode ?state=sNN
+- [ ] S6.19 Performance test < 300ms
+
+### Part A final gate
+- [ ] Rebuild from zero works; weekly run < 10 min; nightly < 1 min; LLM cost < $0.50
+- [ ] pytest tests/sanchay all green
+- [ ] Print stage -> PR -> commits -> proof numbers table; stop for Part B
+
+## Stage 7 — Screens (Board 2)
+- [ ] S7.01 Product config web/src/config/products/sanchay.ts
+- [ ] S7.02 Shared components (ForecastChart, Sparkline, CoverBar, AccuracyBar, StatCard, Chip, Banner, OptionTiles, DecisionPanel, ConfirmDialog, ReasonDialog, Toast, StepCards, LiveLog, BodhamPanel, Select, Combobox, SegmentedTabs, Checkbox, Radio)
+- [ ] S7.03 Screens in order: Items, Item detail, Exceptions, Proposal review, Home, Weekly run, Depots, Accuracy, Stock policy, Data sources, Proposals list
+- [ ] S7.04 13 states (S01-S13), each via real trigger + ?state=sNN
+- [ ] S7.05 Interaction rules (money format, PL format, cover colours, etc.)
+
+## Stage 8 — Bodham, hardening, golden tape
+- [ ] S8.01 ask.py end to end + written fallback
+- [ ] S8.02 Golden tape weekly_run.json
+- [ ] S8.03 Error/loading state audit, no layout shift
+- [ ] S8.04 Keyboard support + focus ring
+- [ ] S8.05 Link checker (Playwright)
+- [ ] S8.06 Feature checklist test (one per feature)
+- [ ] S8.07 sanchay.spec.ts full screenshot pass
+- [ ] S8.08 Hero-number grep clean
+- [ ] S8.09 Fresh-clone test
+- [ ] S8.10 TESTING.md + README four commands
+
+### Part B final gate
+- [ ] All Definition of Done items (see SPEC.md)
+- [ ] Open PR sanchay -> main (do not merge)
+- [ ] Leave servers running, print URL
+- [ ] Print final task table + open points
