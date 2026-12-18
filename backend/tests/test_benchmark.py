@@ -4,7 +4,14 @@ no network needed."""
 
 from pathlib import Path
 
-from sanchay.benchmark import load_benchmark_as_items, parse_tsf, run_model_selection, summarize, write_benchmark_doc
+from sanchay.benchmark import (
+    load_benchmark_as_items,
+    parse_tsf,
+    read_benchmark_summary,
+    run_model_selection,
+    summarize,
+    write_benchmark_doc,
+)
 from sanchay.db import Base, engine, get_session
 from sanchay.models import Depot, Issue, Item
 
@@ -45,6 +52,18 @@ def test_write_benchmark_doc_renders_tables(tmp_path):
     text = doc_path.read_text()
     assert "ADIDA" in text
     assert "Series scored: 2" in text
+
+
+def test_read_benchmark_summary_round_trips_write_benchmark_doc(tmp_path):
+    summary = {"series_scored": 3, "mean_mase": {"ADIDA": 0.9, "TSB": 0.75}, "win_counts": {"ADIDA": 2, "TSB": 1}}
+    doc_path = tmp_path / "BENCHMARK.md"
+    write_benchmark_doc(summary, doc_path=doc_path)
+    read_back = read_benchmark_summary(doc_path=doc_path)
+    assert read_back == summary
+
+
+def test_read_benchmark_summary_none_when_doc_missing(tmp_path):
+    assert read_benchmark_summary(doc_path=tmp_path / "missing.md") is None
 
 
 def test_load_benchmark_as_items_creates_bench_depot_and_items():

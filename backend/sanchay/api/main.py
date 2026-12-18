@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from sanchay.api.schemas import (
     AuditLogOut,
+    BenchmarkOut,
     BodhamAskIn,
     BodhamAskOut,
     DataStatusOut,
@@ -40,6 +41,7 @@ from sanchay.api.schemas import (
     SourceRow,
     SummaryOut,
 )
+from sanchay.benchmark import read_benchmark_summary
 from sanchay.config import settings
 from sanchay.db import get_session as _get_session
 from sanchay.importer import LAST_IMPORT_REPORT_PATH
@@ -758,6 +760,16 @@ def data_status() -> DataStatusOut:
         rows_ok=report.get("rows_ok", {}),
         rows_rejected=report.get("rows_rejected", {}),
     )
+
+
+@app.get("/benchmark", response_model=BenchmarkOut)
+def benchmark_summary() -> BenchmarkOut:
+    """Round 4 R11: last `python -m sanchay benchmark carparts` run, re-read
+    from docs/BENCHMARK.md rather than stored twice."""
+    summary = read_benchmark_summary()
+    if summary is None:
+        raise HTTPException(status_code=404, detail="no benchmark run yet — run `python -m sanchay benchmark carparts`")
+    return BenchmarkOut(**summary)
 
 
 @app.post("/runs/weekly")

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import re
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -178,6 +179,29 @@ def load_benchmark_as_items(series_list: list[dict]) -> None:
             session.add(Issue(item_id=item.id, depot_id=depot.id, date=month, qty=v))
             month = _next_month(month)
     session.commit()
+
+
+def read_benchmark_summary(doc_path: Path = BENCHMARK_DOC_PATH) -> dict | None:
+    """Re-reads docs/BENCHMARK.md back into summarize()'s shape, for GET
+    /benchmark — avoids persisting the summary twice. None if the doc hasn't
+    been generated yet (python -m sanchay benchmark carparts hasn't run)."""
+    if not doc_path.exists():
+        return None
+    text = doc_path.read_text()
+    series_match = re.search(r"Series scored: (\d+)", text)
+    series_scored = int(series_match.group(1)) if series_match else 0
+
+    def _table_after(heading: str) -> dict[str, float]:
+        if heading not in text:
+            return {}
+        after = text.split(heading, 1)[1]
+        section = after.split("\n## ", 1)[0]  # stop before the next heading
+        rows = re.findall(r"^\| (\S+) \| ([\d.]+) \|$", section, re.MULTILINE)
+        return {name: float(value) for name, value in rows}
+
+    mean_mase = _table_after("## Mean MASE per model")
+    win_counts = {m: int(v) for m, v in _table_after("## Win counts").items()}
+    return {"series_scored": series_scored, "mean_mase": mean_mase, "win_counts": win_counts}
 
 
 def run_carparts_benchmark() -> dict:

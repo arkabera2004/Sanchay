@@ -236,6 +236,12 @@ class DataStatusOut(BaseModel):
     rows_rejected: dict[str, int]
 
 
+class BenchmarkOut(BaseModel):
+    series_scored: int
+    mean_mase: dict[str, float]
+    win_counts: dict[str, int]
+
+
 class RuleOut(BaseModel):
     id: str
     value: Any
