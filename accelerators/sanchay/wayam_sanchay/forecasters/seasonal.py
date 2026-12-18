@@ -9,10 +9,16 @@ import datetime as dt
 
 import lightgbm as lgb
 import numpy as np
+import shap
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
-from wayam_sanchay.forecasters.seasonal_features import build_features, build_future_features
+from wayam_sanchay.forecasters.seasonal_features import FEATURE_NAMES, build_features, build_future_features
 from wayam_sanchay.models import ForecastResult, next_months
+
+# Raw feature -> the human-readable driver it belongs to (S4.12): a
+# consumer cares about "seasonality" or "last year's level," not a
+# month_sin coefficient.
+FEATURE_GROUPS = {"month_sin": "seasonality", "month_cos": "seasonality", "trend": "trend", "lag_12": "year_ago_level"}
 
 LGBM_PARAMS = {"n_estimators": 60, "max_depth": 3, "min_child_samples": 3, "learning_rate": 0.1, "verbosity": -1}
 QUANTILES = {"q10": 0.1, "q50": 0.5, "q90": 0.9}
@@ -33,6 +39,19 @@ def _fit_lightgbm_quantiles(features: list[list[float]], series: list[float]) ->
         model.fit(x, y)
         models[name] = model
     return models
+
+
+def grouped_shap_drivers(model: lgb.LGBMRegressor, features: list[list[float]]) -> dict[str, float]:
+    """Mean |SHAP value| per raw feature, summed into FEATURE_GROUPS'
+    human-readable buckets, over every row the model was asked to
+    predict (the forecast horizon)."""
+    shap_values = shap.TreeExplainer(model).shap_values(np.array(features))
+    mean_abs = np.abs(shap_values).mean(axis=0)
+    grouped: dict[str, float] = {}
+    for name, value in zip(FEATURE_NAMES, mean_abs, strict=True):
+        group = FEATURE_GROUPS[name]
+        grouped[group] = grouped.get(group, 0.0) + float(value)
+    return grouped
 
 
 def _sarima_aic(series: list[float]) -> float:
@@ -59,11 +78,14 @@ def forecast_seasonal(series: list[float], months: list[dt.date], horizon: int =
     for i in range(horizon):
         q10[i], q90[i] = min(q10[i], q50[i]), max(q90[i], q50[i])
 
+    drivers = grouped_shap_drivers(models["q50"], future_features)
+    drivers["sarima_challenger_aic"] = _sarima_aic(series)
+
     return ForecastResult(
         model="LightGBM quantile",
         horizon_months=next_months(months, horizon),
         q10=q10,
         q50=q50,
         q90=q90,
-        drivers={"sarima_challenger_aic": _sarima_aic(series)},
+        drivers=drivers,
     )

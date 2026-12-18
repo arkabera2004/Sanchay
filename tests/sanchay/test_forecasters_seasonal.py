@@ -3,7 +3,7 @@ import datetime as dt
 from pathlib import Path
 
 from wayam_sanchay.cleaning import build_monthly_totals, dedupe_issues, monthly_series_for_range
-from wayam_sanchay.forecasters.seasonal import forecast_seasonal
+from wayam_sanchay.forecasters.seasonal import forecast_seasonal, grouped_shap_drivers
 from wayam_sanchay.forecasters.seasonal_features import build_features, build_future_features, month_cycle
 from wayam_sanchay.models import forecast
 
@@ -50,6 +50,22 @@ def test_forecast_seasonal_quantiles_are_ordered_and_non_negative():
     for lo, mid, hi in zip(result.q10, result.q50, result.q90, strict=True):
         assert 0 <= lo <= mid <= hi
     assert "sarima_challenger_aic" in result.drivers
+    assert "seasonality" in result.drivers
+    assert "trend" in result.drivers
+    assert "year_ago_level" in result.drivers
+
+
+def test_grouped_shap_drivers_sums_month_sin_and_cos_into_seasonality():
+    import lightgbm as lgb
+
+    months = _history_months(AS_OF)
+    series = [100 + 80 * (m.month in (7, 8, 9)) + (i % 3) for i, m in enumerate(months)]
+    features = build_features(months, series)
+    model = lgb.LGBMRegressor(objective="quantile", alpha=0.5, n_estimators=30, max_depth=3, min_child_samples=3, verbosity=-1)
+    model.fit(features, series)
+    drivers = grouped_shap_drivers(model, features)
+    assert set(drivers) == {"seasonality", "trend", "year_ago_level"}
+    assert all(v >= 0 for v in drivers.values())
 
 
 def test_forecast_dispatches_to_seasonal_by_pattern_label():
