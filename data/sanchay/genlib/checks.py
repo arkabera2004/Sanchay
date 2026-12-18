@@ -8,9 +8,45 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
+import pandas as pd
+from statsmodels.tsa.seasonal import STL
+
 
 class SelfCheckError(Exception):
     pass
+
+
+def _monthly_seasonal_index(series: list[float], months: list[dt.date]) -> dict[int, float]:
+    """A multiplicative seasonal factor per calendar month (1-12) from the
+    pair's own 36-month STL decomposition, used to deseasonalize its
+    weekly UDM series before comparing recent weeks to older ones."""
+    index = pd.DatetimeIndex([dt.datetime(m.year, m.month, m.day) for m in months])
+    result = STL(pd.Series(series, index=index), period=12, robust=True).fit()
+    level = sum(series) / len(series)
+    by_month: dict[int, list[float]] = {}
+    for month, value in zip(months, result.seasonal, strict=True):
+        by_month.setdefault(month.month, []).append(value)
+    return {m: 1 + (sum(vals) / len(vals)) / level for m, vals in by_month.items()}
+
+
+def _hero_weekly_shift_ratio(udm_rows: list[dict], hero_key: tuple[str, str], monthly_series: list[float], months: list[dt.date]) -> float:
+    """Last six weeks' deseasonalized UDM issues vs. the six weeks before
+    that (Board 5's own self-check), not the monthly series."""
+    seasonal_index = _monthly_seasonal_index(monthly_series, months)
+    hero_rows = [r for r in udm_rows if (r["pl_number"], r["depot_code"]) == hero_key]
+    last_date = max(dt.date.fromisoformat(r["date"]) for r in hero_rows)
+    week_start = last_date - dt.timedelta(days=7 * 12 - 1)
+
+    weekly = [0.0] * 12
+    for r in hero_rows:
+        offset = (dt.date.fromisoformat(r["date"]) - week_start).days // 7
+        if 0 <= offset < 12:
+            sign = 1 if r["kind"] == "issue" else -1 if r["kind"] == "return" else 0
+            weekly[offset] += sign * r["qty"]
+
+    deseasonalized = [weekly[i] / seasonal_index[(week_start + dt.timedelta(days=7 * i)).month] for i in range(12)]
+    recent, prior = sum(deseasonalized[-6:]) / 6, sum(deseasonalized[-12:-6]) / 6
+    return recent / prior
 
 
 def run_self_checks(
@@ -41,19 +77,26 @@ def run_self_checks(
     over_receipt = [po for po, qty in received_by_po.items() if qty > ordered_by_po.get(po, 0) * 1.05]
     check("receipts <= 105% of ordered", len(over_receipt) == 0, f"{len(over_receipt)} POs over-received")
 
-    from genlib.planted import HERO_DEPOT, HERO_PL
+    from genlib.planted import DONOR_PAIRS, HERO_DEPOT, HERO_PL, NAMED_ITEMS
 
     hero_key = (HERO_PL, HERO_DEPOT)
     check("hero on hand = 820", sim.stock_today.get(hero_key) == 820, str(sim.stock_today.get(hero_key)))
     hero_aac = round(12 * sum(series[hero_key][:24]) / 24)
     check("hero AAC on record = 14,400", hero_aac == 14400, str(hero_aac))
-    # Year-over-year, same two calendar months, so the monsoon-season shape
-    # (both months here are outside Jul-Sep either year) doesn't confound
-    # the +22% level-shift check with the seasonal swing.
-    hero_recent = sum(series[hero_key][-2:]) / 2
-    hero_year_ago = sum(series[hero_key][-14:-12]) / 2
-    check("hero issues up ~20-24% recently", 1.15 <= hero_recent / hero_year_ago <= 1.30, f"ratio {hero_recent / hero_year_ago:.3f}")
-    # The other named items/donor pairs are checked by tests/sanchay/test_planted_cases.py.
+    hero_ratio = _hero_weekly_shift_ratio(udm_rows, hero_key, series[hero_key], months)
+    check("hero UDM issues up 20-24% over the last six weeks, deseasonalized", 1.20 <= hero_ratio <= 1.24, f"ratio {hero_ratio:.3f}")
+
+    hero_orders = [o for o in sim.orders if o.pl_number == HERO_PL and o.depot_code == HERO_DEPOT and o.status == "open"]
+    check("hero has an open PO from Vendor 1042 for 4,000", len(hero_orders) == 1 and hero_orders[0].qty == 4000, str(hero_orders))
+
+    donor_on_hand = sim.stock_today.get((HERO_PL, "WD-D"))
+    check("Depot D holds a real surplus of the hero item", donor_on_hand is not None and donor_on_hand > sim.stock_today[hero_key] * 3, str(donor_on_hand))
+
+    pairs_by_key = {(p.pl_number, p.depot_code) for p in pairs}
+    for pl, _desc, _family, _crit, _rate, _pattern, depot in NAMED_ITEMS:
+        check(f"named item {pl} exists at {depot}", (pl, depot) in pairs_by_key)
+    for pl, donor_depot, _target_days in DONOR_PAIRS:
+        check(f"donor pair {pl} exists at {donor_depot}", (pl, donor_depot) in pairs_by_key)
 
     pair_months = len(pairs) * len(months)
     gt_share = len(sim.groundtruth_events) / pair_months

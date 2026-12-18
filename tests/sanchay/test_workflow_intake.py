@@ -41,6 +41,6 @@ def test_weekly_run_intake_and_profiler_steps(fresh_db):
         ).fetchone()
         assert hero["pattern_label"] == "Seasonal"
         assert hero["level_shift_detected"] == 1
-        assert hero["level_shift_pct"] > 0.10
+        assert 0.18 <= hero["level_shift_pct"] <= 0.26
     finally:
         conn.close()

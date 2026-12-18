@@ -11,7 +11,14 @@ from pathlib import Path
 from core import Ctx, step
 from wayam_sanchay.analysis import DataIntakeError, check_freshness, store_reference_tables
 from wayam_sanchay.cleaning import build_monthly_totals, cap_outliers, dedupe_issues, monthly_series_for_range, repair_stockout_months
-from wayam_sanchay.profiling import classify_pattern, detect_level_shift, months_of_history, weekly_net_demand
+from wayam_sanchay.profiling import (
+    classify_pattern,
+    detect_level_shift,
+    monthly_seasonal_index,
+    months_of_history,
+    week_start_dates,
+    weekly_net_demand,
+)
 from wayam_sanchay.store import get_connection
 
 HISTORY_MONTHS = 36
@@ -84,7 +91,9 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
             shift_detected, shift_pct, shift_note = False, 0.0, "no udm_ledger rows for this pair"
             if key in ledger_by_pair:
-                shift_detected, shift_pct, shift_note = detect_level_shift(weekly_net_demand(ledger_by_pair[key], as_of_date))
+                weekly = weekly_net_demand(ledger_by_pair[key], as_of_date)
+                seasonal_index = monthly_seasonal_index(repaired, months)
+                shift_detected, shift_pct, shift_note = detect_level_shift(weekly, week_start_dates(as_of_date), seasonal_index)
 
             conn.execute(
                 "INSERT OR REPLACE INTO sanchay_profile "
