@@ -282,6 +282,84 @@
 }
 
 /* ==========================================================================
+   LIGHT MODE
+   Same semantic token names, light-palette values — toggled via a `light`
+   class on <html> (see components/ui/ThemeToggle.tsx). Status pill colors
+   are left unchanged: already dark/saturated enough for white pill text on
+   either background.
+   ========================================================================== */
+
+:root.light {
+  --text-primary: var(--ref-gray-900);
+  --text-secondary: var(--ref-gray-700);
+  --text-tertiary: var(--ref-gray-550);
+  --text-quaternary: var(--ref-gray-400);
+  --text-on-color: var(--ref-white);
+
+  --icon-primary: var(--ref-gray-900);
+  --icon-secondary: var(--ref-gray-700);
+  --icon-tertiary: var(--ref-gray-550);
+  --icon-quaternary: var(--ref-gray-400);
+  --icon-on-color: var(--ref-white);
+
+  --stroke-default: rgba(0, 0, 0, 0.14);
+  --stroke-active: rgba(0, 0, 0, 0.24);
+  --stroke-muted: rgba(0, 0, 0, 0.08);
+  --stroke-disabled: rgba(0, 0, 0, 0.04);
+  --stroke-on-color: rgba(255, 255, 255, 0.18);
+
+  --surface-page-background: var(--ref-white);
+  --surface-container: var(--ref-gray-50);
+  --surface-raised: var(--ref-white);
+  --surface-raised-x2: var(--ref-gray-100);
+  --surface-action: var(--ref-gray-100);
+  --surface-scroll-bar: var(--ref-gray-300);
+
+  --action-primary-default: var(--ref-gray-900);
+  --action-primary-hover: var(--ref-gray-800);
+  --action-primary-focused: var(--ref-black);
+  --action-primary-disabled: var(--ref-gray-300);
+  --action-primary-content: var(--ref-white);
+
+  --action-secondary-default: var(--ref-gray-100);
+  --action-secondary-hover: var(--ref-gray-200);
+  --action-secondary-focused: var(--ref-gray-300);
+  --action-secondary-disabled: var(--ref-gray-50);
+  --action-secondary-content: var(--ref-gray-900);
+
+  --action-tertiary-default: transparent;
+  --action-tertiary-hover: rgba(0, 0, 0, 0.06);
+  --action-tertiary-focused: rgba(0, 0, 0, 0.1);
+  --action-tertiary-disabled: transparent;
+  --action-tertiary-content: var(--ref-gray-700);
+
+  --feedback-success-content: var(--ref-green-700);
+  --feedback-success-icon: var(--ref-green-700);
+  --feedback-success-stroke: var(--ref-green-700);
+  --feedback-success-background: rgba(34, 197, 94, 0.12);
+
+  --feedback-info-content: var(--ref-blue-700);
+  --feedback-info-icon: var(--ref-blue-600);
+  --feedback-info-stroke: var(--ref-blue-700);
+  --feedback-info-background: rgba(44, 150, 219, 0.12);
+
+  --feedback-neutral-content: var(--ref-gray-700);
+  --feedback-neutral-icon: var(--ref-gray-550);
+  --feedback-neutral-stroke: var(--ref-gray-400);
+  --feedback-neutral-background: rgba(0, 0, 0, 0.05);
+
+  --feedback-warning-content: var(--ref-amber-700);
+  --feedback-warning-icon: var(--ref-amber-700);
+  --feedback-warning-stroke: var(--ref-amber-700);
+  --feedback-warning-background: rgba(245, 158, 11, 0.12);
+
+  --feedback-error-content: var(--ref-red-600);
+  --feedback-error-icon: var(--ref-red-600);
+  --feedback-error-stroke: var(--ref-red-700);
+  --feedback-error-background: rgba(239, 68, 68, 0.12);
+}
+
+/* ==========================================================================
    TYPOGRAPHY TOKENS
    Ported from Vakyam's tokens.css.
    ========================================================================== */

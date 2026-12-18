@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { AppShell } from "@/components/shell/AppShell";
+import { cookies } from "next/headers";
+import { AuthGate } from "@/components/shell/AuthGate";
 import { ToastProvider } from "@/components/ui/Toast";
+import { parseThemeCookie } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,12 +10,18 @@ export const metadata: Metadata = {
   description: "CRIS Procurement Intelligence — demand and inventory intelligence for Indian Railways stores.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Theme read server-side from a plain (non-httpOnly) cookie, so the class
+  // is correct in the very first HTML response — no injected script, no
+  // flash of the wrong theme, no client/server hydration race.
+  const cookieStore = await cookies();
+  const theme = parseThemeCookie(cookieStore.get("sanchay-theme")?.value);
+
   return (
-    <html lang="en" className="h-full antialiased font-sans">
+    <html lang="en" className={`h-full antialiased font-sans ${theme === "light" ? "light" : ""}`}>
       <body className="h-full">
         <ToastProvider>
-          <AppShell>{children}</AppShell>
+          <AuthGate>{children}</AuthGate>
         </ToastProvider>
       </body>
     </html>
