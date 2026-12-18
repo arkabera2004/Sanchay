@@ -3,5 +3,10 @@ uvicorn
 pytest
 ruff
 httpx
+pandas
+numpy
+statsmodels
+scikit-learn
+ruptures
 lightgbm
 shap

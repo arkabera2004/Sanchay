@@ -77,7 +77,19 @@ depots/patterns, donor pairs' real surplus). The literal "exactly 14"
 exception count is deferred to a Stage 5 integration test, once
 `policy.py`/`planner.py` exist to compute it.
 
-## Pattern-label accuracy target (Stage 3, S3.07)
+## Correction to Section 0.5 (dependencies) — S3.F1
+
+Board 1's "Stack" section lists pandas, numpy, statsmodels, scikit-learn
+and ruptures as the standard base, alongside lightgbm and shap — all seven
+are allowed without asking. "Ask before adding anything beyond
+lightgbm/shap" meant beyond these seven, not instead of them. Stage 3's
+hand-rolled seasonal-strength decomposition and two-window level-shift
+scan (written under the earlier, incorrect reading of Section 0.5) are
+superseded by S3.F4-S3.F6, which use `statsmodels` STL and `ruptures`
+PELT directly. The entries below are left in place as a record of what
+was tried and why, but are no longer the current implementation.
+
+## Pattern-label accuracy target (Stage 3, S3.07) — superseded, see S3.F5
 
 The handoff's own target is "pattern labels match groundtruth_pairs.csv at
 least 92%." `groundtruth_pairs.csv` is the generator's own hidden random
