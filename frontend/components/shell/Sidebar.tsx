@@ -5,11 +5,11 @@ import { SidebarItem } from "./SidebarItem";
 
 export function Sidebar() {
   return (
-    <aside className="hidden md:flex h-screen w-16 shrink-0 flex-col items-center gap-6 border-r border-muted bg-container py-4">
+    <aside aria-label="Primary" className="hidden md:flex h-screen w-16 shrink-0 flex-col items-center gap-6 border-r border-muted bg-container py-4">
       <Link href="/" aria-label="Sanchay home">
         <WayamMark size={32} />
       </Link>
-      <nav className="flex flex-1 flex-col items-center gap-2">
+      <nav aria-label="Primary" className="flex flex-1 flex-col items-center gap-2">
         {NAV_ITEMS.map((item) => (
           <SidebarItem key={item.href} {...item} />
         ))}

@@ -10,7 +10,7 @@ const MOBILE_ITEMS = NAV_ITEMS.slice(0, 4);
 export function MobileTabBar() {
   const pathname = usePathname();
   return (
-    <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-muted bg-container">
+    <nav aria-label="Mobile" className="md:hidden fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-muted bg-container">
       {MOBILE_ITEMS.map((item) => {
         const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
         return (

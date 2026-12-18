@@ -11,7 +11,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="flex h-12 shrink-0 items-center justify-end border-b border-muted px-4 md:px-8">
           <OfficerSelector />
         </header>
-        <main className="flex-1 overflow-y-auto pb-14 md:pb-0">{children}</main>
+        <main tabIndex={0} className="flex-1 overflow-y-auto pb-14 md:pb-0 focus:outline-none">{children}</main>
       </div>
       <MobileTabBar />
     </div>

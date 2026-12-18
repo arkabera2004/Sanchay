@@ -17,7 +17,7 @@ export function PanelHeader({
   return (
     <div className="flex items-start justify-between mb-3">
       <div>
-        <h3 className="text-heading-sm text-primary">{title}</h3>
+        <h2 className="text-heading-sm text-primary">{title}</h2>
         {hint && <p className="text-caption text-tertiary mt-0.5">{hint}</p>}
       </div>
       {right}

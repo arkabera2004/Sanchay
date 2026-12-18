@@ -122,7 +122,7 @@ export default function DashboardPage() {
       </Card>
       </div>
 
-      <aside className="hidden xl:block w-[320px] shrink-0 border-l border-muted overflow-y-auto p-5">
+      <aside aria-label="Item panel" className="hidden xl:block w-[320px] shrink-0 border-l border-muted overflow-y-auto p-5">
         <ItemPanel selection={selection} />
       </aside>
 
