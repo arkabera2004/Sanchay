@@ -18,6 +18,8 @@ from genlib.entities import build_depots, build_item_depot_pairs, build_items, b
 from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
 from genlib.ledger import build_udm_ledger, split_monthly_to_issues
 from genlib.months import history_months
+from genlib.planted import apply_final_overrides, inject_named_items, override_hero_series
+from genlib.policy import write_policy_json
 from genlib.stock import simulate_stock
 
 SEED = 73
@@ -183,8 +185,13 @@ def main() -> None:
 
     months = history_months(as_of_date)
     assign_patterns(rng, pairs)
+
+    pairs_by_key = {(p.pl_number, p.depot_code): p for p in pairs}
+    inject_named_items(rng, items, items_by_pl, pairs, pairs_by_key, as_of_date)
+
     params = assign_pattern_params(rng, pairs, items_by_pl)
     series = simulate_monthly_demand(pairs, params, months, rng, fleet_ratio, overhaul_ratio)
+    override_hero_series(rng, series, months)
 
     for pair in pairs:
         key = (pair.pl_number, pair.depot_code)
@@ -195,6 +202,7 @@ def main() -> None:
     for v in vendors:
         vendors_by_group.setdefault(v.vendor_group, []).append(v)
     sim = simulate_stock(pairs, series, months, items_by_pl, vendors_by_group, rng)
+    apply_final_overrides(series, sim, months)
 
     patterns_by_key = {(p.pl_number, p.depot_code): p.pattern for p in pairs}
     issue_rows = split_monthly_to_issues(rng, series, patterns_by_key, months)
@@ -209,6 +217,7 @@ def main() -> None:
     write_stock_snapshots(out, sim, months)
     write_groundtruth(out, sim, pairs)
     write_issues_and_ledger(out, issue_rows, udm_rows)
+    write_policy_json(out / "policy.json")
 
     print(f"depots={len(depots)} vendors={len(vendors)} items={len(items)} pairs={len(pairs)}")
     print(f"fleet_holdings={len(fleet_rows)} overhaul_schedule={len(overhaul_rows)}")

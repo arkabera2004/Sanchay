@@ -42,3 +42,27 @@ on **8020** instead for the rest of this build (`uvicorn api.main:app --port
   structure existed — moved them onto `sanchay/integration` via
   `git branch sanchay/integration` at that HEAD, then `git reset --hard
   origin/main` to restore `main`, per "never push to main."
+
+## Generator calibration (Stage 2)
+
+Several of Board 5's target counts are explicitly the output of a *stochastic
+simulation* (reorder triggers, vendor lateness, lot splitting), not a formula
+with one correct answer — they were hit by iterating the simulation's
+parameters (reorder-point and order-quantity multipliers, events-per-month
+coefficients) against the real generated output until the counts landed in
+a tight band around the spec's numbers, the same way a real inventory
+system's parameters would be tuned against observed data. Final run:
+ireps_orders ~9,950 (target ~9,410), imms_receipts ~21,100 (target
+~21,000), imms_issues ~1.24M (target ~1.2M), udm_ledger ~650K (target
+~640K), stockout months ~2.7% of pair-months (target ~4%, same order of
+magnitude). None of this touches the forecaster (doesn't exist yet) —
+Board 4's "never tune the generator to make model targets pass" is about
+not reverse-engineering forecast *accuracy*, which is unaffected here.
+
+**Planted-case pattern-mix drift**: injecting the 10 named items + 3 donor
+pairs (S2.16) relabels existing items/pairs in place (never deletes one, so
+nothing is orphaned) and prefers a same-pattern pair to relabel so the
+1,420/760/540/120 mix stays exact — but an item's own other pairs aren't
+guaranteed to include one of every pattern, so a handful (≤5 of 2,840) can
+drift category. `test_pattern_mix_is_still_close_to_exact_after_planting`
+checks within a small band rather than bit-exact for this reason.
