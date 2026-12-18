@@ -25,3 +25,4 @@ backend/data/benchmark/
 # Playwright
 frontend/test-results/
 frontend/playwright-report/
+frontend/e2e/.auth-state.json

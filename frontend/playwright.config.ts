@@ -8,9 +8,13 @@ export default defineConfig({
   // serial avoids that instead of making every test defensively re-check state.
   fullyParallel: false,
   workers: 1,
+  globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
     viewport: { width: 1440, height: 900 },
+    // Pre-authenticated (demo login gate) — see e2e/global-setup.ts.
+    // login.spec.ts overrides this per-test with its own empty state.
+    storageState: "e2e/.auth-state.json",
   },
   reporter: [["list"]],
 });
