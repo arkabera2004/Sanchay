@@ -36,46 +36,55 @@ allowed. `profiling.py` uses statsmodels (STL) and ruptures (Binseg/PELT)
 directly; nothing in Stage 3 is hand-rolled to work around a dependency
 restriction. See DECISIONS.md.
 
-## Proof numbers
+## Proof numbers (final, after S3.F1-S3.F7 and S3.G1-S3.G6)
 
-`pytest tests/sanchay -q` -> **63 passed**: store schema, loaders,
+`pytest tests/sanchay -q` -> **64 passed**: store schema, loaders,
 freshness (including all 3 variants), dedupe/aggregation on the real
-1.2M-row imms_issues.csv (< 20s), stockout repair (now using real
-days_at_zero) and outlier guard, and an end-to-end
+1.2M-row imms_issues.csv (< 20s), stockout repair (using real
+days_at_zero) and outlier guard, UDM ledger running through 2026-12-06
+(the day before as_of), and an end-to-end
 `Workflow([data_intake, demand_profiler]).run()` against the real dataset
 (2,840 pairs profiled, 2,840 x 36 monthly rows persisted, hero correctly
-labelled "Seasonal").
+labelled "Seasonal" with its level shift detected in-band).
 
-Three measured figures are below the handoff's literal targets - each is
+Two measured figures are still below the handoff's literal targets - each
 a real measurement against the actual generated dataset, documented in
-DECISIONS.md rather than inflated or worked around:
+DECISIONS.md rather than inflated or worked around. One (the hero's level
+shift) is now fully within its target band after fixing two real bugs:
 
-- **Pattern-label accuracy: 58.3%** (1,615/2,840) against
-  `groundtruth_pairs.csv`, at Board 4's own STL threshold (seasonal
-  strength > 0.30). STL's raw ratio (no bias correction) misclassifies
-  most Steady pairs as Seasonal on a short, noisy series - not a target
-  to chase by retuning 0.30, per S3.F5's own instruction.
-- **Stockout-repair recall: 72%** against `groundtruth_events.csv` at
-  Board 4's 7-day repair threshold. 28% of groundtruth events are 1-2 day
-  month-end shortfalls that don't need repair.
-- **Hero level shift: ~30%**, detected 21 weeks back - not the
-  narrative's 18-26% in the last six weeks. The hero's own monsoon
-  seasonality (added in S3.F4) is comparable in size to its planted
-  shift at weekly resolution, so ruptures' single best global split
-  lands near where the seasonal high period starts rather than the
-  narrower six-week shift window.
+- **Pattern-label held-out accuracy: 56.4%** (797/1,420), not 92%, scored
+  on a held-out half of `groundtruth_pairs.csv` after tuning STL's
+  `seasonal` smoother (7, statsmodels' own default) on the other half -
+  see the confusion matrices below. Board 4's own 0.30 threshold is kept
+  fixed, as instructed; it's the threshold itself, not the smoother, that
+  doesn't suit this generator's noise level.
+- **Stockout: "found" recall 100%, "repaired" recall 72.4%** - these are
+  two different definitions (Board 6 vs. Board 4), not one number. Every
+  `groundtruth_events` month has `days_at_zero > 0` by construction
+  (S3.F2's generator fix), so "found" recall is trivially 100%; "repaired"
+  (> 7 days at zero) is a genuinely narrower, by-design set, and 28% of
+  groundtruth events are 1-2 day shortfalls that don't need repair.
+- **Hero level shift: +21% at 6 weeks back** - inside the narrative's
+  18-26%/eight-week band, after fixing two real bugs (S3.G1: the UDM
+  ledger stopped 7 days before as_of; S3.G3: the undeseasonalized
+  detector was picking up the hero's own monsoon swing instead of its
+  planted shift).
 
 `ruff check .` -> All checks passed.
 
 ## Commits
 
-16 commits on `sanchay/stage-03` + `sanchay/stage-04` (the S3.F1-S3.F7
-corrections landed on `stage-04` per the user's explicit instruction, with
-their own Task IDs): sanchay_* tables, analysis loaders, dedupe + monthly
-aggregation, stockout repair + outlier guard, the New-item generator fix,
-pattern labelling, level-shift detection, data_intake/demand_profiler
-steps, dependency correction, real days_at_zero, STL seasonal strength,
-ruptures level shift, the hero's seasonal+shift series, this stage's docs.
+25 commits on `sanchay/stage-03` + `sanchay/stage-04` (the S3.F1-S3.F7
+and S3.G1-S3.G6 corrections landed on `stage-04` per the user's explicit
+instructions, with their own Task IDs): sanchay_* tables, analysis
+loaders, dedupe + monthly aggregation, stockout repair + outlier guard,
+the New-item generator fix, pattern labelling, level-shift detection,
+data_intake/demand_profiler steps, dependency correction, real
+days_at_zero, STL seasonal strength, ruptures level shift, the hero's
+seasonal+shift series, the UDM ledger's December extension, the hero's
+exact-week UDM shift and enforced planted-case self-checks, deseasonalized
+PELT level shift, held-out pattern-label tuning, the found/repaired
+stockout split, and this stage's docs.
 
 ## Pattern-label confusion matrices (S3.G4)
 
@@ -114,9 +123,11 @@ them).
 
 ## Deviations from the literal spec (all logged in DECISIONS.md)
 
-- **Pattern-label accuracy is 58.3%, not 92%** - see above.
-- **Stockout-repair recall is 72%, not 85%** - see above.
-- **Hero's detected level shift is ~30% at 21 weeks back, not 18-26% at
-  six weeks** - see above.
+- **Pattern-label held-out accuracy is 56.4%, not 92%** - see above.
+- **Stockout "repaired" recall is 72.4%, not 85%** ("found" recall, the
+  other Board 6 definition, is 100%) - see above.
 - **"Exactly 14 exceptions" still can't be validated at Stage 3** -
   that's Stage 5's policy logic acting on this raw data.
+
+The hero's level shift is no longer a deviation - S3.G1/S3.G3 fixed the
+two real bugs behind the earlier ~30%-at-21-weeks figure.
