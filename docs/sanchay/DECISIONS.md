@@ -25,4 +25,13 @@ being asked.
 
 ## Workarounds
 
-(none yet)
+- **Integration branch name**: the spec names it `sanchay`, but git refs can't
+  have both a branch `sanchay` and nested branches `sanchay/stage-0N` (ref
+  namespace collision — `sanchay` would need to be both a leaf ref and a
+  directory prefix). Renamed the integration branch to `sanchay/integration`;
+  stage branches are `sanchay/stage-0N` as specified, branched from
+  `sanchay/integration` (then from the previous stage branch). Also: the
+  setup commits (S0.01-S0.04) were made directly on `main` before this branch
+  structure existed — moved them onto `sanchay/integration` via
+  `git branch sanchay/integration` at that HEAD, then `git reset --hard
+  origin/main` to restore `main`, per "never push to main."

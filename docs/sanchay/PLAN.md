@@ -13,8 +13,8 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S0.01 Save handoff boards + screens/states into docs/sanchay/
 - [x] S0.02 Resolve target repo (not found elsewhere -> this repo, recreate paths)
 - [ ] S0.03 Write PLAN.md, PROGRESS.md, DECISIONS.md (this commit)
-- [ ] S0.04 Move Round 1-4 code to legacy/ in one commit
-- [ ] S0.05 Create branch `sanchay` from main, then `sanchay/stage-01`
+- [x] S0.04 Move Round 1-4 code to legacy/ in one commit
+- [x] S0.05 Create integration branch (renamed to `sanchay/integration`, see DECISIONS.md), then `sanchay/stage-01`
 
 ## Stage 1 — Scaffold
 - [ ] S1.01 accelerators/sanchay/pyproject.toml, package wayam_sanchay, empty modules

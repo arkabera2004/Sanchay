@@ -1,6 +1,11 @@
 # Progress / resume point
 
-**Current task: S0.04 — move Round 1-4 code to legacy/, then S0.05 branch setup, then Stage 1.**
+**Current task: S1.01 — accelerators/sanchay/pyproject.toml scaffold.**
+
+Stage 0 complete: legacy move committed, branches set up
+(`sanchay/integration`, `sanchay/stage-01`), both pushed. See DECISIONS.md
+for the branch-naming workaround (git can't nest `sanchay/stage-01` under a
+branch literally named `sanchay`).
 
 This is a large, multi-session rebuild (handoff Boards 1-6, two-part prompt,
 Stages 1-8). Work proceeds stage by stage, tiny atomic commits, PR per stage
