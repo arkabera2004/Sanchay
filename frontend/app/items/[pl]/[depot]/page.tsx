@@ -16,6 +16,7 @@ import { SourcesDrawer } from "@/components/items/SourcesDrawer";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { RuleBasisChip } from "@/components/ui/RuleBasisChip";
 import { ForecastHorizonChart } from "@/components/items/ForecastHorizonChart";
+import { NpqBreakdownList } from "@/components/items/NpqBreakdownList";
 
 /** p10-p90 band with a p50 marker, as a plain CSS bar — no charting library. */
 function ForecastBand({ forecast }: { forecast: ForecastOut }) {
@@ -162,6 +163,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
           <p className="text-display-metric font-display text-primary">{proposal.qty.toLocaleString(undefined, { maximumFractionDigits: 0 })} units</p>
           <p className="text-body-md text-tertiary">Land by {proposal.land_by}{proposal.source_depot ? ` · from ${proposal.source_depot.name}` : ""}</p>
           <p className="text-caption text-tertiary mt-1">Sources: {proposal.sources}</p>
+          {proposal.type === "demand" && <NpqBreakdownList breakdown={proposal.npq_breakdown} />}
           <div className="mt-2">
             <RuleBasisChip ruleIds={proposal.rule_ids} />
           </div>

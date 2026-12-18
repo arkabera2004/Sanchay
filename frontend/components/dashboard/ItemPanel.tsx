@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { RuleBasisChip } from "@/components/ui/RuleBasisChip";
+import { NpqBreakdownList } from "@/components/items/NpqBreakdownList";
 
 export interface ItemPanelSelection {
   pl: string;
@@ -128,6 +129,7 @@ export function ItemPanel({ selection }: { selection: ItemPanelSelection | null 
             {card.proposals[0].source_depot ? ` · from ${card.proposals[0].source_depot.name}` : ""}
           </p>
           <p className="text-caption text-tertiary mt-1">Sources: {card.proposals[0].sources}</p>
+          {card.proposals[0].type === "demand" && <NpqBreakdownList breakdown={card.proposals[0].npq_breakdown} />}
           <div className="mt-2">
             <RuleBasisChip ruleIds={card.proposals[0].rule_ids} />
           </div>

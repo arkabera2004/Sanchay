@@ -92,6 +92,20 @@ export interface Proposal {
   status: string;
   officer_decision: string | null;
   rule_ids: string[];
+  npq_breakdown: NpqBreakdown | Record<string, never>;
+}
+
+export interface NpqBreakdown {
+  lead_time_days: number;
+  coverage_days: number;
+  daily_rate: number;
+  requirement: number;
+  safety_stock: number;
+  on_hand: number;
+  dues: number;
+  pre_cap_npq: number;
+  cap_value: number | null;
+  final_npq: number;
 }
 
 export interface ForecastOut {
