@@ -30,8 +30,6 @@ from wayam_sanchay.rules import safe_forecast
 from wayam_sanchay.store import get_connection
 
 FORECASTER_MAX_FALLBACK_SHARE = 0.05
-FORECASTER_BACKTEST_ORIGINS = 2
-
 HISTORY_MONTHS = 36
 
 
@@ -127,7 +125,7 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = None, **_: object) -> dict:
     """Forecasts every pair by its own pattern_label (S4.01-S4.13,
     S4R.05-14 for Seasonal's global model), bands confidence from a
-    lightweight 2-origin backtest (the global model's own backtest
+    full 12-origin backtest (the global model's own backtest
     scores, for Seasonal), and persists to sanchay_forecast. Fails the
     run if more than FORECASTER_MAX_FALLBACK_SHARE of pairs needed the
     naive fallback - `pairs_limit` exists only so tests don't have to
@@ -198,7 +196,7 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
                 result = safe_forecast(series, months, label, horizon=12, **kwargs)
                 is_fallback = result.model.startswith("fallback")
 
-                backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, n_origins=FORECASTER_BACKTEST_ORIGINS, **kwargs)
+                backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, **kwargs)
                 pair_accuracy = 1.0
                 if backtest_rows:
                     pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])

@@ -9,8 +9,8 @@ from collections.abc import Callable
 SPLIT_CONFORMAL_ORIGINS = 12
 SPLIT_CONFORMAL_MIN_TRAIN = 24
 
-CONFIDENCE_HIGH_ACCURACY = 0.85
-CONFIDENCE_MEDIUM_ACCURACY = 0.65
+CONFIDENCE_HIGH_ACCURACY = 0.80
+CONFIDENCE_MEDIUM_ACCURACY = 0.60
 
 
 def conformal_margin(backtest_rows: list[dict], coverage: float = 0.80) -> float:
