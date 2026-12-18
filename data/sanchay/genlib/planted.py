@@ -108,20 +108,34 @@ def inject_named_items(rng, items: list, items_by_pl: dict, pairs: list, pairs_b
         _ensure_pair_at_depot(rng, pairs, pairs_by_key, pl, donor_depot, "Steady", protect=depots_by_pl[pl] - {donor_depot})
 
 
+HERO_SEASON_AMP = 0.30
+
+
+def _hero_season(month: dt.date) -> float:
+    """Monsoon-peak shape (Board 5): July-September run high, the rest of
+    the year a bit below, same formula as the generator's own Seasonal
+    pairs (demand.py's _season_multiplier)."""
+    return 1 + HERO_SEASON_AMP if month.month in (7, 8, 9) else 1 - 0.3 * HERO_SEASON_AMP
+
+
 def override_hero_series(rng, series: dict, months: list[dt.date]) -> None:
     """Replaces the hero's randomly-simulated series with a crafted one,
     BEFORE AAC is computed and BEFORE stock is simulated, so both come out
-    consistent with the story instead of needing yet another patch: a flat
-    ~1,200/month baseline for the older 24 months (AAC on record = 14,400)
-    and a +22% bump in the last 2 months ("issues up 22% in six weeks")."""
+    consistent with the story instead of needing yet another patch: a
+    monsoon-peak seasonal shape at a ~1,200/month average for the older 24
+    months (AAC on record = 14,400 - rescaled back to that mean, same as
+    before), continuing through the last 12 months with a +22% bump in the
+    last 2 ("issues up 22% in six weeks")."""
     hero_key = (HERO_PL, HERO_DEPOT)
-    baseline = [1200 * (1.0 + rng.uniform(-0.05, 0.05)) for _ in range(24)]
+    baseline_months = months[:24]
+    baseline = [1200 * _hero_season(m) * (1.0 + rng.uniform(-0.05, 0.05)) for m in baseline_months]
     mean_baseline = sum(baseline) / len(baseline)
     baseline = [v * (1200 / mean_baseline) for v in baseline]
 
+    recent_months = months[24:]
     recent = []
-    for i in range(len(months) - 24):
-        level = 1200 * (1.22 if i >= len(months) - 26 else 1.0)
+    for i, month in enumerate(recent_months):
+        level = 1200 * _hero_season(month) * (1.22 if i >= len(recent_months) - 2 else 1.0)
         recent.append(level * (1.0 + rng.uniform(-0.04, 0.04)))
 
     series[hero_key] = baseline + recent
