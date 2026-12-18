@@ -1,0 +1,5 @@
+pl_number,description,category,criticality,unit,lot_size,unit_price
+PL-00001,Test brake block,Brake gear,vital,nos,100,850.0
+PL-00002,Test fastener,Fasteners,desirable,nos,1,25.0
+BAD-NUM,Invalid PL number,Fasteners,essential,nos,1,10.0
+PL-00003,Bad criticality,Fasteners,urgent,nos,1,10.0

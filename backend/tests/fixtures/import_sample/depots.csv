@@ -1,0 +1,3 @@
+code,name,zone,type,lat,lng
+DPO-TEST-01,Test Depot 1,Central,wagon depot,23.2,77.4
+,Missing code,Central,wagon depot,0,0

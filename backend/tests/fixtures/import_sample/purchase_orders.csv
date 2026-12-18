@@ -1,0 +1,3 @@
+po_no,pl_number,depot_code,vendor_name,qty,due_date,status
+PO-TEST-001,PL-00001,DPO-TEST-01,Test Vendor,3000,2026-12-20,open
+PO-TEST-002,PL-00001,DPO-TEST-01,Unknown Vendor,100,2026-12-20,open

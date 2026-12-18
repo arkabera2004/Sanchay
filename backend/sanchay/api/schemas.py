@@ -228,6 +228,13 @@ class SettingsOut(BaseModel):
     last_daily_run_at: dt.datetime | None
 
 
+class DataStatusOut(BaseModel):
+    data_mode: str  # synthetic | benchmark | cris
+    last_import_at: dt.datetime | None
+    rows_ok: dict[str, int]
+    rows_rejected: dict[str, int]
+
+
 class RuleOut(BaseModel):
     id: str
     value: Any

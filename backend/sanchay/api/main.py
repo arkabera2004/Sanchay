@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import json
 from collections.abc import Generator
 from contextlib import asynccontextmanager
 
@@ -18,6 +19,7 @@ from sanchay.api.schemas import (
     AuditLogOut,
     BodhamAskIn,
     BodhamAskOut,
+    DataStatusOut,
     DecisionIn,
     DepotOut,
     ExceptionOut,
@@ -40,6 +42,7 @@ from sanchay.api.schemas import (
 )
 from sanchay.config import settings
 from sanchay.db import get_session as _get_session
+from sanchay.importer import LAST_IMPORT_REPORT_PATH
 from sanchay.models import (
     AacRecord,
     AgentRun,
@@ -740,6 +743,21 @@ def get_settings(db: Session = Depends(get_db)) -> dict:
 @app.get("/rules", response_model=list[RuleOut])
 def list_rules() -> list[Rule]:
     return list(load_rules().values())
+
+
+@app.get("/data-status", response_model=DataStatusOut)
+def data_status() -> DataStatusOut:
+    """Round 4 R10/R11: which data this instance is running on, and the last
+    CSV import's result if `python -m sanchay import` has ever been run."""
+    report: dict = {}
+    if LAST_IMPORT_REPORT_PATH.exists():
+        report = json.loads(LAST_IMPORT_REPORT_PATH.read_text())
+    return DataStatusOut(
+        data_mode=settings.data_mode,
+        last_import_at=report.get("imported_at"),
+        rows_ok=report.get("rows_ok", {}),
+        rows_rejected=report.get("rows_rejected", {}),
+    )
 
 
 @app.post("/runs/weekly")
