@@ -78,7 +78,7 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
             raw_series = monthly_series_for_range(totals.get(key, {}), months)
             days_at_zero = [days_at_zero_by_key.get((key[0], key[1], m.isoformat()), 0) for m in months]
             repaired, was_repaired = repair_stockout_months(raw_series, days_at_zero)
-            label, adi, cv2, strength = classify_pattern(repaired)
+            label, adi, cv2, strength = classify_pattern(repaired, months=months)
             capped, was_capped = cap_outliers(repaired, pattern=label)
 
             for month, raw, cleaned, rep_flag, cap_flag in zip(months, raw_series, capped, was_repaired, was_capped, strict=True):

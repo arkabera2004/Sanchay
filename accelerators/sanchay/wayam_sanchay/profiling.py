@@ -14,6 +14,7 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 import ruptures as rpt
+from scipy.stats import ttest_ind
 from statsmodels.stats.oneway import anova_oneway
 from statsmodels.tsa.seasonal import STL
 
@@ -105,6 +106,24 @@ def seasonal_anova_pvalue(series: list[float], season_length: int = SEASON_LENGT
     return float(anova_oneway(detrended, groups, use_var="equal").pvalue)
 
 
+def monsoon_pvalue(series: list[float], months: list[dt.date], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
+    """Welch t-test p-value of the detrended series' July-September
+    values against the rest of the year (Board 5's monsoon-peak Seasonal
+    shape). A 12-group ANOVA has too little power with 3 observations per
+    group for a shape concentrated in just 3 of those groups (S3.I1) - a
+    two-group test over the same months has more."""
+    result = _normalized_stl(series, season_length, seasonal_smoother)
+    if result is None:
+        return 1.0
+    detrended = (result.seasonal + result.resid).to_numpy()
+    monsoon_positions = {i % season_length for i, m in enumerate(months[:season_length]) if m.month in (7, 8, 9)}
+    monsoon = [v for i, v in enumerate(detrended) if (i % season_length) in monsoon_positions]
+    other = [v for i, v in enumerate(detrended) if (i % season_length) not in monsoon_positions]
+    if len(monsoon) < 2 or len(other) < 2:
+        return 1.0
+    return float(ttest_ind(monsoon, other, equal_var=False).pvalue)
+
+
 def months_of_history(series: list[float]) -> int:
     """How many trailing months have any recorded issue, counting from the
     first month with demand — a short span (a recent first appearance) is
@@ -115,11 +134,16 @@ def months_of_history(series: list[float]) -> int:
     return len(series) - nonzero[0]
 
 
-def classify_pattern(series: list[float], months_with_any_history: int | None = None) -> tuple[str, float, float, float]:
+def classify_pattern(
+    series: list[float], months_with_any_history: int | None = None, months: list[dt.date] | None = None,
+) -> tuple[str, float, float, float]:
     """Returns (label, adi, cv2, seasonal_strength_value).
 
     `months_with_any_history` may be passed explicitly (e.g. from a known
-    stocked_since); otherwise it's derived from the series itself."""
+    stocked_since); otherwise it's derived from the series itself.
+    `months` (the series' own calendar dates) enables the monsoon test
+    (S3.I1) alongside the 12-group ANOVA; without it, only the ANOVA
+    gates Seasonal."""
     history = months_of_history(series) if months_with_any_history is None else months_with_any_history
     if history < NEW_ITEM_MIN_MONTHS:
         return "New", 0.0, 0.0, 0.0
@@ -129,8 +153,12 @@ def classify_pattern(series: list[float], months_with_any_history: int | None = 
         return "Lumpy", adi, cv2, 0.0
 
     strength = seasonal_strength(series)
-    if strength > SEASONAL_STRENGTH_THRESHOLD and seasonal_anova_pvalue(series) < SEASONAL_ANOVA_P_THRESHOLD:
-        return "Seasonal", adi, cv2, strength
+    if strength > SEASONAL_STRENGTH_THRESHOLD:
+        significant = seasonal_anova_pvalue(series) < SEASONAL_ANOVA_P_THRESHOLD
+        if not significant and months is not None:
+            significant = monsoon_pvalue(series, months) < SEASONAL_ANOVA_P_THRESHOLD
+        if significant:
+            return "Seasonal", adi, cv2, strength
     return "Steady", adi, cv2, strength
 
 

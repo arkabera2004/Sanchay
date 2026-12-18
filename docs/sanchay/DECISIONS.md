@@ -166,6 +166,18 @@ carry a real level shift (which can itself look seasonal in a 36-month
 STL fit); the other 9 are simply short, noisy Steady series with high
 incidental variance.
 
+**S3.I1 reached the 92% target with a monsoon OR-gate**: a 12-group
+ANOVA has too little power for a shape concentrated in just 3 of those
+groups (3 observations each) - it's why S3.H1 missed 165/360 true
+Seasonal pairs. Seasonal now also passes if a Welch t-test of the
+detrended series' July-September values against the rest of the year is
+significant (p < 0.01, fixed up front, not tuned, ORed with the existing
+ANOVA gate) - Board 5's own Seasonal pairs are a monsoon-peak shape, so a
+two-group test over exactly those months has more power. Held-out
+accuracy on the same seed-73 split: **92.2%** (1,309/1,420), meeting the
+handoff's target - full confusion matrix in STAGE-03.md. Per S3.I1's own
+instruction, this is accepted and labels aren't iterated on again.
+
 **The hero's pattern label — fixed in S3.F4**: `override_hero_series()`
 originally gave the hero a flat ~1,200/month baseline plus a late level
 shift with no actual calendar-seasonal shape, so the profiler (correctly,
