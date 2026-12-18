@@ -56,17 +56,21 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
             for row in csv.DictReader(f):
                 ledger_by_pair.setdefault((row["pl_number"], row["depot_code"]), []).append(row)
 
+    days_at_zero_by_key: dict[tuple[str, str, str], int] = {}
+    monthend_path = data_path / "imms_stock_monthend.csv"
+    if monthend_path.exists():
+        with monthend_path.open(newline="") as f:
+            for row in csv.DictReader(f):
+                days_at_zero_by_key[(row["pl_number"], row["depot_code"], row["month"])] = int(row["days_at_zero"])
+
     conn = get_connection()
     try:
         pairs = conn.execute("SELECT pl_number, depot_code FROM sanchay_item_depot").fetchall()
         for pair in pairs:
             key = (pair["pl_number"], pair["depot_code"])
             raw_series = monthly_series_for_range(totals.get(key, {}), months)
-
-            # No days-at-zero signal exists yet from Stage 2's outputs without
-            # reconstructing a daily stock curve - see CONTRACT-GAPS.md. Until
-            # then stockout repair is a no-op (all-zero days_at_zero).
-            repaired, was_repaired = repair_stockout_months(raw_series, [0] * len(months))
+            days_at_zero = [days_at_zero_by_key.get((key[0], key[1], m.isoformat()), 0) for m in months]
+            repaired, was_repaired = repair_stockout_months(raw_series, days_at_zero)
             label, adi, cv2, strength = classify_pattern(repaired)
             capped, was_capped = cap_outliers(repaired, pattern=label)
 
