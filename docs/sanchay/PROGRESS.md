@@ -1,11 +1,23 @@
 # Progress / resume point
 
-**Current task: S1.01 — accelerators/sanchay/pyproject.toml scaffold.**
+**Current task: S3.01 — store.py's `sanchay_*` table definitions (Stage 3 —
+not started).**
 
-Stage 0 complete: legacy move committed, branches set up
-(`sanchay/integration`, `sanchay/stage-01`), both pushed. See DECISIONS.md
-for the branch-naming workaround (git can't nest `sanchay/stage-01` under a
-branch literally named `sanchay`).
+Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
+branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
+decorator, Workflow, hash-chained audit, llm fallback, /runs + /audit +
+/audit/verify). Stage 2 complete and merged (the full synthetic data
+generator — 12 depots, 180 vendors, 260 items, 2,840 pairs, 36 months of
+demand/stock/order history, the hero + 9 named planted cases, policy.json,
+3 connector-failure variants, hard self-checks — see
+docs/sanchay/stages/STAGE-02.md for proof numbers).
+
+Also done mid-build (user request, not a numbered task): a comprehensive
+root `README.md`.
+
+Next: Stage 3 — intake and profiler (store.py's tables, analysis.py's
+loaders/cleaning/pattern-labelling, the data_intake + demand_profiler
+steps).
 
 This is a large, multi-session rebuild (handoff Boards 1-6, two-part prompt,
 Stages 1-8). Work proceeds stage by stage, tiny atomic commits, PR per stage
