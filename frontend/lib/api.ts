@@ -192,6 +192,13 @@ export interface Outcomes {
   rows: OutcomeRow[];
 }
 
+export interface DataStatus {
+  data_mode: "synthetic" | "benchmark" | "cris";
+  last_import_at: string | null;
+  rows_ok: Record<string, number>;
+  rows_rejected: Record<string, number>;
+}
+
 export interface Settings {
   service_level_by_criticality: Record<string, number>;
   review_period_months: number;
@@ -284,4 +291,5 @@ export const api = {
   triggerDaily: () => request<{ run_id: string }>("/runs/daily", { method: "POST" }),
   bodhamAsk: (question: string) => request<BodhamAnswer>("/bodham/ask", { method: "POST", body: JSON.stringify({ question }) }),
   rules: () => request<Rule[]>("/rules"),
+  dataStatus: () => request<DataStatus>("/data-status"),
 };
