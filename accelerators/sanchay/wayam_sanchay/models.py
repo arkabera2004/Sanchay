@@ -40,4 +40,8 @@ def forecast(series: list[float], months: list[dt.date], pattern_label: str, hor
         from wayam_sanchay.forecasters.lumpy import forecast_lumpy
 
         return forecast_lumpy(series, months, horizon)
+    if pattern_label == "New":
+        from wayam_sanchay.forecasters.new import forecast_new
+
+        return forecast_new(series, months, horizon, **kwargs)
     raise NotImplementedError(f"no forecaster yet for pattern_label={pattern_label!r}")
