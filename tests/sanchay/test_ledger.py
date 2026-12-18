@@ -19,6 +19,13 @@ def test_udm_ledger_row_count_within_a_reasonable_band(generated_data_dir):
     assert 576_000 <= len(udm) <= 704_000
 
 
+def test_udm_ledger_runs_through_the_day_before_as_of(generated_data_dir):
+    """Board 5: UDM history includes the first days of December - as_of is
+    2026-12-07 02:10, so the newest row must be 2026-12-06."""
+    udm = _read_csv(generated_data_dir / "udm_ledger.csv")
+    assert max(r["date"] for r in udm) == "2026-12-06"
+
+
 def test_imms_issues_qty_sums_match_monthly_totals_per_pair(generated_data_dir):
     """Splitting a month's demand into daily notes must not lose or invent
     quantity — the historical issue total has to actually reconcile."""

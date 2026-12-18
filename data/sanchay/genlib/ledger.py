@@ -58,8 +58,45 @@ def split_monthly_to_issues(
     return rows
 
 
-def build_udm_ledger(rng: random.Random, series: dict[tuple[str, str], list[float]], months: list[dt.date]) -> list[dict]:
-    """Last 12 months only, daily, with issue/return/transfer kinds."""
+def _partial_current_month_rows(
+    rng: random.Random, series: dict[tuple[str, str], list[float]], months: list[dt.date], as_of: dt.date,
+) -> list[dict]:
+    """UDM history runs through the day before `as_of` (Board 5), not just
+    complete months - this scales the last complete month's own level down
+    to the days elapsed so far in `as_of`'s month and splits that onto
+    those days."""
+    last_month = months[-1]
+    days_in_last_month = calendar.monthrange(last_month.year, last_month.month)[1]
+    current_month_start = dt.date(as_of.year, as_of.month, 1)
+    n_days = (as_of - current_month_start).days
+    if n_days <= 0:
+        return []
+
+    rows = []
+    for (pl, depot), values in series.items():
+        qty = values[-1] * n_days / days_in_last_month
+        if qty <= 0:
+            continue
+        n_events = max(1, min(n_days, round(1 + 1.4 * (qty**0.5))))
+        offsets = sorted(rng.sample(range(n_days), min(n_events, n_days)))
+        shares = [rng.random() + 0.2 for _ in range(len(offsets))]
+        total_share = sum(shares)
+        remaining = qty
+        for i, (offset, share) in enumerate(zip(offsets, shares, strict=True)):
+            part = round(qty * share / total_share) if i < len(offsets) - 1 else round(remaining)
+            remaining -= part
+            if part <= 0:
+                continue
+            day = current_month_start + dt.timedelta(days=offset)
+            rows.append({"pl_number": pl, "depot_code": depot, "date": day.isoformat(), "kind": "issue", "qty": part})
+    return rows
+
+
+def build_udm_ledger(
+    rng: random.Random, series: dict[tuple[str, str], list[float]], months: list[dt.date], as_of: dt.date | None = None,
+) -> list[dict]:
+    """Last 12 complete months plus the elapsed days of `as_of`'s own
+    month, daily, with issue/return/transfer kinds."""
     rows = []
     recent_months = months[-12:]
     for key, values in series.items():
@@ -86,4 +123,7 @@ def build_udm_ledger(rng: random.Random, series: dict[tuple[str, str], list[floa
                     kind = rng.choice(["transfer_in", "transfer_out"])
                     part = part if kind == "transfer_in" else -part
                 rows.append({"pl_number": pl, "depot_code": depot, "date": day.isoformat(), "kind": kind, "qty": part})
+
+    if as_of is not None:
+        rows.extend(_partial_current_month_rows(rng, series, months, as_of))
     return rows

@@ -114,18 +114,13 @@ def dedupe_ledger_rows(rows: list[dict]) -> list[dict]:
 def weekly_net_demand(ledger_rows: list[dict], as_of: dt.date, weeks: int = LEVEL_SHIFT_WINDOW_WEEKS) -> list[float]:
     """Net weekly demand (issues minus returns - already the "negative
     correction" for a return; transfers aren't demand) for one pair's UDM
-    ledger rows, deduped first, for the `weeks` weeks ending at the ledger's
-    own latest row (not `as_of` directly - the generator's own ledger ends
-    at the last complete month before `as_of`'s month, so anchoring to
-    `as_of` would leave the final week(s) partially empty and artificially
-    low)."""
-    deduped = dedupe_ledger_rows(ledger_rows)
-    dates = [dt.date.fromisoformat(row["date"]) for row in deduped]
-    window_end = max(dates) if dates else as_of - dt.timedelta(days=1)
-    window_start = window_end - dt.timedelta(days=7 * weeks - 1)
-
+    ledger rows, deduped first, for the `weeks` weeks ending the day
+    before `as_of` (Board 5: UDM history runs through `as_of`'s eve, via
+    the generator's own partial-current-month extension)."""
+    window_start = as_of - dt.timedelta(days=7 * weeks)
     totals = [0.0] * weeks
-    for row, row_date in zip(deduped, dates, strict=True):
+    for row in dedupe_ledger_rows(ledger_rows):
+        row_date = dt.date.fromisoformat(row["date"])
         offset = (row_date - window_start).days // 7
         if 0 <= offset < weeks:
             sign = 1 if row["kind"] == "issue" else -1 if row["kind"] == "return" else 0

@@ -212,7 +212,7 @@ def main() -> None:
     add_units(rng, issue_rows, items_by_pl)
     issue_rows = inject_duplicates(rng, issue_rows)
     issue_rows = inject_negative_corrections(rng, issue_rows)
-    udm_rows = build_udm_ledger(rng, series, months)
+    udm_rows = build_udm_ledger(rng, series, months, as_of_date)
 
     write_depots(out, depots)
     write_vendors(out, vendors)
