@@ -247,3 +247,27 @@ generator's actual stochastic volatility, harder to forecast to Board
 4's targets than the handoff assumed. Not iterated on further, per the
 same "measure and report honestly, don't chase the number" principle
 used throughout Stage 3's label/level-shift/stockout corrections.
+
+## Stage 4R: the Stage 4 accuracy number itself was measured wrong
+
+A later review against the handoff boards found that the "45.4%
+overall" figure above used the *mean of each pair's own 1-WAPE*,
+uncapped - not Board 4's definition, which is: per pair, 1-WAPE
+floored at 0; per pattern/overall, **pooled WAPE** (sum of absolute
+errors over sum of actuals across every row in the group). A mean of
+pair accuracies lets a few pairs with WAPE >> 1 (a single bad quarter)
+drag the average far below what the data's aggregate error actually
+is - that is exactly what happened to Lumpy (4.1% vs. the pooled 20.9%)
+and to the overall figure (45.4% vs. 73.1%). `accelerators/sanchay/
+eval/accuracy.py` (S4R.01) now implements the correct definition, and
+`run_accuracy.py` (S4R.02) is the full CLI; S4R.04's "Before" table in
+STAGE-04.md is the re-measured honest baseline. The ceiling check
+(S4R.03 - what the generator's own noise bounds the best possible
+score to) and the Board 4 model rework itself (S4R.05-S4R.24: one
+global LightGBM with fleet/overhaul features for Seasonal, a SARIMA
+challenger per pair, Croston-SBC vs. TSB winner-takes-pair for Lumpy,
+split-conformal ranges, Board 4's weighted similarity formula for New)
+were not attempted in this pass - a real multi-session undertaking per
+PROGRESS.md's existing scale note, not something to fake or rush.
+Logged here rather than silently reusing the old (wrongly-measured)
+numbers.

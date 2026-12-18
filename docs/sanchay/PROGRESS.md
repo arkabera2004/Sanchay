@@ -1,7 +1,9 @@
 # Progress / resume point
 
-**Current task: S3.01 — store.py's `sanchay_*` table definitions (Stage 3 —
-not started).**
+**Current task: S4R.05 — Seasonal feature builder (lags/rolling means/
+monsoon flag) for the Board 4 model rework. Stage 3 and Stage 4's first
+pass are both merged/open; S4R.01-S4R.04 (the accuracy-measurement fix)
+are done on `sanchay/stage-04`, PR #11 still open.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -37,6 +39,28 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   Three commits (one per folder, per Section 0.2 step 1).
 - Wrote `PLAN.md` (full task checklist) and this file.
 - Next: S0.04 (move legacy code), S0.05 (branch setup), then Stage 1 scaffold.
+- 2026-12-19: Stage 4R started on top of the already-open `sanchay/stage-04`
+  (PR #11). Found Stage 4's measured "45.4% overall" used the mean of each
+  pair's own accuracy instead of Board 4's pooled-WAPE definition - see
+  DECISIONS.md's "Stage 4R" entry. Fixed: `accelerators/sanchay/eval/
+  accuracy.py` (S4R.01, pooled/floored/Lumpy-3-month/New-filter) and
+  `eval/run_accuracy.py` (S4R.02, full-run CLI with `--full`). Re-measured
+  on the same 160-pair seed-73 sample (S4R.04): overall 73.1% pooled vs.
+  45.4% mean-of-pairs before, Lumpy 20.9% vs. 4.1% - see STAGE-04.md's
+  "Before" table. None of Board 4's four targets are met yet. Not done in
+  this pass: S4R.03 (the oracle/ceiling check - needs the generator to
+  persist each pair's PatternParams for eval-only reading, not just the
+  pattern label it already exposes) and S4R.05-S4R.24 (the actual Board 4
+  model rework: one global LightGBM w/ fleet+overhaul features for
+  Seasonal, a SARIMA challenger per pair, Croston-SBC/TSB winner-takes-pair
+  for Lumpy, split-conformal ranges, Board 4's weighted similarity formula
+  for New) or Stages 5-6 (policy/planner/API) - all genuinely multi-session
+  work per the scale note below, not attempted here to avoid a rushed/fake
+  pass at real ML modeling.
+- Next: S4R.03 (persist PatternParams to an eval-only CSV in generate.py,
+  then the oracle ceiling check) or straight to S4R.05 (Seasonal feature
+  builder) - either is a reasonable next task; PLAN.md's checklist is the
+  tie-breaker if resuming cold.
 
 ## Known scale note
 
