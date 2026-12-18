@@ -13,8 +13,11 @@ from __future__ import annotations
 import datetime as dt
 import math
 
+from wayam_sanchay.backtest import wape
 from wayam_sanchay.models import ForecastResult, next_months
 
+BACKTEST_ORIGINS = 12
+BACKTEST_MIN_TRAIN = 24
 CROSTON_ALPHA = 0.1
 TSB_ALPHA = 0.1
 TSB_BETA = 0.1
@@ -52,12 +55,46 @@ def tsb(series: list[float], alpha: float = TSB_ALPHA, beta: float = TSB_BETA) -
     return probability * size_estimate
 
 
+def _quarterly_totals(rows: list[dict]) -> list[dict]:
+    """Non-overlapping 3-month totals of {actual, forecast} rows (Board
+    4: Lumpy's own backtest is scored on 3-month totals, not single
+    months)."""
+    totals = []
+    for i in range(0, len(rows) - 2, 3):
+        chunk = rows[i : i + 3]
+        if len(chunk) < 3:
+            break
+        totals.append({"actual": sum(r["actual"] for r in chunk), "forecast": sum(r["forecast"] for r in chunk)})
+    return totals
+
+
+def choose_method(series: list[float], n_origins: int = BACKTEST_ORIGINS, min_train: int = BACKTEST_MIN_TRAIN) -> dict:
+    """Backtests Croston-SBC and TSB on the same rolling origins,
+    3-month totals, and returns whichever scores lower WAPE plus both
+    scores (Board 4: "the better backtest wins per pair")."""
+    n = len(series)
+    croston_rows, tsb_rows = [], []
+    for origin in range(max(min_train, n - n_origins), n):
+        train = series[:origin]
+        croston_rows.append({"actual": series[origin], "forecast": croston_sbc(train)})
+        tsb_rows.append({"actual": series[origin], "forecast": tsb(train)})
+
+    croston_quarters, tsb_quarters = _quarterly_totals(croston_rows), _quarterly_totals(tsb_rows)
+    croston_wape = wape([r["actual"] for r in croston_quarters], [r["forecast"] for r in croston_quarters]) if croston_quarters else 1.0
+    tsb_wape = wape([r["actual"] for r in tsb_quarters], [r["forecast"] for r in tsb_quarters]) if tsb_quarters else 1.0
+
+    winner = "croston_sbc" if croston_wape < tsb_wape else "tsb"
+    return {"winner": winner, "croston_wape": croston_wape, "tsb_wape": tsb_wape}
+
+
 def forecast_lumpy(series: list[float], months: list[dt.date], horizon: int = 12) -> ForecastResult:
-    """A flat per-period rate (TSB) for the whole horizon, with quantiles
-    from a lognormal approximation around that rate using the series' own
-    coefficient of variation - Lumpy demand doesn't have a month-to-month
-    shape to forecast, just a rate and a spread."""
-    point = tsb(series)
+    """A flat per-period rate for the whole horizon from whichever of
+    Croston-SBC or TSB won this pair's own backtest, with quantiles
+    from a lognormal approximation around that rate using the series'
+    own coefficient of variation - Lumpy demand doesn't have a
+    month-to-month shape to forecast, just a rate and a spread."""
+    scores = choose_method(series)
+    point = croston_sbc(series) if scores["winner"] == "croston_sbc" else tsb(series)
     nonzero = [v for v in series if v > 0]
     cv2 = (sum((v - sum(nonzero) / len(nonzero)) ** 2 for v in nonzero) / len(nonzero)) / (sum(nonzero) / len(nonzero)) ** 2 if nonzero else 0.0
     sigma = math.sqrt(math.log1p(max(cv2, 0.0)))
@@ -67,10 +104,10 @@ def forecast_lumpy(series: list[float], months: list[dt.date], horizon: int = 12
     q90 = point * math.exp(QUANTILE_Z * sigma)
 
     return ForecastResult(
-        model="TSB",
+        model="Croston-SBC" if scores["winner"] == "croston_sbc" else "TSB",
         horizon_months=next_months(months, horizon),
         q10=[q10] * horizon,
         q50=[q50] * horizon,
         q90=[q90] * horizon,
-        drivers={"croston_sbc": croston_sbc(series), "tsb": point, "cv2": cv2},
+        drivers={"cv2": cv2, "croston_wape": scores["croston_wape"], "tsb_wape": scores["tsb_wape"]},
     )

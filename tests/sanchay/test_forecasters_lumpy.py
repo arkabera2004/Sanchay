@@ -3,7 +3,7 @@ import datetime as dt
 from pathlib import Path
 
 from wayam_sanchay.cleaning import build_monthly_totals, dedupe_issues, monthly_series_for_range
-from wayam_sanchay.forecasters.lumpy import croston_sbc, forecast_lumpy, tsb
+from wayam_sanchay.forecasters.lumpy import choose_method, croston_sbc, forecast_lumpy, tsb
 from wayam_sanchay.models import forecast
 
 DATA_DIR = Path(__file__).parent.parent.parent / "data" / "sanchay"
@@ -41,7 +41,7 @@ def test_forecast_lumpy_quantiles_are_ordered_and_non_negative():
     series = [0, 0, 0, 500, 0, 0, 0, 0, 300, 0, 0, 0] * 3
     months = _history_months(AS_OF)
     result = forecast_lumpy(series, months, horizon=6)
-    assert result.model == "TSB"
+    assert result.model in ("TSB", "Croston-SBC")
     for lo, mid, hi in zip(result.q10, result.q50, result.q90, strict=True):
         assert 0 <= lo <= mid <= hi
 
@@ -50,8 +50,27 @@ def test_forecast_dispatches_to_lumpy_by_pattern_label():
     series = [0, 0, 0, 500, 0, 0, 0, 0, 300, 0, 0, 0] * 3
     months = _history_months(AS_OF)
     result = forecast(series, months, "Lumpy", horizon=3)
-    assert result.model == "TSB"
+    assert result.model in ("TSB", "Croston-SBC")
     assert len(result.q50) == 3
+
+
+def test_choose_method_returns_both_scores_and_a_winner():
+    series = [0, 0, 0, 500, 0, 0, 0, 0, 300, 0, 0, 0] * 3
+    scores = choose_method(series)
+    assert scores["winner"] in ("croston_sbc", "tsb")
+    assert scores["croston_wape"] >= 0
+    assert scores["tsb_wape"] >= 0
+
+
+def test_choose_method_picks_the_lower_wape_on_a_regular_pattern():
+    """A perfectly regular 12-month cycle with the same two demand
+    months every year gives Croston-SBC's size/interval estimate a real
+    edge over TSB's smoothed probability - this pins down which model
+    Board 4's "better backtest wins" rule should pick here."""
+    series = [0, 0, 0, 500, 0, 0, 0, 0, 300, 0, 0, 0] * 3
+    scores = choose_method(series)
+    assert scores["winner"] == "croston_sbc"
+    assert scores["croston_wape"] < scores["tsb_wape"]
 
 
 def test_forecast_lumpy_against_a_real_generated_lumpy_pair():
