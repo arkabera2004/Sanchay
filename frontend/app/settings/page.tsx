@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { WayamMark } from "@/components/brand/WayamMark";
 import { AssumptionBadge } from "@/components/ui/AssumptionBadge";
+import { Table, Th, Td } from "@/components/ui/DataTable";
 
 function formatRunTime(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "Never run";
@@ -21,10 +22,18 @@ const SERVICE_LEVEL_RULE_ID: Record<string, string> = {
   desirable: "service_level_desirable",
 };
 
+const MODE_LABEL: Record<string, string> = {
+  synthetic: "Synthetic demo",
+  benchmark: "Benchmark (car-parts dataset)",
+  cris: "CRIS data",
+};
+
 export default function SettingsPage() {
   const { data: settings, loading, error } = useApi(() => api.settings());
   const { data: rules } = useApi(() => api.rules());
+  const { data: dataStatus } = useApi(() => api.dataStatus());
   const ruleStatus = (id: string) => rules?.find((r) => r.id === id)?.status;
+  const importTables = dataStatus ? [...new Set([...Object.keys(dataStatus.rows_ok), ...Object.keys(dataStatus.rows_rejected)])] : [];
 
   return (
     <div className="px-4 py-6 md:p-8 space-y-4 max-w-2xl">
@@ -89,6 +98,40 @@ export default function SettingsPage() {
                 </dd>
               </div>
             </dl>
+          </Card>
+
+          <Card>
+            <PanelHeader title="Data import" />
+            <dl className="space-y-2 mb-3">
+              <div className="flex justify-between">
+                <dt className="text-body-md text-tertiary">Mode</dt>
+                <dd className="text-body-md text-primary">{dataStatus ? MODE_LABEL[dataStatus.data_mode] : "—"}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-body-md text-tertiary">Last import</dt>
+                <dd className="text-body-md text-primary">{dataStatus ? formatRunTime(dataStatus.last_import_at) : "—"}</dd>
+              </div>
+            </dl>
+            {importTables.length > 0 && (
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Table</Th>
+                    <Th>Rows ok</Th>
+                    <Th>Rows rejected</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {importTables.map((t) => (
+                    <tr key={t}>
+                      <Td className="text-secondary">{t}</Td>
+                      <Td className="tabular-nums text-success">{dataStatus?.rows_ok[t] ?? 0}</Td>
+                      <Td className="tabular-nums text-warning">{dataStatus?.rows_rejected[t] ?? 0}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
           </Card>
 
           <Card>
