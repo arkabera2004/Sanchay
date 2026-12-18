@@ -9,6 +9,7 @@ from __future__ import annotations
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
 from wayam_sanchay.backtest import wape
+from wayam_sanchay.confidence import conformal_margin, widen_to_margin
 from wayam_sanchay.forecasters.seasonal_exog import exog_row
 from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, forecast_pair, predict_quantiles
 from wayam_sanchay.models import next_months
@@ -70,7 +71,11 @@ def choose_winner(
     sarima_wape = wape(actual_real, sarima_pred)
 
     winner = "sarima" if sarima_wape < lgbm_wape else "lightgbm_quantile"
-    return {"winner": winner, "lightgbm_wape": lgbm_wape, "sarima_wape": sarima_wape}
+    winner_pred = sarima_pred if winner == "sarima" else lgbm_pred
+    return {
+        "winner": winner, "lightgbm_wape": lgbm_wape, "sarima_wape": sarima_wape,
+        "backtest_rows": [{"actual": a, "forecast": f} for a, f in zip(actual_real, winner_pred, strict=True)],
+    }
 
 
 def forecast_with_challenger(
@@ -81,10 +86,14 @@ def forecast_with_challenger(
     challenger scores")."""
     scores = choose_winner(pair, frame, models, fleet, overhaul)
     if scores["winner"] == "lightgbm_quantile":
-        return forecast_pair(models, pair, horizon, fleet, overhaul, items), scores
+        out = forecast_pair(models, pair, horizon, fleet, overhaul, items)
+    else:
+        point = sarima_horizon_forecast(pair, fleet, overhaul, horizon)
+        # SARIMAX gives no native quantiles; start from a flat +/-20%
+        # band, then widen it to the pair's own backtest below (Board
+        # 4: 80% coverage on the backtest, not a fixed multiplier).
+        out = {"q10": [v * 0.8 for v in point], "q50": point, "q90": [v * 1.2 for v in point]}
 
-    point = sarima_horizon_forecast(pair, fleet, overhaul, horizon)
-    # SARIMAX gives no native quantiles here; a +/-20% band stands in
-    # until S4R.13's split-conformal widening replaces it for every
-    # Seasonal pair, winner or not.
-    return {"q10": [v * 0.8 for v in point], "q50": point, "q90": [v * 1.2 for v in point]}, scores
+    margin = conformal_margin(scores["backtest_rows"])
+    out["q10"], out["q90"] = widen_to_margin(out["q10"], out["q90"], margin)
+    return out, scores

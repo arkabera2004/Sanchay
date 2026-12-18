@@ -1,5 +1,6 @@
 import datetime as dt
 
+from wayam_sanchay.confidence import conformal_margin
 from wayam_sanchay.forecasters.seasonal_challenger import choose_winner, forecast_with_challenger, sarima_horizon_forecast
 from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, train_global_models
 
@@ -38,6 +39,7 @@ def test_choose_winner_picks_the_lower_wape_model():
     assert scores["winner"] in {"lightgbm_quantile", "sarima"}
     assert scores["lightgbm_wape"] >= 0
     assert scores["sarima_wape"] >= 0
+    assert len(scores["backtest_rows"]) == 6
 
 
 def test_forecast_with_challenger_returns_a_sorted_horizon_and_scores():
@@ -49,3 +51,18 @@ def test_forecast_with_challenger_returns_a_sorted_horizon_and_scores():
     for lo, mid, hi in zip(out["q10"], out["q50"], out["q90"], strict=True):
         assert 0 <= lo <= mid <= hi
     assert "winner" in scores
+
+
+def test_forecast_with_challenger_widens_a_too_narrow_band_to_the_backtest_margin():
+    """A model whose own band is narrower than its backtest residuals'
+    80th percentile should come out wider than it started."""
+    pairs = _many_seasonal_pairs()
+    frame = build_training_frame(pairs, fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+    out, scores = forecast_with_challenger(pairs[0], models, frame, fleet={}, overhaul={}, items={}, horizon=12)
+    margin = conformal_margin(scores["backtest_rows"])
+    for lo, hi, mid in zip(out["q10"], out["q90"], out["q50"], strict=True):
+        # widen_to_margin floors q10 at 0, so the margin only has to
+        # hold exactly when that floor didn't bite.
+        assert hi - lo >= margin - 1e-6 or lo == 0.0
+        assert lo <= mid <= hi
