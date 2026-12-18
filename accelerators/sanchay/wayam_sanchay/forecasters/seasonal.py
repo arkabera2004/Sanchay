@@ -20,7 +20,7 @@ from wayam_sanchay.models import ForecastResult, next_months
 # month_sin coefficient.
 FEATURE_GROUPS = {"month_sin": "seasonality", "month_cos": "seasonality", "trend": "trend", "lag_12": "year_ago_level"}
 
-LGBM_PARAMS = {"n_estimators": 60, "max_depth": 3, "min_child_samples": 3, "learning_rate": 0.1, "verbosity": -1}
+LGBM_PARAMS = {"n_estimators": 60, "max_depth": 3, "min_child_samples": 3, "learning_rate": 0.1, "verbosity": -1, "random_state": 73}
 QUANTILES = {"q10": 0.1, "q50": 0.5, "q90": 0.9}
 
 # A single, small candidate order tried once (not searched per pair) -
