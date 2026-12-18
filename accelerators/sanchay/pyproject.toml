@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wayam-sanchay"
+version = "0.1.0"
+description = "Sanchay accelerator — demand and inventory intelligence for CRIS stores"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+include = ["wayam_sanchay*"]

@@ -1,0 +1,6 @@
+[tool.ruff]
+line-length = 140
+exclude = ["legacy", ".venv", "web"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

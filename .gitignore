@@ -1,28 +1,47 @@
-# Node / frontend
-frontend/node_modules/
-frontend/.next/
-frontend/out/
-frontend/.env
-frontend/.env.local
-frontend/npm-debug.log*
+# --- legacy/ (Rounds 1-4, superseded — see docs/sanchay/DECISIONS.md) ---
+legacy/frontend/node_modules/
+legacy/frontend/.next/
+legacy/frontend/out/
+legacy/frontend/.env
+legacy/frontend/.env.local
+legacy/frontend/npm-debug.log*
+legacy/backend/.venv/
+legacy/backend/__pycache__/
+legacy/backend/**/__pycache__/
+legacy/backend/*.egg-info/
+legacy/backend/.pytest_cache/
+legacy/backend/.ruff_cache/
+legacy/backend/*.db
+legacy/backend/.env
+legacy/backend/.last_import_report.json
+legacy/backend/.test-sanchay.db
+legacy/backend/data/
+legacy/frontend/test-results/
+legacy/frontend/playwright-report/
+legacy/frontend/e2e/.auth-state.json
 
-# Python / backend
-backend/.venv/
-backend/__pycache__/
-backend/**/__pycache__/
-backend/*.egg-info/
-backend/.pytest_cache/
-backend/.ruff_cache/
-backend/*.db
-backend/.env
-backend/.last_import_report.json
-backend/data/benchmark/
+# --- Sanchay rebuild (Boards 1-6) ---
+var/
+*.db
+node_modules/
+.venv/
+__pycache__/
+**/__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+data/sanchay/*.csv
+data/sanchay/variants/
+accelerators/sanchay/*.egg-info/
+web/node_modules/
+web/.next/
+web/out/
+web/test-results/
+web/playwright-report/
+.env
+.env.local
 
 # General
 .DS_Store
 *.log
-
-# Playwright
-frontend/test-results/
-frontend/playwright-report/
-frontend/e2e/.auth-state.json
+.claude/
