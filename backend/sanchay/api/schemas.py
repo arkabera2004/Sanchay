@@ -85,6 +85,7 @@ class ProposalOut(BaseModel):
     status: str
     officer_decision: str | None
     rule_ids: list[str] = []
+    npq_breakdown: dict = {}
 
     model_config = {"from_attributes": True}
 

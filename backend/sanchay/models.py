@@ -239,6 +239,7 @@ class Proposal(Base):
     officer_decision: Mapped[str | None] = mapped_column(String, default=None)
     decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime, default=None)
     rule_ids: Mapped[list] = mapped_column(JSON, default=list)  # rulebook rule ids used to compute this proposal
+    npq_breakdown: Mapped[dict] = mapped_column(JSON, default=dict)  # demand proposals only — see compute_npq
 
     item: Mapped[Item] = relationship(foreign_keys=[item_id])
     depot: Mapped[Depot] = relationship(foreign_keys=[depot_id])

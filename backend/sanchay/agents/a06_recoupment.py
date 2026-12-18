@@ -73,7 +73,7 @@ def compute_npq(
     abc_class: str,
     criticality: str,
     max_annual_consumption: float,
-) -> tuple[float, list[str]]:
+) -> tuple[float, list[str], dict]:
     """Net Procurable Quantity — derived from ECR SI 136 (the instruction gives
     the rules, not one formula): requirement for (lead time + coverage period)
     plus safety stock, less stock on hand and dues, capped by the item's class.
@@ -89,19 +89,36 @@ def compute_npq(
     coverage_days = coverage_months_for_abc(abc_class) * 30
     rule_ids.append(coverage_rule)
     requirement = (policy.lead_time_mean_days + coverage_days) * daily_rate
-    npq = max(requirement + policy.safety_stock - on_hand - dues, 0.0)
+    pre_cap_npq = max(requirement + policy.safety_stock - on_hand - dues, 0.0)
+    npq = pre_cap_npq
 
+    cap_value = None
     is_new_item = forecast is None or forecast.model == "analog"
     if is_new_item:
         cap_days = 360 if criticality == "vital" else get_rule("new_item_first_buy").value * 30
-        npq = min(npq, cap_days * daily_rate) if daily_rate else npq
+        cap_value = cap_days * daily_rate if daily_rate else None
+        if cap_value is not None:
+            npq = min(npq, cap_value)
         rule_ids.append("new_item_first_buy")
     elif max_annual_consumption > 0:
         cap_rule = "npq_cap_AB" if abc_class in ("A", "B") else "npq_cap_C"
-        npq = min(npq, max_annual_consumption * get_rule(cap_rule).value)
+        cap_value = max_annual_consumption * get_rule(cap_rule).value
+        npq = min(npq, cap_value)
         rule_ids.append(cap_rule)
 
-    return npq, rule_ids
+    breakdown = {
+        "lead_time_days": policy.lead_time_mean_days,
+        "coverage_days": coverage_days,
+        "daily_rate": round(daily_rate, 2),
+        "requirement": round(requirement, 2),
+        "safety_stock": round(policy.safety_stock, 2),
+        "on_hand": round(on_hand, 2),
+        "dues": round(dues, 2),
+        "pre_cap_npq": round(pre_cap_npq, 2),
+        "cap_value": round(cap_value, 2) if cap_value is not None else None,
+        "final_npq": round(npq, 2),
+    }
+    return npq, rule_ids, breakdown
 
 
 def _supersede_existing_pending(session: Session, item_id: int, depot_id: int, proposal_type: str) -> None:
@@ -230,7 +247,7 @@ def build_demand_proposals(
         if not policy:
             continue
         abc_class, criticality = abc_crit_by_key.get(key, ("D", "essential"))
-        npq, rule_ids = compute_npq(
+        npq, rule_ids, breakdown = compute_npq(
             forecast=forecasts.get(key), policy=policy, on_hand=on_hand_by_key.get(key, 0.0),
             dues=dues_by_key.get(key, 0.0), abc_class=abc_class, criticality=criticality,
             max_annual_consumption=max_annual_by_key.get(key, 0.0),
@@ -245,7 +262,7 @@ def build_demand_proposals(
             type="demand", item_id=key[0], depot_id=key[1], qty=demand_qty, land_by=land_by,
             reasons="NPQ (derived from ECR SI 136) exceeds what transfers can cover",
             sources="UDM issue ledger, iMMS stock and dues, IREPS delivery history", status="pending",
-            rule_ids=rule_ids,
+            rule_ids=rule_ids, npq_breakdown=breakdown,
         )
         session.add(proposal)
         created.append(proposal)

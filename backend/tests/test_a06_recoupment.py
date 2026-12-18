@@ -132,7 +132,7 @@ def test_net_requirement_ignores_dues_outside_the_cover_horizon():
 def test_compute_npq_basic_requirement():
     policy = _policy()
     forecast = _forecast(p50=900.0)  # 30/day
-    npq, rule_ids = compute_npq(
+    npq, rule_ids, breakdown = compute_npq(
         forecast=forecast, policy=policy, on_hand=500.0, dues=0.0,
         abc_class="C", criticality="essential", max_annual_consumption=0.0,
     )
@@ -141,12 +141,16 @@ def test_compute_npq_basic_requirement():
     assert npq == pytest.approx(12150 + 100 - 500)
     assert "coverage_C" in rule_ids
     assert "udm_stock_counted" in rule_ids
+    assert breakdown["requirement"] == pytest.approx(12150)
+    assert breakdown["on_hand"] == 500.0
+    assert breakdown["final_npq"] == pytest.approx(npq)
+    assert breakdown["cap_value"] is None
 
 
 def test_compute_npq_never_negative():
     policy = _policy(safety_stock=0.0)
     forecast = _forecast(p50=30.0)
-    npq, _ = compute_npq(
+    npq, _, _breakdown = compute_npq(
         forecast=forecast, policy=policy, on_hand=1_000_000.0, dues=0.0,
         abc_class="A", criticality="essential", max_annual_consumption=0.0,
     )
@@ -156,7 +160,7 @@ def test_compute_npq_never_negative():
 def test_compute_npq_capped_for_established_ab_item():
     policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
     forecast = _forecast(p50=100000.0)  # deliberately huge, to force the cap to bind
-    npq, rule_ids = compute_npq(
+    npq, rule_ids, _breakdown = compute_npq(
         forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
         abc_class="A", criticality="essential", max_annual_consumption=1000.0,
     )
@@ -168,7 +172,7 @@ def test_compute_npq_capped_for_established_ab_item():
 def test_compute_npq_capped_higher_for_c_item():
     policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
     forecast = _forecast(p50=100000.0)
-    npq, rule_ids = compute_npq(
+    npq, rule_ids, _breakdown = compute_npq(
         forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
         abc_class="C", criticality="essential", max_annual_consumption=1000.0,
     )
@@ -181,7 +185,7 @@ def test_compute_npq_capped_higher_for_c_item():
 def test_compute_npq_new_item_capped_at_first_buy_months():
     policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
     forecast = _forecast(p50=100000.0, model="analog")  # "analog" == new/insufficient-history item
-    npq, rule_ids = compute_npq(
+    npq, rule_ids, _breakdown = compute_npq(
         forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
         abc_class="C", criticality="essential", max_annual_consumption=0.0,
     )
@@ -194,7 +198,7 @@ def test_compute_npq_new_item_capped_at_first_buy_months():
 def test_compute_npq_new_safety_item_gets_a_full_year_cap():
     policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
     forecast = _forecast(p50=100000.0, model="analog")
-    npq, _ = compute_npq(
+    npq, _, _breakdown = compute_npq(
         forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
         abc_class="C", criticality="vital", max_annual_consumption=0.0,
     )
