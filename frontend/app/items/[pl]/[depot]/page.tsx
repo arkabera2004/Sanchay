@@ -15,6 +15,7 @@ import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { SourcesDrawer } from "@/components/items/SourcesDrawer";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { RuleBasisChip } from "@/components/ui/RuleBasisChip";
+import { ForecastHorizonChart } from "@/components/items/ForecastHorizonChart";
 
 /** p10-p90 band with a p50 marker, as a plain CSS bar — no charting library. */
 function ForecastBand({ forecast }: { forecast: ForecastOut }) {
@@ -44,6 +45,7 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const { data: card, loading, error, refetch } = useApiWithRefetch(() => api.itemCard(pl, depot), [pl, depot]);
   const { data: depots } = useApi(() => api.depotsForItem(pl), [pl]);
+  const { data: horizon } = useApi(() => api.forecastHorizon(pl, depot), [pl, depot]);
 
   if (loading) {
     return (
@@ -126,6 +128,13 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
           sub={card.days_left !== null ? `${card.days_left} days` : undefined}
         />
       </div>
+
+      {horizon && (
+        <Card>
+          <PanelHeader title="12-month forecast" hint={`Winning model: ${horizon.model}`} />
+          <ForecastHorizonChart horizon={horizon} />
+        </Card>
+      )}
 
       {card.policy && (
         <Card>

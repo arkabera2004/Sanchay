@@ -102,6 +102,27 @@ export interface ForecastOut {
   confidence: string;
 }
 
+export interface MonthlyForecast {
+  month: string;
+  p50: number;
+  p10: number;
+  p90: number;
+}
+
+export interface CandidateScore {
+  mase: number | null;
+  wape: number;
+}
+
+export interface ForecastHorizon {
+  item: Item;
+  depot: Depot;
+  model: string;
+  confidence: string;
+  candidate_scores: Record<string, CandidateScore>;
+  months: MonthlyForecast[];
+}
+
 export interface PolicyOut {
   service_level: number;
   safety_stock: number;
@@ -292,4 +313,5 @@ export const api = {
   bodhamAsk: (question: string) => request<BodhamAnswer>("/bodham/ask", { method: "POST", body: JSON.stringify({ question }) }),
   rules: () => request<Rule[]>("/rules"),
   dataStatus: () => request<DataStatus>("/data-status"),
+  forecastHorizon: (pl: string, depotCode: string) => request<ForecastHorizon>(`/items/${pl}/depots/${depotCode}/forecast`),
 };
