@@ -10,7 +10,10 @@ from pathlib import Path
 
 from core import Ctx, step
 from wayam_sanchay.analysis import DataIntakeError, check_freshness, store_reference_tables
+from wayam_sanchay.backtest import accuracy as backtest_accuracy_score
+from wayam_sanchay.backtest import rolling_origin_forecasts
 from wayam_sanchay.cleaning import build_monthly_totals, cap_outliers, dedupe_issues, monthly_series_for_range, repair_stockout_months
+from wayam_sanchay.confidence import confidence_band
 from wayam_sanchay.profiling import (
     classify_pattern,
     detect_level_shift,
@@ -19,7 +22,11 @@ from wayam_sanchay.profiling import (
     week_start_dates,
     weekly_net_demand,
 )
+from wayam_sanchay.rules import safe_forecast
 from wayam_sanchay.store import get_connection
+
+FORECASTER_MAX_FALLBACK_SHARE = 0.05
+FORECASTER_BACKTEST_ORIGINS = 2
 
 HISTORY_MONTHS = 36
 
@@ -110,3 +117,72 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
     ctx.log("profiled pairs", profiled=len(pairs), issues_deduped=n_dropped)
     return {"profiled_pairs": len(pairs)}
+
+
+@step("forecaster")
+def forecaster(ctx: Ctx, as_of: str, pairs_limit: int | None = None, **_: object) -> dict:
+    """Forecasts every pair by its own pattern_label (S4.01-S4.13),
+    bands confidence from a lightweight 2-origin backtest, and persists
+    to sanchay_forecast. Fails the run if more than
+    FORECASTER_MAX_FALLBACK_SHARE of pairs needed the naive fallback -
+    `pairs_limit` exists only so tests don't have to forecast all 2,840
+    pairs; a real run never passes it."""
+    as_of_date = dt.date.fromisoformat(as_of)
+    months = _history_months(as_of_date)
+
+    conn = get_connection()
+    try:
+        profiles = conn.execute("SELECT pl_number, depot_code, pattern_label FROM sanchay_profile").fetchall()
+        if pairs_limit is not None:
+            profiles = profiles[:pairs_limit]
+
+        items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family FROM sanchay_items")}
+        monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
+        series_by_key: dict[tuple[str, str], list[float]] = {}
+        for row in monthly_rows:
+            series_by_key.setdefault((row["pl_number"], row["depot_code"]), []).append(row["qty_cleaned"])
+
+        candidate_texts, candidate_series = {}, {}
+        for pl, depot, label in ((r["pl_number"], r["depot_code"], r["pattern_label"]) for r in profiles):
+            if label != "New" and pl in items_by_pl:
+                item = items_by_pl[pl]
+                candidate_texts[f"{pl}|{depot}"] = f"{item['description']} {item['family']}"
+                candidate_series[f"{pl}|{depot}"] = series_by_key.get((pl, depot), [])
+
+        fallback_count = 0
+        for row in profiles:
+            key, label = (row["pl_number"], row["depot_code"]), row["pattern_label"]
+            series = series_by_key.get(key, [])
+
+            kwargs = {}
+            if label == "New":
+                item = items_by_pl.get(key[0])
+                item_text = f"{item['description']} {item['family']}" if item else ""
+                kwargs = {"item_text": item_text, "candidate_texts": candidate_texts, "candidate_series": candidate_series}
+
+            result = safe_forecast(series, months, label, horizon=12, **kwargs)
+            is_fallback = result.model.startswith("fallback")
+            fallback_count += int(is_fallback)
+
+            backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, n_origins=FORECASTER_BACKTEST_ORIGINS, **kwargs)
+            pair_accuracy = 1.0
+            if backtest_rows:
+                pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
+            band = confidence_band(pair_accuracy, label)
+
+            for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):
+                conn.execute(
+                    "INSERT OR REPLACE INTO sanchay_forecast (pl_number, depot_code, month, model, q10, q50, q90, confidence_band, is_fallback) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                    (key[0], key[1], month.isoformat(), result.model, q10, q50, q90, band, int(is_fallback)),
+                )
+        conn.commit()
+    finally:
+        conn.close()
+
+    fallback_share = fallback_count / len(profiles) if profiles else 0.0
+    if fallback_share > FORECASTER_MAX_FALLBACK_SHARE:
+        raise RuntimeError(f"{fallback_share:.1%} of pairs needed the fallback forecaster (> {FORECASTER_MAX_FALLBACK_SHARE:.0%} limit)")
+
+    ctx.log("forecasted pairs", forecasted=len(profiles), fallback=fallback_count)
+    return {"forecasted_pairs": len(profiles), "fallback_pairs": fallback_count}
