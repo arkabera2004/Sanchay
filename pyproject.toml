@@ -4,3 +4,4 @@ exclude = ["legacy", ".venv", "web"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

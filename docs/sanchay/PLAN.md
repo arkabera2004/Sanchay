@@ -16,13 +16,13 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S0.04 Move Round 1-4 code to legacy/ in one commit
 - [x] S0.05 Create integration branch (renamed to `sanchay/integration`, see DECISIONS.md), then `sanchay/stage-01`
 
-## Stage 1 — Scaffold
-- [ ] S1.01 accelerators/sanchay/pyproject.toml, package wayam_sanchay, empty modules
-- [ ] S1.02 Empty APIRouter(prefix="/sanchay"), mounted in api/main.py, health list
-- [ ] S1.03 data/sanchay/, tests/sanchay/, tests/golden/sanchay/ with .gitkeep + README stubs
-- [ ] S1.04 Add lightgbm, shap to requirements.txt
-- [ ] S1.05 Test: GET /health lists sanchay
-- [ ] S1.06 core/ shim (step decorator, Workflow, ctx.log, ctx.needs_you, ctx.audit hash chain, ctx.llm fallback, inbox, /runs, /audit, /audit/verify) + docs/sanchay/CORE_SHIM.md
+## Stage 1 — Scaffold (complete)
+- [x] S1.01 accelerators/sanchay/pyproject.toml, package wayam_sanchay, empty modules
+- [x] S1.02 Empty APIRouter(prefix="/sanchay"), mounted in api/main.py, health list
+- [x] S1.03 data/sanchay/, tests/sanchay/, tests/golden/sanchay/ with .gitkeep + README stubs
+- [x] S1.04 Add lightgbm, shap to requirements.txt
+- [x] S1.05 Test: GET /health lists sanchay
+- [x] S1.06 core/ shim (step decorator, Workflow, ctx.log, ctx.needs_you, ctx.audit hash chain, ctx.llm fallback, inbox, /runs, /audit, /audit/verify) + docs/sanchay/CORE_SHIM.md
 
 ## Stage 2 — Data generator (Board 5)
 - [ ] S2.01 Seed 73, as_of.json Monday 7 Dec 2026 02:10 IST, CLI
