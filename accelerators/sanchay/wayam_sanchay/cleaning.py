@@ -42,3 +42,47 @@ def monthly_series_for_range(monthly_totals: dict[str, float], months: list[dt.d
     """Aligns a pair's {month: qty} dict to an explicit month list, filling
     any month with no issue rows as 0 (not missing — genuinely no demand)."""
     return [max(0.0, monthly_totals.get(m.strftime("%Y-%m"), 0.0)) for m in months]
+
+
+def _rolling_median(series: list[float], center: int, window: int, exclude: set[int]) -> float | None:
+    lo, hi = max(0, center - window), min(len(series), center + window + 1)
+    values = sorted(series[i] for i in range(lo, hi) if i != center and i not in exclude)
+    if not values:
+        return None
+    mid = len(values) // 2
+    return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+
+
+def repair_stockout_months(
+    series: list[float], days_at_zero: list[int], threshold_days: int = 7, window: int = 6,
+) -> tuple[list[float], list[bool]]:
+    """A month with > threshold_days at zero stock couldn't show its real
+    demand (nothing was left to issue) — repairs it with a rolling-median
+    "fitted" estimate from nearby non-flagged months, flags it, and keeps
+    the raw value available separately (callers already have `series` for
+    that — this returns the repaired series + a parallel flag list)."""
+    flagged = {i for i, d in enumerate(days_at_zero) if d > threshold_days}
+    repaired = list(series)
+    was_repaired = [False] * len(series)
+    for i in flagged:
+        estimate = _rolling_median(series, i, window, flagged)
+        if estimate is not None:
+            repaired[i] = estimate
+            was_repaired[i] = True
+    return repaired, was_repaired
+
+
+def cap_outliers(series: list[float], pattern: str, window: int = 6, multiplier: float = 5.0) -> tuple[list[float], list[bool]]:
+    """Caps any point more than `multiplier`x its rolling median — for
+    fitting purposes only, never applied to Lumpy series (an occasional
+    huge lot is the real signal there, not noise)."""
+    if pattern == "Lumpy":
+        return list(series), [False] * len(series)
+    capped = list(series)
+    was_capped = [False] * len(series)
+    for i, value in enumerate(series):
+        median = _rolling_median(series, i, window, set())
+        if median and median > 0 and value > multiplier * median:
+            capped[i] = multiplier * median
+            was_capped[i] = True
+    return capped, was_capped
