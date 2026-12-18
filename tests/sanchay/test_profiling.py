@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from wayam_sanchay.cleaning import build_monthly_totals, dedupe_issues, monthly_series_for_range
-from wayam_sanchay.profiling import classify_pattern, compute_adi_cv2, seasonal_strength
+from wayam_sanchay.profiling import classify_pattern, compute_adi_cv2, seasonal_anova_pvalue, seasonal_strength
 
 DATA_DIR = Path(__file__).parent.parent.parent / "data" / "sanchay"
 AS_OF = dt.date(2026, 12, 7)
@@ -38,6 +38,17 @@ def test_classify_pattern_new_item_under_six_months():
     assert label == "New"
 
 
+def test_seasonal_anova_pvalue_is_significant_for_a_clean_seasonal_series():
+    series = [100 + 80 * (i % 12 == 6) for i in range(36)]
+    assert seasonal_anova_pvalue(series) < 0.01
+
+
+def test_seasonal_anova_pvalue_is_not_significant_for_noise():
+    rng = random.Random(42)
+    series = [100 + rng.uniform(-10, 10) for _ in range(36)]
+    assert seasonal_anova_pvalue(series) >= 0.01
+
+
 def _history_months(as_of: dt.date, n: int = 36) -> list[dt.date]:
     start = dt.date(as_of.year, as_of.month, 1)
     total = start.year * 12 + (start.month - 1)
@@ -45,14 +56,15 @@ def _history_months(as_of: dt.date, n: int = 36) -> list[dt.date]:
 
 
 def test_pattern_labels_held_out_accuracy_and_confusion_matrix():
-    """S3.G4: the SEASONAL_SMOOTHER setting (7, chosen from {7,13,25,35})
-    was picked on a random half of groundtruth_pairs.csv (seed 73) and is
-    scored here on the OTHER half - Board 4's own 0.30 threshold is kept
-    as-is. Measured held-out accuracy is ~56%, not the handoff's 92%: see
-    DECISIONS.md/STAGE-03.md for the full confusion matrix and why (the
-    raw STL ratio is inflated for Steady pairs on this short, noisy
-    series, regardless of the smoother setting). Reported honestly rather
-    than inflated - the floor here is 2 points below the measured figure."""
+    """S3.G4 tuned SEASONAL_SMOOTHER (7) on a random half of
+    groundtruth_pairs.csv (seed 73), scored here on the OTHER half.
+    S3.H1 added a fixed significance gate (ANOVA p < 0.01 on the
+    detrended series, not tuned against groundtruth) alongside Board 4's
+    0.30 F_s threshold, since F_s alone lands ~0.33 on pure noise with
+    only 3 observations per calendar month. Measured held-out accuracy
+    is ~87.5%, not the handoff's 92% - see DECISIONS.md/STAGE-03.md for
+    the full confusion matrix and the worst remaining misclassifications.
+    The floor here is 2 points below the measured figure."""
     months = _history_months(AS_OF)
 
     with (DATA_DIR / "groundtruth_pairs.csv").open() as f:
@@ -77,4 +89,4 @@ def test_pattern_labels_held_out_accuracy_and_confusion_matrix():
             correct += 1
 
     accuracy = correct / len(holdout_keys)
-    assert accuracy >= 0.54, f"held-out pattern label accuracy {accuracy:.3f} below the 0.54 floor (measured ~0.564)"
+    assert accuracy >= 0.85, f"held-out pattern label accuracy {accuracy:.3f} below the 0.85 floor (measured ~0.875)"

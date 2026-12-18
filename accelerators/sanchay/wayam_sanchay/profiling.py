@@ -14,6 +14,7 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 import ruptures as rpt
+from statsmodels.stats.oneway import anova_oneway
 from statsmodels.tsa.seasonal import STL
 
 from wayam_sanchay.cleaning import cap_outliers
@@ -35,6 +36,13 @@ NEW_ITEM_MIN_MONTHS = 6
 # and confusion matrix - this tuning doesn't fix Board 4's 0.30 threshold
 # being miscalibrated for this generator's noise level.
 SEASONAL_SMOOTHER = 7
+
+# Fixed up front (S3.H1), not tuned against groundtruth: with only 36
+# months (3 observations per calendar month), STL's F_s on pure noise
+# lands around 0.33 - above Board 4's 0.30 - so Seasonal also requires
+# this one-way ANOVA p-value (of the detrended series, grouped by
+# calendar month) to be significant.
+SEASONAL_ANOVA_P_THRESHOLD = 0.01
 
 
 def compute_adi_cv2(series: list[float]) -> tuple[float, float]:
@@ -59,22 +67,42 @@ def _variance(values: list[float]) -> float:
     return sum((v - mean) ** 2 for v in values) / len(values)
 
 
-def seasonal_strength(series: list[float], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
-    """F_s = max(0, 1 - Var(R)/Var(S+R)) (Hyndman & Athanasopoulos), from
-    statsmodels' STL(period=12, robust=True) on the series divided by its
-    own mean (Board 4)."""
-    if len(series) < season_length * 2:
-        return 0.0
-    mean = sum(series) / len(series)
-    if mean == 0 or sum((v - mean) ** 2 for v in series) / len(series) < (0.01 * mean) ** 2:
-        return 0.0  # near-constant series - STL's own ratio is degenerate noise here
+def _normalized_stl(series: list[float], season_length: int, seasonal_smoother: int):
+    """statsmodels' STL(period=season_length, robust=True) on the series
+    divided by its own mean (Board 4), or None for a too-short or
+    near-constant series where the decomposition is degenerate."""
+    n = len(series)
+    if n < season_length * 2:
+        return None
+    mean = sum(series) / n
+    if mean == 0 or sum((v - mean) ** 2 for v in series) / n < (0.01 * mean) ** 2:
+        return None
     normalized = [v / mean for v in series]
-    index = pd.date_range("2000-01-01", periods=len(series), freq="MS")
-    result = STL(pd.Series(normalized, index=index), period=season_length, seasonal=seasonal_smoother, robust=True).fit()
+    index = pd.date_range("2000-01-01", periods=n, freq="MS")
+    return STL(pd.Series(normalized, index=index), period=season_length, seasonal=seasonal_smoother, robust=True).fit()
+
+
+def seasonal_strength(series: list[float], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
+    """F_s = max(0, 1 - Var(R)/Var(S+R)) (Hyndman & Athanasopoulos)."""
+    result = _normalized_stl(series, season_length, seasonal_smoother)
+    if result is None:
+        return 0.0
     var_sr = (result.seasonal + result.resid).var()
     if var_sr == 0:
         return 0.0
     return max(0.0, 1 - result.resid.var() / var_sr)
+
+
+def seasonal_anova_pvalue(series: list[float], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
+    """One-way ANOVA p-value of the detrended (seasonal + residual)
+    series, grouped by position-in-cycle (calendar month) - the
+    significance gate F_s alone doesn't provide on a short series (S3.H1)."""
+    result = _normalized_stl(series, season_length, seasonal_smoother)
+    if result is None:
+        return 1.0
+    detrended = (result.seasonal + result.resid).to_numpy()
+    groups = np.arange(len(detrended)) % season_length
+    return float(anova_oneway(detrended, groups, use_var="equal").pvalue)
 
 
 def months_of_history(series: list[float]) -> int:
@@ -101,7 +129,7 @@ def classify_pattern(series: list[float], months_with_any_history: int | None = 
         return "Lumpy", adi, cv2, 0.0
 
     strength = seasonal_strength(series)
-    if strength > SEASONAL_STRENGTH_THRESHOLD:
+    if strength > SEASONAL_STRENGTH_THRESHOLD and seasonal_anova_pvalue(series) < SEASONAL_ANOVA_P_THRESHOLD:
         return "Seasonal", adi, cv2, strength
     return "Steady", adi, cv2, strength
 

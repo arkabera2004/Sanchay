@@ -121,9 +121,36 @@ near-perfect in every run (they depend on months-of-history and ADI/CV^2,
 not seasonal strength, so the smoother and the 0.30 threshold don't touch
 them).
 
+## Pattern-label significance gate (S3.H1)
+
+With only 36 months (3 observations per calendar month), STL's F_s on
+pure noise lands around 0.33 - above Board 4's 0.30 - so the held-out
+58.1%/56.4% matrices above are dominated by Steady pairs crossing that
+threshold on noise alone. S3.H1 keeps F_s > 0.30 and adds a significance
+gate: Seasonal also requires a one-way ANOVA p-value (of the detrended
+series, grouped by calendar month) below a **fixed 0.01**, chosen up
+front and not tuned against groundtruth. Re-scored on the same held-out
+half (seed 73):
+
+**Held-out accuracy: 87.5%** (1,243/1,420), up from 56.4%.
+
+| true \ pred | Steady | Seasonal | Lumpy | New |
+|---|---|---|---|---|
+| Steady | 736 | 12 | 0 | 0 |
+| Seasonal | 165 | 195 | 0 | 0 |
+| Lumpy | 0 | 0 | 251 | 0 |
+| New | 1 | 0 | 0 | 60 |
+
+Steady-vs-Seasonal confusion is now the *smaller* side of the error
+(12 false positives), but the gate trades it for the opposite error:
+165 of 360 true Seasonal pairs (46%) now read as Steady, because many
+real but modest-amplitude seasonal signals don't clear p < 0.01 either
+on only 3 cycles of history. Net effect is a large accuracy gain (56.4%
+-> 87.5%), still short of 92%.
+
 ## Deviations from the literal spec (all logged in DECISIONS.md)
 
-- **Pattern-label held-out accuracy is 56.4%, not 92%** - see above.
+- **Pattern-label held-out accuracy is 87.5%, not 92%** - see above.
 - **Stockout "repaired" recall is 72.4%, not 85%** ("found" recall, the
   other Board 6 definition, is 100%) - see above.
 - **"Exactly 14 exceptions" still can't be validated at Stage 3** -
