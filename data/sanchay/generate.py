@@ -13,7 +13,10 @@ import json
 import random
 from pathlib import Path
 
+from genlib.demand import assign_pattern_params, assign_patterns, simulate_monthly_demand
 from genlib.entities import build_depots, build_item_depot_pairs, build_items, build_vendors
+from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
+from genlib.months import history_months
 
 SEED = 73
 AS_OF = dt.datetime(2026, 12, 7, 2, 10, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30)))
@@ -67,6 +70,32 @@ def write_items(out: Path, items) -> None:
     )
 
 
+def write_fleet_and_overhaul(out: Path, fleet_rows: list[dict], overhaul_rows: list[dict]) -> None:
+    _write_csv(out / "fleet_holdings.csv", fleet_rows, ["depot_code", "month", "wagons_based"])
+    _write_csv(out / "overhaul_schedule.csv", overhaul_rows, ["depot_code", "month", "wagons_due"])
+
+
+def _ratio_by_depot_month(rows: list[dict], value_key: str) -> dict[tuple[str, dt.date], float]:
+    by_depot: dict[str, list[float]] = {}
+    for r in rows:
+        by_depot.setdefault(r["depot_code"], []).append(r[value_key])
+    avg_by_depot = {d: (sum(v) / len(v) or 1) for d, v in by_depot.items()}
+    return {
+        (r["depot_code"], dt.date.fromisoformat(r["month"])): r[value_key] / avg_by_depot[r["depot_code"]]
+        for r in rows
+    }
+
+
+def compute_aac_on_record(series: list[float]) -> float:
+    """AAC as it was last set: 12x the mean of an OLDER slice of history (the
+    first 24 of the 36 months) — deliberately not the most recent demand, so
+    it can genuinely diverge from what the forecaster sees now."""
+    older = series[:24] if len(series) >= 24 else series
+    if not older:
+        return 0.0
+    return round(12 * (sum(older) / len(older)))
+
+
 def write_item_depot(out: Path, pairs) -> None:
     rows = [
         {
@@ -94,14 +123,32 @@ def main() -> None:
     depots = build_depots()
     vendors = build_vendors(rng)
     items = build_items(rng, as_of_date, vendors)
+    items_by_pl = {i.pl_number: i for i in items}
     pairs = build_item_depot_pairs(rng, depots, items, as_of_date)
+
+    fleet_rows = build_fleet_holdings(rng, depots, as_of_date)
+    overhaul_rows = build_overhaul_schedule(rng, depots, as_of_date)
+    fleet_ratio = _ratio_by_depot_month(fleet_rows, "wagons_based")
+    overhaul_ratio = _ratio_by_depot_month(overhaul_rows, "wagons_due")
+
+    months = history_months(as_of_date)
+    assign_patterns(rng, pairs)
+    params = assign_pattern_params(rng, pairs, items_by_pl)
+    series = simulate_monthly_demand(pairs, params, months, rng, fleet_ratio, overhaul_ratio)
+
+    for pair in pairs:
+        key = (pair.pl_number, pair.depot_code)
+        pair.aac_on_record = compute_aac_on_record(series[key])
+        pair.aac_set_on = as_of_date - dt.timedelta(days=rng.randint(60, 400))
 
     write_depots(out, depots)
     write_vendors(out, vendors)
     write_items(out, items)
     write_item_depot(out, pairs)
+    write_fleet_and_overhaul(out, fleet_rows, overhaul_rows)
 
     print(f"depots={len(depots)} vendors={len(vendors)} items={len(items)} pairs={len(pairs)}")
+    print(f"fleet_holdings={len(fleet_rows)} overhaul_schedule={len(overhaul_rows)}")
 
 
 if __name__ == "__main__":
