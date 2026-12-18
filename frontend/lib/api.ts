@@ -91,6 +91,7 @@ export interface Proposal {
   scenarios: { options?: ProposalScenarioOption[] };
   status: string;
   officer_decision: string | null;
+  rule_ids: string[];
 }
 
 export interface ForecastOut {
@@ -108,6 +109,7 @@ export interface PolicyOut {
   max_qty: number;
   proposed_aac: number;
   reason: string;
+  rule_ids: string[];
 }
 
 export interface SourceRow {
@@ -220,6 +222,7 @@ export interface PolicyListRow {
   max_qty: number;
   proposed_aac: number;
   aac_on_record: number | null;
+  rule_ids: string[];
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

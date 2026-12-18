@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { RuleBasisChip } from "@/components/ui/RuleBasisChip";
 
 export interface ItemPanelSelection {
   pl: string;
@@ -109,6 +110,9 @@ export function ItemPanel({ selection }: { selection: ItemPanelSelection | null 
               </p>
             </div>
           </div>
+          <div className="mt-2">
+            <RuleBasisChip ruleIds={card.policy.rule_ids} />
+          </div>
         </Card>
       )}
 
@@ -124,6 +128,9 @@ export function ItemPanel({ selection }: { selection: ItemPanelSelection | null 
             {card.proposals[0].source_depot ? ` · from ${card.proposals[0].source_depot.name}` : ""}
           </p>
           <p className="text-caption text-tertiary mt-1">Sources: {card.proposals[0].sources}</p>
+          <div className="mt-2">
+            <RuleBasisChip ruleIds={card.proposals[0].rule_ids} />
+          </div>
           <div className="flex flex-wrap gap-1.5 mt-3">
             <Button
               size="sm"

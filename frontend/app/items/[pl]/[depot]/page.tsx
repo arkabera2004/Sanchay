@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { SourcesDrawer } from "@/components/items/SourcesDrawer";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { RuleBasisChip } from "@/components/ui/RuleBasisChip";
 
 /** p10-p90 band with a p50 marker, as a plain CSS bar — no charting library. */
 function ForecastBand({ forecast }: { forecast: ForecastOut }) {
@@ -140,6 +141,9 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
             </div>
           </div>
           <p className="text-caption text-tertiary mt-2">{card.policy.reason}</p>
+          <div className="mt-2">
+            <RuleBasisChip ruleIds={card.policy.rule_ids} />
+          </div>
         </Card>
       )}
 
@@ -149,6 +153,9 @@ export default function ItemDetailPage({ params }: { params: Promise<{ pl: strin
           <p className="text-display-metric font-display text-primary">{proposal.qty.toLocaleString(undefined, { maximumFractionDigits: 0 })} units</p>
           <p className="text-body-md text-tertiary">Land by {proposal.land_by}{proposal.source_depot ? ` · from ${proposal.source_depot.name}` : ""}</p>
           <p className="text-caption text-tertiary mt-1">Sources: {proposal.sources}</p>
+          <div className="mt-2">
+            <RuleBasisChip ruleIds={proposal.rule_ids} />
+          </div>
           <div className="flex gap-2 mt-4">
             <Button variant="primary" onClick={() => decide(proposal.id, "approve")} disabled={!!decided[proposal.id]}>
               Approve proposal

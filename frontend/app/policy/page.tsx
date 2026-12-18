@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { RuleBasisChip } from "@/components/ui/RuleBasisChip";
 import { useSortableRows } from "@/lib/useSortableRows";
 import type { PolicyListRow } from "@/lib/api";
 
@@ -78,6 +79,7 @@ export default function PolicyPage() {
                   AAC proposed
                 </SortableTh>
                 <Th>Delta</Th>
+                <Th>Basis</Th>
               </tr>
             </thead>
             <tbody>
@@ -96,6 +98,9 @@ export default function PolicyPage() {
                   <Td className="tabular-nums text-primary">{p.proposed_aac.toFixed(0)}</Td>
                   <Td>
                     <Delta onRecord={p.aac_on_record} proposed={p.proposed_aac} />
+                  </Td>
+                  <Td>
+                    <RuleBasisChip ruleIds={p.rule_ids} />
                   </Td>
                 </tr>
               ))}
