@@ -5,6 +5,8 @@ from wayam_sanchay.forecasters.seasonal_global import (
     SeasonalPairInput,
     build_training_frame,
     pair_scale,
+    predict_quantiles,
+    train_global_models,
 )
 
 AS_OF = dt.date(2026, 12, 7)
@@ -50,3 +52,27 @@ def test_build_training_frame_has_every_board4_feature_column():
     frame = build_training_frame(pairs, fleet={}, overhaul={}, items={})
     for name in ALL_FEATURE_NAMES:
         assert name in frame.columns
+
+
+def _many_seasonal_pairs(n: int = 8) -> list[SeasonalPairInput]:
+    months = _months(AS_OF)
+    pairs = []
+    for p in range(n):
+        series = [100.0 + 80.0 * (m.month in (7, 8, 9)) + p * 5 + (i % 4) for i, m in enumerate(months)]
+        pairs.append(SeasonalPairInput(pl_number=f"PL{p}", depot="WD-A", months=months, series=series))
+    return pairs
+
+
+def test_train_global_models_fits_three_quantiles():
+    frame = build_training_frame(_many_seasonal_pairs(), fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+    assert set(models) == {"q10", "q50", "q90"}
+
+
+def test_predict_quantiles_are_sorted_low_to_high():
+    frame = build_training_frame(_many_seasonal_pairs(), fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+    backtest_rows = frame[frame["split"] == "backtest"]
+    preds = predict_quantiles(models, backtest_rows)
+    for lo, mid, hi in zip(preds["q10"], preds["q50"], preds["q90"], strict=True):
+        assert lo <= mid <= hi
