@@ -187,7 +187,7 @@ def main() -> None:
     overhaul_ratio = _ratio_by_depot_month(overhaul_rows, "wagons_due")
 
     months = history_months(as_of_date)
-    assign_patterns(rng, pairs)
+    assign_patterns(rng, pairs, as_of_date)
 
     pairs_by_key = {(p.pl_number, p.depot_code): p for p in pairs}
     inject_named_items(rng, items, items_by_pl, pairs, pairs_by_key, as_of_date)
