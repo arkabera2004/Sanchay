@@ -40,6 +40,8 @@ npm install
 cd backend && source .venv/bin/activate
 python -m sanchay seed          # deterministic synthetic data, ~60 items x up to 8 depots x 36 months
 python -m sanchay run --weekly  # runs all six agents, computes forecasts/policy/exceptions/proposals
+python -m sanchay import --dir <folder>   # validate + load real CSVs (see docs/DATA_CONTRACT.md), writes import_report.json
+python -m sanchay benchmark carparts      # downloads the Monash car-parts dataset, runs R6's model selection, writes docs/BENCHMARK.md
 uvicorn sanchay.api.main:app --reload --port 8010
 
 cd frontend
@@ -57,6 +59,7 @@ Environment variables (`backend/.env`, see `.env.example`):
 | `CORS_ORIGINS` | `["http://localhost:3000", "http://localhost:3001"]` | Frontend origins allowed to call the API |
 | `DEMAND_PROPOSAL_WRITE_ENABLED` | `false` | Phase 2 feature flag for iMMS draft-demand write-back; phase 1 is read-only |
 | `SCHEDULER_ENABLED` | `false` | In-process asyncio scheduler — weekly Mon 06:00 IST, daily 06:00 IST, when on |
+| `DATA_MODE` | `synthetic` | `synthetic` (demo seed) \| `benchmark` (car-parts dataset as the catalog) \| `cris` (real imported data) — reported by `GET /data-status` |
 
 ### Frontend
 
@@ -100,6 +103,8 @@ Full interactive docs at `/docs` (FastAPI's Swagger UI) once the backend is runn
 | GET | `/items?search=&criticality=` | Searchable item catalog |
 | GET | `/items/{pl}/depots` | Depots stocking an item, worst cover first |
 | GET | `/items/{pl}/depots/{depot_code}` | Full item card: forecast, policy, cover, pending proposals, sources |
+| GET | `/items/{pl}/depots/{depot_code}/forecast` | 12-month forecast horizon (p10/p50/p90 per month) + every candidate model's score |
+| GET | `/data-status` | Current `DATA_MODE` and the last CSV import's row counts/rejections |
 | GET | `/sources?item=&kind=&depot=` | Raw seeded rows behind a number (`issues`\|`stock`\|`po`\|`lead_time`) |
 | GET | `/exceptions?status=&priority=&search=&today=` | Exception queue |
 | GET \| CSV | `/exceptions.csv` | Same query params, CSV export |
@@ -125,6 +130,8 @@ All endpoints accept an optional `X-Officer` header (see `GET /officers` for val
 - `docs/PROGRESS.md` — running log, resume point if interrupted
 - `docs/DECISIONS.md` — decisions, derivations, and workarounds
 - `docs/DESIGN-REFERENCE.md` — Vakyam visual reference notes
+- `docs/DATA_CONTRACT.md` — CSV import schema (10 tables) for real iMMS/UDM data
+- `docs/BENCHMARK.md` — model-selection results against the real Monash car-parts dataset
 - `docs/ARCHITECTURE.md` — system architecture
 - `docs/TESTING.md` — manual test checklist + what the automated suite covers
 - `docs/screenshots/` — Playwright screenshots of every screen (desktop + `mobile/`)
