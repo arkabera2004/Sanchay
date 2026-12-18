@@ -84,6 +84,7 @@ class ProposalOut(BaseModel):
     scenarios: dict
     status: str
     officer_decision: str | None
+    rule_ids: list[str] = []
 
     model_config = {"from_attributes": True}
 

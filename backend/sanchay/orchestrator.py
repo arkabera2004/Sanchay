@@ -80,4 +80,4 @@ def _run_cover(session, forecasts, policies, trigger: str):
 def _run_recoupment(session, exceptions, policies, forecasts, surplus_by_key, days_left_by_key, dues_by_key, trigger: str) -> list[Proposal]:
     on_hand_by_key = latest_stock_positions(session)
     with agent_run("Agent 06", trigger):
-        return a06_recoupment.run(session, exceptions, policies, on_hand_by_key, surplus_by_key, days_left_by_key, dues_by_key)
+        return a06_recoupment.run(session, exceptions, policies, on_hand_by_key, surplus_by_key, days_left_by_key, dues_by_key, forecasts)

@@ -1,13 +1,29 @@
 import datetime as dt
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from sanchay.agents.a03_forecaster import ForecastResult
 from sanchay.agents.a05_cover import dues_pipeline
-from sanchay.agents.a06_recoupment import _round_qty, find_transfer_sources, net_requirements
+from sanchay.agents.a06_recoupment import _round_qty, compute_npq, find_transfer_sources, net_requirements
 from sanchay.db import Base
 from sanchay.models import Depot, Exception_, Item, Policy, PurchaseOrder, Vendor
 from sanchay.node import current_run_id
+from sanchay.rules import get_rule
+
+
+def _policy(**overrides) -> Policy:
+    defaults = dict(
+        item_id=1, depot_id=1, service_level=0.95, safety_stock=100.0, reorder_point=0.0,
+        max_qty=0.0, proposed_aac=0.0, lead_time_mean_days=45.0,
+    )
+    defaults.update(overrides)
+    return Policy(**defaults)
+
+
+def _forecast(p50: float = 1000.0, model: str = "AutoETS") -> ForecastResult:
+    return ForecastResult(key=(1, 1), model=model, p50=p50, p10=p50 * 0.8, p90=p50 * 1.2, backtest_error=0.2, confidence="normal")
 
 
 def make_session():
@@ -111,3 +127,76 @@ def test_net_requirement_ignores_dues_outside_the_cover_horizon():
 
     assert key not in dues
     assert net[key] == 4000
+
+
+def test_compute_npq_basic_requirement():
+    policy = _policy()
+    forecast = _forecast(p50=900.0)  # 30/day
+    npq, rule_ids = compute_npq(
+        forecast=forecast, policy=policy, on_hand=500.0, dues=0.0,
+        abc_class="C", criticality="essential", max_annual_consumption=0.0,
+    )
+    # requirement = (lead_time 45 + coverage_C 12mo*30=360) days * 30/day = 12150
+    # + safety_stock 100 - on_hand 500 - dues 0
+    assert npq == pytest.approx(12150 + 100 - 500)
+    assert "coverage_C" in rule_ids
+    assert "udm_stock_counted" in rule_ids
+
+
+def test_compute_npq_never_negative():
+    policy = _policy(safety_stock=0.0)
+    forecast = _forecast(p50=30.0)
+    npq, _ = compute_npq(
+        forecast=forecast, policy=policy, on_hand=1_000_000.0, dues=0.0,
+        abc_class="A", criticality="essential", max_annual_consumption=0.0,
+    )
+    assert npq == 0.0
+
+
+def test_compute_npq_capped_for_established_ab_item():
+    policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
+    forecast = _forecast(p50=100000.0)  # deliberately huge, to force the cap to bind
+    npq, rule_ids = compute_npq(
+        forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
+        abc_class="A", criticality="essential", max_annual_consumption=1000.0,
+    )
+    cap = 1000.0 * get_rule("npq_cap_AB").value
+    assert npq == pytest.approx(cap)
+    assert "npq_cap_AB" in rule_ids
+
+
+def test_compute_npq_capped_higher_for_c_item():
+    policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
+    forecast = _forecast(p50=100000.0)
+    npq, rule_ids = compute_npq(
+        forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
+        abc_class="C", criticality="essential", max_annual_consumption=1000.0,
+    )
+    cap = 1000.0 * get_rule("npq_cap_C").value
+    assert npq == pytest.approx(cap)
+    assert "npq_cap_C" in rule_ids
+    assert get_rule("npq_cap_C").value > get_rule("npq_cap_AB").value
+
+
+def test_compute_npq_new_item_capped_at_first_buy_months():
+    policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
+    forecast = _forecast(p50=100000.0, model="analog")  # "analog" == new/insufficient-history item
+    npq, rule_ids = compute_npq(
+        forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
+        abc_class="C", criticality="essential", max_annual_consumption=0.0,
+    )
+    daily_rate = 100000.0 / 30
+    expected_cap = get_rule("new_item_first_buy").value * 30 * daily_rate
+    assert npq == pytest.approx(expected_cap)
+    assert "new_item_first_buy" in rule_ids
+
+
+def test_compute_npq_new_safety_item_gets_a_full_year_cap():
+    policy = _policy(safety_stock=0.0, lead_time_mean_days=0.0)
+    forecast = _forecast(p50=100000.0, model="analog")
+    npq, _ = compute_npq(
+        forecast=forecast, policy=policy, on_hand=0.0, dues=0.0,
+        abc_class="C", criticality="vital", max_annual_consumption=0.0,
+    )
+    daily_rate = 100000.0 / 30
+    assert npq == pytest.approx(360 * daily_rate)

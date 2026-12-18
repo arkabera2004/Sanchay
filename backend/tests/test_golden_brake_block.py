@@ -52,12 +52,17 @@ def test_golden_brake_block():
     # the seed data places squarely in the [850, 950) bucket.
     assert by_type["transfer"].qty == 900
 
-    # Demand no longer lands on the brief's illustrative 4,200 once the
-    # tuning is removed (it now comes out around 4,100-4,500 depending on
-    # whether Round 4 R5's real outlier detector winsorizes a point in this
-    # series' own gaussian noise — see DECISIONS.md) — assert a range around
-    # the real formula's output instead of a brittle exact pin.
-    assert 3800 <= by_type["demand"].qty <= 4600
+    # Round 4 R8 replaced the flat net-requirement demand qty with the real NPQ
+    # formula (lead time + coverage period + safety stock - stock - dues,
+    # capped by ABC class). The golden item classifies as ABC-C (cheap brake
+    # pads, low annual issue *value*, despite being "vital" *criticality* —
+    # two independent classifications: ABC drives coverage/review cadence,
+    # criticality drives safety stock and the NIL-stock floor), so it gets
+    # the longest coverage period (12 months) and a correspondingly large
+    # demand quantity — a real ~4x jump from the pre-NPQ ~4,100-4,500 figure,
+    # not a bug. See DECISIONS.md for the full derivation and the ABC/
+    # criticality tension this surfaces.
+    assert 17000 <= by_type["demand"].qty <= 21000
 
     assert by_type["transfer"].land_by <= dt.date.today() + dt.timedelta(days=38)
     assert by_type["demand"].land_by <= dt.date.today() + dt.timedelta(days=38)
