@@ -13,6 +13,7 @@ import json
 import random
 from pathlib import Path
 
+from genlib.checks import run_self_checks, write_summary
 from genlib.demand import assign_pattern_params, assign_patterns, simulate_monthly_demand
 from genlib.entities import build_depots, build_item_depot_pairs, build_items, build_vendors
 from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
@@ -22,6 +23,7 @@ from genlib.months import history_months
 from genlib.planted import apply_final_overrides, inject_named_items, override_hero_series
 from genlib.policy import write_policy_json
 from genlib.stock import simulate_stock
+from genlib.variants import write_variants
 
 SEED = 73
 AS_OF = dt.datetime(2026, 12, 7, 2, 10, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30)))
@@ -222,12 +224,23 @@ def main() -> None:
     write_groundtruth(out, sim, pairs)
     write_issues_and_ledger(out, issue_rows, udm_rows)
     write_policy_json(out / "policy.json")
+    write_variants(out, as_of_date)
 
-    print(f"depots={len(depots)} vendors={len(vendors)} items={len(items)} pairs={len(pairs)}")
-    print(f"fleet_holdings={len(fleet_rows)} overhaul_schedule={len(overhaul_rows)}")
-    print(f"ireps_orders={len(sim.orders)} imms_receipts={len(sim.receipts)}")
-    print(f"groundtruth_events={len(sim.groundtruth_events)} ({100 * len(sim.groundtruth_events) / (len(pairs) * len(months)):.2f}% of pair-months)")
-    print(f"imms_issues={len(issue_rows)} udm_ledger={len(udm_rows)}")
+    counts = {
+        "depots": len(depots), "vendors": len(vendors), "items": len(items), "item_depot pairs": len(pairs),
+        "fleet_holdings": len(fleet_rows), "overhaul_schedule": len(overhaul_rows),
+        "ireps_orders": len(sim.orders), "imms_receipts": len(sim.receipts),
+        "groundtruth_events": len(sim.groundtruth_events),
+        "imms_issues": len(issue_rows), "udm_ledger": len(udm_rows),
+    }
+    check_lines = run_self_checks(depots, vendors, items, pairs, sim, series, months, issue_rows, udm_rows)
+    write_summary(out, check_lines, counts)
+
+    for name, n in counts.items():
+        print(f"{name}={n}")
+    print(f"groundtruth share: {100 * len(sim.groundtruth_events) / (len(pairs) * len(months)):.2f}% of pair-months")
+    for line in check_lines:
+        print(line)
 
 
 if __name__ == "__main__":
