@@ -1,0 +1,41 @@
+{
+  "by_pattern": {
+    "Seasonal": {
+      "n": 761,
+      "pooled_accuracy": 0.7977860620039953,
+      "mean_of_pairs": 0.795776297091096,
+      "bias": 0.0066942066878982135,
+      "range_coverage": 0.0,
+      "aac_baseline_accuracy": 0.0
+    },
+    "Lumpy": {
+      "n": 538,
+      "pooled_accuracy": 0.19062761380315796,
+      "mean_of_pairs": 0.22006646601535612,
+      "bias": 0.03263441287246137,
+      "range_coverage": 0.0,
+      "aac_baseline_accuracy": 0.0
+    },
+    "Steady": {
+      "n": 1420,
+      "pooled_accuracy": 0.7992726996232713,
+      "mean_of_pairs": 0.7972379251863473,
+      "bias": 0.013953758241609167,
+      "range_coverage": 0.0,
+      "aac_baseline_accuracy": 0.0
+    },
+    "New": {
+      "n": 45,
+      "pooled_accuracy": 0.7944670698538285,
+      "mean_of_pairs": 0.8024135372949784,
+      "bias": 0.01979150393381107,
+      "range_coverage": 0.6944444444444444
+    }
+  },
+  "overall": {
+    "n": 2764,
+    "pooled_accuracy": 0.7930112583268007,
+    "bias": 0.011587262112150151,
+    "range_coverage": 0.012991962305986697
+  }
+}

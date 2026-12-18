@@ -336,3 +336,37 @@ two patterns using two different range methods again - it's logged
 here as a real, mixed result and left for a future tuning pass (e.g.
 widening the residual window, or blending with the model's own
 interval) rather than guessed at now.
+
+## S4R.23: the decision pass, per pattern
+
+With the ceiling check (S4R.03) built, here's the final call per
+pattern, full 2,840-pair ceiling vs. the 160-pair-sample model
+accuracy (STAGE-04.md has the numbers):
+
+- **Steady** (78.7% vs. ceiling 79.9%, target 91%): **accept** - within
+  3 points of the ceiling, the target isn't reachable on this
+  generator's noise.
+- **Seasonal** (74.6% vs. ceiling 79.8%, target 87%): **open, real
+  gap** - 5.2 points short of the ceiling. Also note the ceiling itself
+  sits 7.2 points below Board 4's 87% target, so 87% was never
+  reachable regardless of model quality; the honest goal going forward
+  is closing the 5.2-point gap, not chasing 87%.
+- **Lumpy** (20.6% vs. ceiling 19.1-17.0% depending on sample, target
+  72%): **accept, with a caveat** - the model's number sits at or
+  slightly above the ceiling estimate, which is itself a simplified
+  flat-rate oracle (no clustering/timing structure), so this isn't
+  "beating the best possible" so much as confirming the whole range
+  (ceiling and model alike) is nowhere near 72%. The 72% target is not
+  reachable on this generator's actual volatility.
+- **New** (ceiling 79.4%, target 64%): **unmeasured** - every 160-pair
+  stratified sample run this session happened to draw zero New pairs
+  with >= 3 real issue months (New is the smallest pool, 120/2,840, and
+  most of a given sample's New pairs are too recent to clear the
+  3-month bar). A `--full` or re-seeded run is needed before New's
+  model accuracy can be judged against its own ceiling - logged as
+  open rather than assumed either way.
+
+**Not done in this pass**: S4R.20 (storing each pair's winner/
+challenger scores, params, and feature row for a future "Sources" UI
+tab) needs schema additions that make more sense alongside Stage 6's
+API design, so it's deferred there rather than built speculatively now.

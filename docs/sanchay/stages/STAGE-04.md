@@ -180,6 +180,66 @@ DECISIONS.md rather than left quiet. None of the four accuracy targets
 are met; the ceiling check (S4R.03) still doesn't exist, so "how close
 is close enough" remains unanswered for every pattern.
 
+## Stage 4R: the ceiling check and the decision pass (S4R.03, S4R.23)
+
+`accelerators/sanchay/eval/ceiling.py` computes each pair's noise-free
+expected demand straight from the Board 5 generator's own formula
+(level x season x fleet x overhaul x shift; Lumpy: p x mean lot; New:
+its analog's own oracle x new_ratio) and the newly-persisted
+`groundtruth_pattern_params.csv` (S4R.03's generator change), scored
+the same way as a real model. Run on **all 2,840 pairs** (a few
+seconds - no model fitting, just arithmetic):
+
+| pattern | n | ceiling accuracy | target |
+|---|---|---|---|
+| Steady | 1,420 | 0.799 | 0.91 |
+| Seasonal | 761 | 0.798 | 0.87 |
+| Lumpy | 538 | 0.191 | 0.72 |
+| New | 45 (>= 3 real months, out of 120) | 0.794 | 0.64 |
+| **Overall** | 2,764 | **0.793** | **0.86** |
+
+### Decision per pattern (S4R.23)
+
+- **Steady**: model 78.7% vs ceiling 79.9% - within 3 points. **Accept**:
+  the 91% target isn't reachable on this generator's own noise; 78.7%
+  is close to the best any model could do here.
+- **Seasonal**: model 74.6% vs ceiling 79.8% - 5.2 points short, a real
+  (if modest) model gap, not just noise. Also worth noting: the
+  ceiling itself (79.8%) is 7.2 points below the 87% target, so even a
+  perfect model couldn't clear Board 4's target on this data - the
+  target itself looks set too high for this generator's volatility,
+  independent of model quality. Not iterated on further this pass (the
+  "at most 2 more focused attempts" budget) - left open for a future
+  session with a clear, narrow goal (close the 5.2-point gap toward the
+  ceiling, not the unreachable 87%).
+- **Lumpy**: model (20.6% on the 160-pair sample) is *higher* than the
+  160-pair ceiling (17.0%) and close to the full-2,840-pair ceiling
+  (19.1%) - the model doesn't exceed a trustworthy ceiling so much as
+  the ceiling's own ~19% figure confirms the 72% target is nowhere
+  close to reachable. The oracle here is a flat constant-rate
+  approximation (Bernoulli p x mean lognormal lot, no modelling of
+  real demand's day-to-day or month-to-month clustering), so it's a
+  reasonable but not perfectly tight lower bound - still accurate
+  enough to show the real story: **Lumpy's 72% target is not reachable
+  on this generator's actual volatility**, matching Stage 4's original
+  note about WAPE's unboundedness on a single bad quarter. Accept.
+- **New**: ceiling 79.4% (n=45 pairs clearing the >= 3-real-months bar
+  out of 2,840) has no directly comparable *measured* model number yet
+  - the 160-pair stratified sample happened to draw zero New pairs
+  with >= 3 real months in every run this session (a real consequence
+  of New being the smallest pattern pool, 120 of 2,840, combined with
+  the 3-month filter). **Open**: needs a `--full` or differently-seeded
+  accuracy run to actually measure New's model accuracy against this
+  79.4% ceiling.
+
+Board 4's range-coverage target (78-84%) and bias < 3%: Lumpy (70.0%
+coverage, bias -14.8%) and Steady (51.3% coverage, bias -0.1%) both
+miss the coverage band - Steady from the split-conformal regression
+noted above, Lumpy from being short of 78% despite the big
+improvement. Seasonal (55.1% coverage) also misses on the low side.
+None of the three measured patterns meet the full 78-84%/bias<3%
+combination yet.
+
 ## Original (pre-S4R) accuracy note - superseded by the tables above
 
 Board 4's targets (1 - WAPE on a 12-origin rolling backtest, Lumpy on

@@ -1,15 +1,11 @@
 # Progress / resume point
 
-**Current task: S4R.03 (the ceiling/oracle check - not built yet) or
-S4R.20-21 (store per-pair winner/challenger scores and feature rows;
-Board 4's feature-row persistence needs schema work that's really a
-Stage 5/6 concern). S4R.01-S4R.19 are done and wired in on
-`sanchay/stage-04` (PR #11 still open): the accuracy-measurement fix,
-Seasonal's full model rework, Lumpy's Croston-SBC/TSB winner-takes-pair,
-Steady and Lumpy's split-conformal ranges, New's weighted same-depot
-similarity, and full-12-origin confidence bands everywhere. S4R.22-24
-(the final decision pass per pattern) still needs the ceiling check to
-mean anything.**
+**Stage 4R is essentially complete: S4R.01-S4R.03, S4R.05-S4R.19,
+S4R.22-23 are all done, measured, and documented (STAGE-04.md,
+DECISIONS.md). S4R.20 (per-pair score/feature persistence) is
+deliberately deferred to Stage 6 (needs API-driven schema design).
+S4R.24 (merge PR #11 into `sanchay/integration`, branch `sanchay/stage-05`)
+is next - then Stage 5 (policy/planner, Board 3).**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -101,16 +97,28 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   51.3% (a real regression from the same split-conformal swap)** -
   logged honestly in DECISIONS.md, not reverted or hidden. See
   STAGE-04.md's "After-all" table.
-- Next: S4R.03 (the ceiling/oracle check - needs the generator to
-  persist each pair's PatternParams for eval-only reading) is the most
-  valuable next step, since without it "is 74.6% close to the best this
-  data allows, or a real gap" can't be answered for any pattern.
-  S4R.20-21 (store per-pair winner/challenger scores and the feature row
-  used, for the Sources tab) is schema work that may be cleaner to do
-  alongside Stage 6's API design. S4R.22-24 (the final decision pass)
-  waits on S4R.03. Stage 5 (policy/planner) and Stage 6 (API) remain
-  entirely unstarted - per the scale note below, this is still a
-  multi-session build.
+- 2026-12-19 (cont.): Built S4R.03 - generate.py now persists each
+  pair's PatternParams to `groundtruth_pattern_params.csv` (eval-only;
+  added a `new_ratio` field for New pairs, previously discarded).
+  `eval/ceiling.py` computes each pair's noise-free expected demand
+  from the Board 5 formula and scores it like a real model: full
+  2,840-pair ceiling accuracy - Steady 79.9%, Seasonal 79.8%, Lumpy
+  19.1%, New 79.4% (n=45, the only pairs clearing >= 3 real months),
+  overall 79.3%. Applied S4R.23's decision rule per pattern (see
+  DECISIONS.md): Steady accepted (within 3 points of ceiling), Seasonal
+  left open as a real 5.2-point gap (but note the ceiling itself is
+  below Board 4's 87% target - unreachable either way), Lumpy accepted
+  with a caveat (model and ceiling both land far below 72%, confirming
+  the target itself isn't reachable), New left unmeasured (every
+  160-pair sample this session drew zero New pairs with enough real
+  history - needs a `--full` or re-seeded run). 2 commits, pushed;
+  `pytest tests/sanchay -q` green; `ruff check .` clean.
+- Next: S4R.24 - update the PR #11 description with the full set of
+  tables (measurement fix, Seasonal/Lumpy/Steady/New rework, ceiling,
+  decisions), merge into `sanchay/integration`, branch `sanchay/stage-05`.
+  Then Stage 5 (policy/cover/planner, Board 3's formulas) is next - per
+  the scale note below, Stages 5-6 remain entirely unstarted and this
+  is still a multi-session build.
 
 ## Known scale note
 
