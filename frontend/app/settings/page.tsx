@@ -9,13 +9,22 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IllustrativeDataBadge } from "@/components/ui/IllustrativeDataBadge";
 import { WayamMark } from "@/components/brand/WayamMark";
+import { AssumptionBadge } from "@/components/ui/AssumptionBadge";
 
 function formatRunTime(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "Never run";
 }
 
+const SERVICE_LEVEL_RULE_ID: Record<string, string> = {
+  vital: "service_level_vital",
+  essential: "service_level_essential",
+  desirable: "service_level_desirable",
+};
+
 export default function SettingsPage() {
   const { data: settings, loading, error } = useApi(() => api.settings());
+  const { data: rules } = useApi(() => api.rules());
+  const ruleStatus = (id: string) => rules?.find((r) => r.id === id)?.status;
 
   return (
     <div className="px-4 py-6 md:p-8 space-y-4 max-w-2xl">
@@ -37,6 +46,7 @@ export default function SettingsPage() {
                 <div key={criticality}>
                   <p className="text-label-sm text-tertiary capitalize">{criticality}</p>
                   <p className="text-display-sm font-display text-primary">{(level * 100).toFixed(0)}%</p>
+                  <AssumptionBadge status={ruleStatus(SERVICE_LEVEL_RULE_ID[criticality])} />
                 </div>
               ))}
             </div>
@@ -47,7 +57,10 @@ export default function SettingsPage() {
             <dl className="space-y-2">
               <div className="flex justify-between">
                 <dt className="text-body-md text-tertiary">Review period</dt>
-                <dd className="text-body-md text-primary">{settings.review_period_months} months</dd>
+                <dd className="flex items-center gap-2 text-body-md text-primary">
+                  {settings.review_period_months} months
+                  <AssumptionBadge status={ruleStatus("review_period_months")} />
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-body-md text-tertiary">Default lot size</dt>
