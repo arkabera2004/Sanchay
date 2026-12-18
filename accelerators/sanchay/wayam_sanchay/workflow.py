@@ -10,10 +10,26 @@ from pathlib import Path
 
 from core import Ctx, step
 from wayam_sanchay.analysis import DataIntakeError, check_freshness, store_reference_tables
+from wayam_sanchay.backtest import accuracy as backtest_accuracy_score
+from wayam_sanchay.backtest import rolling_origin_forecasts
 from wayam_sanchay.cleaning import build_monthly_totals, cap_outliers, dedupe_issues, monthly_series_for_range, repair_stockout_months
-from wayam_sanchay.profiling import classify_pattern, detect_level_shift, months_of_history, weekly_net_demand
+from wayam_sanchay.confidence import confidence_band
+from wayam_sanchay.forecasters.seasonal_categories import load_item_categories
+from wayam_sanchay.forecasters.seasonal_challenger import safe_forecast_with_challenger
+from wayam_sanchay.forecasters.seasonal_exog import load_fleet_holdings, load_overhaul_schedule
+from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, save_models, train_global_models
+from wayam_sanchay.profiling import (
+    classify_pattern,
+    detect_level_shift,
+    monthly_seasonal_index,
+    months_of_history,
+    week_start_dates,
+    weekly_net_demand,
+)
+from wayam_sanchay.rules import safe_forecast
 from wayam_sanchay.store import get_connection
 
+FORECASTER_MAX_FALLBACK_SHARE = 0.05
 HISTORY_MONTHS = 36
 
 
@@ -56,18 +72,22 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
             for row in csv.DictReader(f):
                 ledger_by_pair.setdefault((row["pl_number"], row["depot_code"]), []).append(row)
 
+    days_at_zero_by_key: dict[tuple[str, str, str], int] = {}
+    monthend_path = data_path / "imms_stock_monthend.csv"
+    if monthend_path.exists():
+        with monthend_path.open(newline="") as f:
+            for row in csv.DictReader(f):
+                days_at_zero_by_key[(row["pl_number"], row["depot_code"], row["month"])] = int(row["days_at_zero"])
+
     conn = get_connection()
     try:
         pairs = conn.execute("SELECT pl_number, depot_code FROM sanchay_item_depot").fetchall()
         for pair in pairs:
             key = (pair["pl_number"], pair["depot_code"])
             raw_series = monthly_series_for_range(totals.get(key, {}), months)
-
-            # No days-at-zero signal exists yet from Stage 2's outputs without
-            # reconstructing a daily stock curve - see CONTRACT-GAPS.md. Until
-            # then stockout repair is a no-op (all-zero days_at_zero).
-            repaired, was_repaired = repair_stockout_months(raw_series, [0] * len(months))
-            label, adi, cv2, strength = classify_pattern(repaired)
+            days_at_zero = [days_at_zero_by_key.get((key[0], key[1], m.isoformat()), 0) for m in months]
+            repaired, was_repaired = repair_stockout_months(raw_series, days_at_zero)
+            label, adi, cv2, strength = classify_pattern(repaired, months=months)
             capped, was_capped = cap_outliers(repaired, pattern=label)
 
             for month, raw, cleaned, rep_flag, cap_flag in zip(months, raw_series, capped, was_repaired, was_capped, strict=True):
@@ -80,7 +100,9 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
             shift_detected, shift_pct, shift_note = False, 0.0, "no udm_ledger rows for this pair"
             if key in ledger_by_pair:
-                shift_detected, shift_pct, shift_note = detect_level_shift(weekly_net_demand(ledger_by_pair[key], as_of_date))
+                weekly = weekly_net_demand(ledger_by_pair[key], as_of_date)
+                seasonal_index = monthly_seasonal_index(repaired, months)
+                shift_detected, shift_pct, shift_note = detect_level_shift(weekly, week_start_dates(as_of_date), seasonal_index)
 
             conn.execute(
                 "INSERT OR REPLACE INTO sanchay_profile "
@@ -97,3 +119,104 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
     ctx.log("profiled pairs", profiled=len(pairs), issues_deduped=n_dropped)
     return {"profiled_pairs": len(pairs)}
+
+
+@step("forecaster")
+def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = None, **_: object) -> dict:
+    """Forecasts every pair by its own pattern_label (S4.01-S4.13,
+    S4R.05-14 for Seasonal's global model), bands confidence from a
+    full 12-origin backtest (the global model's own backtest
+    scores, for Seasonal), and persists to sanchay_forecast. Fails the
+    run if more than FORECASTER_MAX_FALLBACK_SHARE of pairs needed the
+    naive fallback - `pairs_limit` exists only so tests don't have to
+    forecast all 2,840 pairs; a real run never passes it."""
+    data_path = Path(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of)
+    months = _history_months(as_of_date)
+
+    conn = get_connection()
+    try:
+        profiles = conn.execute("SELECT pl_number, depot_code, pattern_label FROM sanchay_profile").fetchall()
+        if pairs_limit is not None:
+            profiles = profiles[:pairs_limit]
+
+        items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
+        monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
+        series_by_key: dict[tuple[str, str], list[float]] = {}
+        for row in monthly_rows:
+            series_by_key.setdefault((row["pl_number"], row["depot_code"]), []).append(row["qty_cleaned"])
+
+        candidate_texts, candidate_meta, candidate_series = {}, {}, {}
+        for pl, depot, label in ((r["pl_number"], r["depot_code"], r["pattern_label"]) for r in profiles):
+            if label != "New" and pl in items_by_pl:
+                item = items_by_pl[pl]
+                candidate_texts[f"{pl}|{depot}"] = f"{item['description']} {item['family']}"
+                candidate_meta[f"{pl}|{depot}"] = {"depot": depot, "wagon_use": item["wagon_use"], "family": item["family"], "vendor_group": item["vendor_group"]}
+                candidate_series[f"{pl}|{depot}"] = series_by_key.get((pl, depot), [])
+
+        # Seasonal is the one pattern Board 4 asks for a single model
+        # shared across every pair, so it's trained once here, not
+        # inside the per-pair loop below.
+        seasonal_rows = [r for r in profiles if r["pattern_label"] == "Seasonal"]
+        seasonal_models = seasonal_frame = fleet = overhaul = item_categories = None
+        if seasonal_rows:
+            fleet, overhaul, item_categories = load_fleet_holdings(data_path), load_overhaul_schedule(data_path), load_item_categories(data_path)
+            seasonal_pairs = [
+                SeasonalPairInput(pl_number=r["pl_number"], depot=r["depot_code"], months=months, series=series_by_key.get((r["pl_number"], r["depot_code"]), []))
+                for r in seasonal_rows
+            ]
+            seasonal_frame = build_training_frame(seasonal_pairs, fleet, overhaul, item_categories)
+            seasonal_models = train_global_models(seasonal_frame)
+            save_models(seasonal_models, seasonal_frame)
+        seasonal_pairs_by_key = {(p.pl_number, p.depot): p for p in seasonal_pairs} if seasonal_rows else {}
+
+        fallback_count = 0
+        for row in profiles:
+            key, label = (row["pl_number"], row["depot_code"]), row["pattern_label"]
+            series = series_by_key.get(key, [])
+
+            if label == "Seasonal" and seasonal_models is not None:
+                result, scores = safe_forecast_with_challenger(
+                    seasonal_pairs_by_key[key], seasonal_models, seasonal_frame, fleet, overhaul, item_categories,
+                )
+                is_fallback = result.model.startswith("fallback")
+                winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
+                pair_accuracy = max(0.0, 1 - winner_wape)
+            else:
+                kwargs = {}
+                if label == "New":
+                    item = items_by_pl.get(key[0])
+                    item_text = f"{item['description']} {item['family']}" if item else ""
+                    item_meta = {"depot": key[1], "wagon_use": item["wagon_use"] if item else "", "family": item["family"] if item else "", "vendor_group": item["vendor_group"] if item else ""}
+                    kwargs = {
+                        "item_text": item_text, "item_meta": item_meta,
+                        "candidate_texts": candidate_texts, "candidate_meta": candidate_meta, "candidate_series": candidate_series,
+                    }
+
+                result = safe_forecast(series, months, label, horizon=12, **kwargs)
+                is_fallback = result.model.startswith("fallback")
+
+                backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, **kwargs)
+                pair_accuracy = 1.0
+                if backtest_rows:
+                    pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
+
+            fallback_count += int(is_fallback)
+            band = confidence_band(pair_accuracy, label)
+
+            for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):
+                conn.execute(
+                    "INSERT OR REPLACE INTO sanchay_forecast (pl_number, depot_code, month, model, q10, q50, q90, confidence_band, is_fallback) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                    (key[0], key[1], month.isoformat(), result.model, q10, q50, q90, band, int(is_fallback)),
+                )
+        conn.commit()
+    finally:
+        conn.close()
+
+    fallback_share = fallback_count / len(profiles) if profiles else 0.0
+    if fallback_share > FORECASTER_MAX_FALLBACK_SHARE:
+        raise RuntimeError(f"{fallback_share:.1%} of pairs needed the fallback forecaster (> {FORECASTER_MAX_FALLBACK_SHARE:.0%} limit)")
+
+    ctx.log("forecasted pairs", forecasted=len(profiles), fallback=fallback_count)
+    return {"forecasted_pairs": len(profiles), "fallback_pairs": fallback_count}

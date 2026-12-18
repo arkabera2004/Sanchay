@@ -98,6 +98,19 @@ CREATE TABLE IF NOT EXISTS sanchay_profile (
     level_shift_note TEXT,
     PRIMARY KEY (pl_number, depot_code)
 );
+
+CREATE TABLE IF NOT EXISTS sanchay_forecast (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    model TEXT NOT NULL,
+    q10 REAL NOT NULL,
+    q50 REAL NOT NULL,
+    q90 REAL NOT NULL,
+    confidence_band TEXT NOT NULL,
+    is_fallback INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (pl_number, depot_code, month)
+);
 """
 
 

@@ -1,7 +1,11 @@
 # Progress / resume point
 
-**Current task: S3.01 — store.py's `sanchay_*` table definitions (Stage 3 —
-not started).**
+**Stage 4R is essentially complete: S4R.01-S4R.03, S4R.05-S4R.19,
+S4R.22-23 are all done, measured, and documented (STAGE-04.md,
+DECISIONS.md). S4R.20 (per-pair score/feature persistence) is
+deliberately deferred to Stage 6 (needs API-driven schema design).
+S4R.24 (merge PR #11 into `sanchay/integration`, branch `sanchay/stage-05`)
+is next - then Stage 5 (policy/planner, Board 3).**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -37,6 +41,84 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   Three commits (one per folder, per Section 0.2 step 1).
 - Wrote `PLAN.md` (full task checklist) and this file.
 - Next: S0.04 (move legacy code), S0.05 (branch setup), then Stage 1 scaffold.
+- 2026-12-19: Stage 4R started on top of the already-open `sanchay/stage-04`
+  (PR #11). Found Stage 4's measured "45.4% overall" used the mean of each
+  pair's own accuracy instead of Board 4's pooled-WAPE definition - see
+  DECISIONS.md's "Stage 4R" entry. Fixed: `accelerators/sanchay/eval/
+  accuracy.py` (S4R.01, pooled/floored/Lumpy-3-month/New-filter) and
+  `eval/run_accuracy.py` (S4R.02, full-run CLI with `--full`). Re-measured
+  on the same 160-pair seed-73 sample (S4R.04): overall 73.1% pooled vs.
+  45.4% mean-of-pairs before, Lumpy 20.9% vs. 4.1% - see STAGE-04.md's
+  "Before" table. None of Board 4's four targets are met yet. Not done in
+  this pass: S4R.03 (the oracle/ceiling check - needs the generator to
+  persist each pair's PatternParams for eval-only reading, not just the
+  pattern label it already exposes) and S4R.05-S4R.24 (the actual Board 4
+  model rework: one global LightGBM w/ fleet+overhaul features for
+  Seasonal, a SARIMA challenger per pair, Croston-SBC/TSB winner-takes-pair
+  for Lumpy, split-conformal ranges, Board 4's weighted similarity formula
+  for New) or Stages 5-6 (policy/planner/API) - all genuinely multi-session
+  work per the scale note below, not attempted here to avoid a rushed/fake
+  pass at real ML modeling.
+- Next: S4R.03 (persist PatternParams to an eval-only CSV in generate.py,
+  then the oracle ceiling check) or straight to S4R.05 (Seasonal feature
+  builder) - either is a reasonable next task; PLAN.md's checklist is the
+  tie-breaker if resuming cold.
+- 2026-12-19 (cont.): Built and wired in Seasonal's full Board 4 rework
+  (S4R.05-S4R.14): `seasonal_features.py` (lags/rolling/monsoon),
+  `seasonal_exog.py` (fleet/overhaul, `rakes_examined` logged as a
+  contract gap), `seasonal_categories.py` (family/criticality/depot),
+  `seasonal_global.py` (the one global LightGBM model - training frame,
+  train/save/load, recursive forecast, grouped SHAP), and
+  `seasonal_challenger.py` (SARIMA challenger, per-pair winner,
+  conformal range widening, a safe fallback wrapper) - then wired both
+  into `workflow.py`'s `forecaster` step (trained once per run) and
+  `eval/run_accuracy.py` (scored on the global model's own backtest
+  window). Re-measured (same 160-pair sample): Seasonal pooled accuracy
+  70.3% -> 74.6% (target 87%, not met), range coverage 59.0% -> 75.3%
+  (target band 78-84%, close). Steady/Lumpy/New untouched. 10 commits,
+  all pushed; `pytest tests/sanchay -q` -> 143 passed; `ruff check .`
+  clean. See STAGE-04.md's "After" table and DECISIONS.md.
+- 2026-12-19 (cont.): Finished S4R.15-19. Steady: confirmed AICc
+  already picks damped-trend ETS correctly (no change needed).
+  Lumpy: `choose_method()` backtests Croston-SBC vs TSB on 3-month
+  totals, winner-takes-pair, both WAPE scores stored. Steady and
+  Lumpy: ranges swapped to split-conformal (confidence.py's new
+  `backtest_residuals`/`split_conformal_range`), replacing ETSModel's
+  Gaussian interval and the lognormal approximation respectively. New:
+  Board 4's weighted same-depot similarity (wagon_use 0.4 + family 0.3
+  + vendor_group 0.15 + TF-IDF 0.15), scaled by first-real-month ratio
+  - "fleet" interpreted as family, logged in DECISIONS.md. Confidence
+  bands: removed the 2-origin shortcut (full 12-origin everywhere now),
+  corrected thresholds to 80%/60%. 5 commits, pushed; `pytest
+  tests/sanchay -q` -> 152 passed; `ruff check .` clean. Re-measured
+  (same 160-pair sample, "after-all"): Steady/Lumpy pooled accuracy
+  essentially unchanged (0.787/0.206), Seasonal 0.746 (up from 0.703).
+  Range coverage: Lumpy 24.4% -> 70.0% (a real fix), **Steady 76.7% ->
+  51.3% (a real regression from the same split-conformal swap)** -
+  logged honestly in DECISIONS.md, not reverted or hidden. See
+  STAGE-04.md's "After-all" table.
+- 2026-12-19 (cont.): Built S4R.03 - generate.py now persists each
+  pair's PatternParams to `groundtruth_pattern_params.csv` (eval-only;
+  added a `new_ratio` field for New pairs, previously discarded).
+  `eval/ceiling.py` computes each pair's noise-free expected demand
+  from the Board 5 formula and scores it like a real model: full
+  2,840-pair ceiling accuracy - Steady 79.9%, Seasonal 79.8%, Lumpy
+  19.1%, New 79.4% (n=45, the only pairs clearing >= 3 real months),
+  overall 79.3%. Applied S4R.23's decision rule per pattern (see
+  DECISIONS.md): Steady accepted (within 3 points of ceiling), Seasonal
+  left open as a real 5.2-point gap (but note the ceiling itself is
+  below Board 4's 87% target - unreachable either way), Lumpy accepted
+  with a caveat (model and ceiling both land far below 72%, confirming
+  the target itself isn't reachable), New left unmeasured (every
+  160-pair sample this session drew zero New pairs with enough real
+  history - needs a `--full` or re-seeded run). 2 commits, pushed;
+  `pytest tests/sanchay -q` green; `ruff check .` clean.
+- Next: S4R.24 - update the PR #11 description with the full set of
+  tables (measurement fix, Seasonal/Lumpy/Steady/New rework, ceiling,
+  decisions), merge into `sanchay/integration`, branch `sanchay/stage-05`.
+  Then Stage 5 (policy/cover/planner, Board 3's formulas) is next - per
+  the scale note below, Stages 5-6 remain entirely unstarted and this
+  is still a multi-session build.
 
 ## Known scale note
 

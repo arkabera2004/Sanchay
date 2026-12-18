@@ -108,23 +108,49 @@ def inject_named_items(rng, items: list, items_by_pl: dict, pairs: list, pairs_b
         _ensure_pair_at_depot(rng, pairs, pairs_by_key, pl, donor_depot, "Steady", protect=depots_by_pl[pl] - {donor_depot})
 
 
+HERO_SEASON_AMP = 0.30
+
+
+def _hero_season(month: dt.date) -> float:
+    """Monsoon-peak shape (Board 5): July-September run high, the rest of
+    the year a bit below, same formula as the generator's own Seasonal
+    pairs (demand.py's _season_multiplier)."""
+    return 1 + HERO_SEASON_AMP if month.month in (7, 8, 9) else 1 - 0.3 * HERO_SEASON_AMP
+
+
+HERO_SHIFT_PCT = 0.19
+HERO_SHIFT_WEEKS = 6
+
+
 def override_hero_series(rng, series: dict, months: list[dt.date]) -> None:
     """Replaces the hero's randomly-simulated series with a crafted one,
     BEFORE AAC is computed and BEFORE stock is simulated, so both come out
-    consistent with the story instead of needing yet another patch: a flat
-    ~1,200/month baseline for the older 24 months (AAC on record = 14,400)
-    and a +22% bump in the last 2 months ("issues up 22% in six weeks")."""
+    consistent with the story instead of needing yet another patch: a
+    monsoon-peak seasonal shape at a ~1,200/month average throughout (AAC
+    on record = 14,400 from the first 24 months, rescaled back to that
+    mean). The level shift itself is applied later, directly to the UDM
+    ledger's own daily rows (apply_hero_udm_shift) rather than here - the
+    self-check compares six real weeks against the six before, and a
+    month-granularity bump can't land on an exact week boundary."""
     hero_key = (HERO_PL, HERO_DEPOT)
-    baseline = [1200 * (1.0 + rng.uniform(-0.05, 0.05)) for _ in range(24)]
+    baseline = [1200 * _hero_season(m) * (1.0 + rng.uniform(-0.02, 0.02)) for m in months[:24]]
     mean_baseline = sum(baseline) / len(baseline)
     baseline = [v * (1200 / mean_baseline) for v in baseline]
 
-    recent = []
-    for i in range(len(months) - 24):
-        level = 1200 * (1.22 if i >= len(months) - 26 else 1.0)
-        recent.append(level * (1.0 + rng.uniform(-0.04, 0.04)))
-
+    recent = [1200 * _hero_season(m) * (1.0 + rng.uniform(-0.01, 0.01)) for m in months[24:]]
     series[hero_key] = baseline + recent
+
+
+def apply_hero_udm_shift(udm_rows: list[dict], as_of: dt.date) -> None:
+    """Scales the hero's own UDM issue rows up by HERO_SHIFT_PCT for the
+    HERO_SHIFT_WEEKS weeks ending the day before `as_of`, leaving earlier
+    rows alone - "issues up 22% in the last six weeks" at the exact
+    week-level granularity the self-check and level-shift detector read."""
+    cutoff = as_of - dt.timedelta(days=7 * HERO_SHIFT_WEEKS)
+    for row in udm_rows:
+        is_hero_issue = row["pl_number"] == HERO_PL and row["depot_code"] == HERO_DEPOT and row["kind"] == "issue"
+        if is_hero_issue and dt.date.fromisoformat(row["date"]) >= cutoff:
+            row["qty"] = round(row["qty"] * (1 + HERO_SHIFT_PCT))
 
 
 def apply_final_overrides(series: dict, sim, months: list[dt.date]) -> None:

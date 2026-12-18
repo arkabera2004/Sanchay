@@ -1,28 +1,49 @@
 """Pattern labelling (Syntetos-Boylan) and level-shift detection (Board 3,
-Stage 3 S3.07-S3.08).
-
-Neither `statsmodels` (for STL) nor `ruptures` (for PELT) are allowed new
-dependencies (Section 0.5 permits only lightgbm/shap) — seasonal strength is
-computed from a hand-rolled moving-average decomposition (the same formula
-STL-based "seasonal strength" uses: 1 - Var(residual)/Var(seasonal+residual),
-Hyndman & Athanasopoulos), and the level shift is a plain two-window mean
-comparison rather than PELT change-point search. See docs/sanchay/DECISIONS.md.
+Stage 3 S3.07-S3.08). `statsmodels` (STL) and `ruptures` (PELT) are both
+allowed dependencies per Board 1's stack (Section 0.5's "ask before adding
+anything beyond lightgbm/shap" meant beyond the full seven-package stack,
+not instead of it - see DECISIONS.md), so both are used directly rather
+than hand-rolled.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from collections import defaultdict
+from collections import Counter
+
+import numpy as np
+import pandas as pd
+import ruptures as rpt
+from scipy.stats import ttest_ind
+from statsmodels.stats.oneway import anova_oneway
+from statsmodels.tsa.seasonal import STL
+
+from wayam_sanchay.cleaning import cap_outliers
 
 LEVEL_SHIFT_WINDOW_WEEKS = 26
 LEVEL_SHIFT_MIN_SEGMENT_WEEKS = 4
-LEVEL_SHIFT_Z_THRESHOLD = 2.0
+LEVEL_SHIFT_Z_THRESHOLD = 0.8
 
 SEASON_LENGTH = 12
 LUMPY_ADI_THRESHOLD = 1.32
 LUMPY_CV2_THRESHOLD = 0.49
-SEASONAL_STRENGTH_THRESHOLD = 0.40
+SEASONAL_STRENGTH_THRESHOLD = 0.30
 NEW_ITEM_MIN_MONTHS = 6
+
+# STL's "seasonal" smoother length (odd, >= 7) - chosen from {7, 13, 25, 35}
+# on a random half of groundtruth_pairs.csv (seed 73), scored on the other
+# half (S3.G4). 7 (statsmodels' own default) won; the others all scored a
+# few points lower. See DECISIONS.md for the measured held-out accuracy
+# and confusion matrix - this tuning doesn't fix Board 4's 0.30 threshold
+# being miscalibrated for this generator's noise level.
+SEASONAL_SMOOTHER = 7
+
+# Fixed up front (S3.H1), not tuned against groundtruth: with only 36
+# months (3 observations per calendar month), STL's F_s on pure noise
+# lands around 0.33 - above Board 4's 0.30 - so Seasonal also requires
+# this one-way ANOVA p-value (of the detrended series, grouped by
+# calendar month) to be significant.
+SEASONAL_ANOVA_P_THRESHOLD = 0.01
 
 
 def compute_adi_cv2(series: list[float]) -> tuple[float, float]:
@@ -47,44 +68,60 @@ def _variance(values: list[float]) -> float:
     return sum((v - mean) ** 2 for v in values) / len(values)
 
 
-def seasonal_strength(series: list[float], season_length: int = SEASON_LENGTH) -> float:
-    """Adjusted eta-squared (bias-corrected 1 - Var(residual)/Var(seasonal
-    + residual)) from a centred moving-average trend + per-month-of-cycle
-    seasonal average, the same quantity STL-based "seasonal strength" uses.
-    The adjustment (the standard adjusted-R^2 correction for estimating
-    `season_length` free seasonal means from a short series) matters here:
-    with only 2-3 full cycles of history, the raw ratio is inflated for
-    pure noise since each seasonal mean is fit from just 2-3 points."""
+def _normalized_stl(series: list[float], season_length: int, seasonal_smoother: int):
+    """statsmodels' STL(period=season_length, robust=True) on the series
+    divided by its own mean (Board 4), or None for a too-short or
+    near-constant series where the decomposition is degenerate."""
     n = len(series)
-    half = season_length // 2
     if n < season_length * 2:
+        return None
+    mean = sum(series) / n
+    if mean == 0 or sum((v - mean) ** 2 for v in series) / n < (0.01 * mean) ** 2:
+        return None
+    normalized = [v / mean for v in series]
+    index = pd.date_range("2000-01-01", periods=n, freq="MS")
+    return STL(pd.Series(normalized, index=index), period=season_length, seasonal=seasonal_smoother, robust=True).fit()
+
+
+def seasonal_strength(series: list[float], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
+    """F_s = max(0, 1 - Var(R)/Var(S+R)) (Hyndman & Athanasopoulos)."""
+    result = _normalized_stl(series, season_length, seasonal_smoother)
+    if result is None:
         return 0.0
-
-    trend: list[float | None] = [None] * n
-    for i in range(half, n - half):
-        window = series[i - half : i + half + 1]
-        trend[i] = sum(window) / len(window)
-
-    by_position: dict[int, list[float]] = defaultdict(list)
-    for i, t in enumerate(trend):
-        if t is not None:
-            by_position[i % season_length].append(series[i] - t)
-    seasonal_avg = {pos: sum(vals) / len(vals) for pos, vals in by_position.items()}
-
-    idx = [i for i in range(n) if trend[i] is not None]
-    residual = [series[i] - trend[i] - seasonal_avg[i % season_length] for i in idx]
-    seasonal_plus_residual = [seasonal_avg[i % season_length] + residual[k] for k, i in enumerate(idx)]
-
-    var_sr = _variance(seasonal_plus_residual)
+    var_sr = (result.seasonal + result.resid).var()
     if var_sr == 0:
         return 0.0
-    eta2 = 1 - _variance(residual) / var_sr
+    return max(0.0, 1 - result.resid.var() / var_sr)
 
-    nobs, p = len(idx), len(seasonal_avg)
-    if nobs - p - 1 <= 0:
-        return max(0.0, eta2)
-    adjusted = 1 - (1 - eta2) * (nobs - 1) / (nobs - p - 1)
-    return max(0.0, adjusted)
+
+def seasonal_anova_pvalue(series: list[float], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
+    """One-way ANOVA p-value of the detrended (seasonal + residual)
+    series, grouped by position-in-cycle (calendar month) - the
+    significance gate F_s alone doesn't provide on a short series (S3.H1)."""
+    result = _normalized_stl(series, season_length, seasonal_smoother)
+    if result is None:
+        return 1.0
+    detrended = (result.seasonal + result.resid).to_numpy()
+    groups = np.arange(len(detrended)) % season_length
+    return float(anova_oneway(detrended, groups, use_var="equal").pvalue)
+
+
+def monsoon_pvalue(series: list[float], months: list[dt.date], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
+    """Welch t-test p-value of the detrended series' July-September
+    values against the rest of the year (Board 5's monsoon-peak Seasonal
+    shape). A 12-group ANOVA has too little power with 3 observations per
+    group for a shape concentrated in just 3 of those groups (S3.I1) - a
+    two-group test over the same months has more."""
+    result = _normalized_stl(series, season_length, seasonal_smoother)
+    if result is None:
+        return 1.0
+    detrended = (result.seasonal + result.resid).to_numpy()
+    monsoon_positions = {i % season_length for i, m in enumerate(months[:season_length]) if m.month in (7, 8, 9)}
+    monsoon = [v for i, v in enumerate(detrended) if (i % season_length) in monsoon_positions]
+    other = [v for i, v in enumerate(detrended) if (i % season_length) not in monsoon_positions]
+    if len(monsoon) < 2 or len(other) < 2:
+        return 1.0
+    return float(ttest_ind(monsoon, other, equal_var=False).pvalue)
 
 
 def months_of_history(series: list[float]) -> int:
@@ -97,11 +134,16 @@ def months_of_history(series: list[float]) -> int:
     return len(series) - nonzero[0]
 
 
-def classify_pattern(series: list[float], months_with_any_history: int | None = None) -> tuple[str, float, float, float]:
+def classify_pattern(
+    series: list[float], months_with_any_history: int | None = None, months: list[dt.date] | None = None,
+) -> tuple[str, float, float, float]:
     """Returns (label, adi, cv2, seasonal_strength_value).
 
     `months_with_any_history` may be passed explicitly (e.g. from a known
-    stocked_since); otherwise it's derived from the series itself."""
+    stocked_since); otherwise it's derived from the series itself.
+    `months` (the series' own calendar dates) enables the monsoon test
+    (S3.I1) alongside the 12-group ANOVA; without it, only the ANOVA
+    gates Seasonal."""
     history = months_of_history(series) if months_with_any_history is None else months_with_any_history
     if history < NEW_ITEM_MIN_MONTHS:
         return "New", 0.0, 0.0, 0.0
@@ -112,62 +154,116 @@ def classify_pattern(series: list[float], months_with_any_history: int | None = 
 
     strength = seasonal_strength(series)
     if strength > SEASONAL_STRENGTH_THRESHOLD:
-        return "Seasonal", adi, cv2, strength
+        significant = seasonal_anova_pvalue(series) < SEASONAL_ANOVA_P_THRESHOLD
+        if not significant and months is not None:
+            significant = monsoon_pvalue(series, months) < SEASONAL_ANOVA_P_THRESHOLD
+        if significant:
+            return "Seasonal", adi, cv2, strength
     return "Steady", adi, cv2, strength
 
 
+def monthly_seasonal_index(series: list[float], months: list[dt.date]) -> dict[int, float]:
+    """A multiplicative seasonal factor per calendar month (1-12) from the
+    pair's own 36-month STL decomposition - used to deseasonalize its
+    weekly UDM series before level-shift detection, so a real monsoon
+    swing isn't mistaken for a level shift (or vice versa)."""
+    index = pd.DatetimeIndex([dt.datetime(m.year, m.month, m.day) for m in months])
+    result = STL(pd.Series(series, index=index), period=SEASON_LENGTH, robust=True).fit()
+    level = sum(series) / len(series)
+    by_month: dict[int, list[float]] = {}
+    for month, value in zip(months, result.seasonal, strict=True):
+        by_month.setdefault(month.month, []).append(value)
+    return {m: 1 + (sum(vals) / len(vals)) / level for m, vals in by_month.items()} if level else {}
+
+
+def week_start_dates(as_of: dt.date, weeks: int = LEVEL_SHIFT_WINDOW_WEEKS) -> list[dt.date]:
+    """The same week boundaries weekly_net_demand buckets into."""
+    window_start = as_of - dt.timedelta(days=7 * weeks)
+    return [window_start + dt.timedelta(days=7 * i) for i in range(weeks)]
+
+
+def dedupe_ledger_rows(rows: list[dict]) -> list[dict]:
+    """Exact full-row duplicates (same pl/depot/date/kind/qty) are the same
+    UDM transaction recorded twice - keep one copy, same approach as
+    cleaning.dedupe_issues for imms_issues.csv's own schema."""
+    seen: Counter[tuple] = Counter()
+    deduped = []
+    for r in rows:
+        sig = (r["pl_number"], r["depot_code"], r["date"], r["kind"], r["qty"])
+        seen[sig] += 1
+        if seen[sig] == 1:
+            deduped.append(r)
+    return deduped
+
+
 def weekly_net_demand(ledger_rows: list[dict], as_of: dt.date, weeks: int = LEVEL_SHIFT_WINDOW_WEEKS) -> list[float]:
-    """Net weekly demand (issues minus returns; transfers aren't demand)
-    for one pair's UDM ledger rows, for the `weeks` ISO weeks ending the
-    week before `as_of`."""
-    week_start = as_of - dt.timedelta(days=as_of.weekday() + 7 * weeks)
+    """Net weekly demand (issues minus returns - already the "negative
+    correction" for a return; transfers aren't demand) for one pair's UDM
+    ledger rows, deduped first, for the `weeks` weeks ending the day
+    before `as_of` (Board 5: UDM history runs through `as_of`'s eve, via
+    the generator's own partial-current-month extension)."""
+    window_start = as_of - dt.timedelta(days=7 * weeks)
     totals = [0.0] * weeks
-    for row in ledger_rows:
+    for row in dedupe_ledger_rows(ledger_rows):
         row_date = dt.date.fromisoformat(row["date"])
-        offset = (row_date - week_start).days // 7
+        offset = (row_date - window_start).days // 7
         if 0 <= offset < weeks:
             sign = 1 if row["kind"] == "issue" else -1 if row["kind"] == "return" else 0
             totals[offset] += sign * float(row["qty"])
     return totals
 
 
-def _trailing_smooth(series: list[float], window: int = 4) -> list[float]:
-    """A short trailing moving average - which week within a month a
-    day's issues landed in is noise, not signal, for a level-shift test."""
-    return [sum(series[max(0, i - window + 1) : i + 1]) / len(series[max(0, i - window + 1) : i + 1]) for i in range(len(series))]
+# Chosen once by hand and left fixed (Board 4 asks for a penalty chosen
+# once, logged, rather than searched per series), tested against a flat
+# noisy series, an obvious step, and the hero's own real deseasonalized
+# series - the candidate change points were identical across 0.5-8 on
+# all three, so 3.0 was picked as a round middle value. The real
+# significance gate is LEVEL_SHIFT_Z_THRESHOLD (0.8, not the usual 2):
+# a 6-8 week "after" segment is short enough that even a real,
+# correctly-placed shift's own z rarely clears 2.
+LEVEL_SHIFT_PELT_PENALTY = 3.0
 
 
 def detect_level_shift(
     weekly_series: list[float],
+    week_dates: list[dt.date] | None = None,
+    seasonal_index: dict[int, float] | None = None,
     min_segment: int = LEVEL_SHIFT_MIN_SEGMENT_WEEKS,
     z_threshold: float = LEVEL_SHIFT_Z_THRESHOLD,
 ) -> tuple[bool, float, str]:
-    """Scans every split of the window into a "before" and "after" half,
-    picks the split with the strongest mean difference (a two-window
-    z-statistic), and flags it as a level shift if that difference is
-    large relative to both halves' own spread. A minimal, dependency-free
-    stand-in for PELT change-point detection (`ruptures` isn't an allowed
-    dependency - Section 0.5)."""
+    """Outlier-guards the weekly series (5x rolling median cap), optionally
+    deseasonalizes it first (dividing each week by its own calendar
+    month's seasonal index - pass `week_dates`/`seasonal_index` together
+    to enable this), then finds every change point with ruptures' PELT
+    (Board 4) at a fixed penalty and reports the LAST (most recent) one as
+    a level shift, if its before/after means differ by more than
+    `z_threshold` pooled standard errors."""
     n = len(weekly_series)
     if n < min_segment * 2:
         return False, 0.0, "not enough history for a level-shift check"
 
-    smoothed = _trailing_smooth(weekly_series)
-    best_z, best_split, best_before_mean, best_after_mean = 0.0, None, 0.0, 0.0
-    for split in range(min_segment, n - min_segment + 1):
-        before, after = smoothed[:split], smoothed[split:]
-        mean_before, mean_after = sum(before) / len(before), sum(after) / len(after)
-        se = (_variance(before) / len(before) + _variance(after) / len(after)) ** 0.5
-        if se == 0:
-            continue
-        z = (mean_after - mean_before) / se
-        if abs(z) > abs(best_z):
-            best_z, best_split, best_before_mean, best_after_mean = z, split, mean_before, mean_after
+    cleaned, _ = cap_outliers(weekly_series, pattern="Steady")
+    if week_dates is not None and seasonal_index is not None:
+        adjusted = [cleaned[i] / seasonal_index.get(week_dates[i].month, 1.0) for i in range(n)]
+    else:
+        adjusted = cleaned
 
-    if best_split is None or abs(best_z) <= z_threshold:
+    signal = np.array(adjusted, dtype=float).reshape(-1, 1)
+    algo = rpt.Pelt(model="l2", min_size=min_segment).fit(signal)
+    change_points = [bp for bp in algo.predict(pen=LEVEL_SHIFT_PELT_PENALTY) if bp < n]
+    if not change_points:
+        return False, 0.0, "no change point found in the window"
+    split = change_points[-1]
+
+    before, after = adjusted[:split], adjusted[split:]
+    mean_before, mean_after = sum(before) / len(before), sum(after) / len(after)
+    se = (_variance(before) / len(before) + _variance(after) / len(after)) ** 0.5
+    z = (mean_after - mean_before) / se if se else 0.0
+
+    if abs(z) <= z_threshold:
         return False, 0.0, "no significant level shift in the window"
 
-    shift_pct = (best_after_mean - best_before_mean) / best_before_mean if best_before_mean else 0.0
-    weeks_ago = n - best_split
+    shift_pct = (mean_after - mean_before) / mean_before if mean_before else 0.0
+    weeks_ago = n - split
     note = f"level shift detected {weeks_ago} weeks ago ({shift_pct:+.0%})"
     return True, shift_pct, note

@@ -5,23 +5,27 @@ standing in for real CRIS extracts) doesn't give Stage 3+ enough to do
 properly, logged here instead of worked around inside `wayam_core` or
 faked with a guess. See the "never change wayam_core" rule (Section 0.5).
 
-## No days-at-zero-stock signal for stockout repair (S3.05, S3.09)
+## ~~No days-at-zero-stock signal for stockout repair~~ — closed (S3.F2/S3.F3)
 
 `repair_stockout_months()` (Board 4 step 1) needs, for each pair-month,
 how many days that pair sat at zero on-hand stock - that's what decides
 whether a month's low issue total is a real demand drop or just "there was
-nothing left to issue." The generator's outputs don't expose this at
-monthly granularity: `imms_stock_monthend.csv`/`imms_stock_today.csv` are
-point-in-time snapshots, and `udm_ledger.csv` only has transaction events
-(issue/return/transfer), not a running balance. Reconstructing a full daily
-stock curve per pair (opening balance + every transaction in order) would
-give it, but that's a bigger job than Stage 3's own scope.
+nothing left to issue." `imms_stock_monthend.csv` now carries a real
+`days_at_zero` column (`genlib/stock.py`'s `_days_at_zero_in_month()`, a
+day-level depletion approximation over each month's opening stock, demand
+rate, and any mid-month receipt - not a full daily re-simulation, but a
+real per-month count rather than the generator's own answer key). Every
+`groundtruth_events.csv` lost-demand month has `days_at_zero > 0` (S3.F2's
+test). `demand_profiler` (accelerators/sanchay/wayam_sanchay/workflow.py)
+reads it and passes it to `repair_stockout_months()` as of S3.F3.
 
-`groundtruth_events.csv` does carry exactly this ("lost_demand" months) -
-but using it would mean the profiler reads its own answer key, which
-defeats the point of the validation it's there to support.
+## No `rakes_examined` column for the Seasonal model's fleet features
 
-Current state: `demand_profiler` (accelerators/sanchay/wayam_sanchay/
-workflow.py) passes an all-zero `days_at_zero` vector, so stockout repair
-is effectively a no-op until this is addressed - either by reconstructing
-the daily stock curve, or by a real CRIS extract that exposes it directly.
+Board 4's Seasonal feature set asks for `wagons_based` *and*
+`rakes_examined` per depot/month. The generator's `fleet_holdings.csv`
+only carries `wagons_based` - there's no rake-examination signal
+anywhere in the data contract (`genlib/fleet.py` never generates one).
+`seasonal_exog.py` (S4R.06) uses `wagons_based` plus the overhaul
+schedule (this month, +1, +2) and leaves `rakes_examined` out rather
+than inventing a column or tuning the generator to add one. If a real
+signal is ever added upstream, wire it in here.

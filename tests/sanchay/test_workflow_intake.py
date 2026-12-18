@@ -39,11 +39,8 @@ def test_weekly_run_intake_and_profiler_steps(fresh_db):
         hero = conn.execute(
             "SELECT * FROM sanchay_profile WHERE pl_number = ? AND depot_code = ?", HERO_KEY,
         ).fetchone()
-        # The hero's planted series (genlib/planted.py) is a flat baseline plus
-        # a late level shift, not an actual calendar-seasonal shape, so its
-        # pattern label isn't asserted here - see DECISIONS.md. The level
-        # shift is the planted signal this integration test is really for.
+        assert hero["pattern_label"] == "Seasonal"
         assert hero["level_shift_detected"] == 1
-        assert hero["level_shift_pct"] > 0.10
+        assert 0.18 <= hero["level_shift_pct"] <= 0.26
     finally:
         conn.close()

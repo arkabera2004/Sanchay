@@ -29,6 +29,7 @@ class PatternParams:
     lumpy_overhaul_linked: bool = False
     level_shift_pct: float = 0.0
     analog_key: tuple[str, str] | None = None
+    new_ratio: float = 1.0
 
 
 def assign_patterns(rng: random.Random, pairs: list, as_of: dt.date | None = None) -> None:
@@ -181,6 +182,7 @@ def simulate_monthly_demand(
             continue
         analog_series = series.get(p.analog_key, [0.0] * len(months))
         ratio = rng.uniform(0.8, 1.2)
+        p.new_ratio = ratio
         stocked_since = pairs_by_key[key].stocked_since
         series[key] = [v * ratio if month >= stocked_since else 0.0 for v, month in zip(analog_series, months, strict=True)]
 

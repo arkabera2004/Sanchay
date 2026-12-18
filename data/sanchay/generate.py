@@ -20,7 +20,7 @@ from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
 from genlib.ledger import build_udm_ledger, split_monthly_to_issues
 from genlib.mess import add_units, inject_duplicates, inject_negative_corrections
 from genlib.months import history_months
-from genlib.planted import apply_final_overrides, inject_named_items, override_hero_series
+from genlib.planted import apply_final_overrides, apply_hero_udm_shift, inject_named_items, override_hero_series
 from genlib.policy import write_policy_json
 from genlib.stock import simulate_stock
 from genlib.variants import write_variants
@@ -134,8 +134,8 @@ def write_orders_and_receipts(out: Path, sim) -> None:
 def write_stock_snapshots(out: Path, sim, months: list[dt.date]) -> None:
     monthend_rows = []
     for (pl, depot), values in sim.monthend.items():
-        for month, value in zip(months, values, strict=True):
-            days_at_zero = 30 if value == 0 else 0
+        zero_days = sim.days_at_zero[(pl, depot)]
+        for month, value, days_at_zero in zip(months, values, zero_days, strict=True):
             monthend_rows.append({
                 "pl_number": pl, "depot_code": depot, "month": month.isoformat(),
                 "on_hand": value, "days_at_zero": days_at_zero,
@@ -161,6 +161,34 @@ def write_groundtruth(out: Path, sim, pairs) -> None:
     )
     pair_rows = [{"pl_number": p.pl_number, "depot_code": p.depot_code, "pattern": p.pattern} for p in pairs]
     _write_csv(out / "groundtruth_pairs.csv", pair_rows, ["pl_number", "depot_code", "pattern"])
+
+
+PATTERN_PARAMS_FIELDS = [
+    "pl_number", "depot_code", "pattern", "level", "season_amp", "drift_per_month", "fleet_coef", "overhaul_coef",
+    "lumpy_p", "lumpy_lot_mu", "lumpy_lot_sigma", "lumpy_overhaul_linked", "level_shift_pct",
+    "analog_pl", "analog_depot", "new_ratio",
+]
+
+
+def write_groundtruth_pattern_params(out: Path, pairs, params) -> None:
+    """Eval-only: the exact Board 5 parameters each pair's demand was
+    drawn from, so S4R.03's ceiling check can compute the noise-free
+    expected demand a model could at best be measured against. Never
+    read by the forecaster module itself (Board 6's "no groundtruth in
+    the module" rule) - only eval/ceiling.py."""
+    rows = []
+    for pair in pairs:
+        p = params[(pair.pl_number, pair.depot_code)]
+        analog_pl, analog_depot = p.analog_key if p.analog_key else ("", "")
+        rows.append({
+            "pl_number": pair.pl_number, "depot_code": pair.depot_code, "pattern": p.pattern,
+            "level": p.level, "season_amp": p.season_amp, "drift_per_month": p.drift_per_month,
+            "fleet_coef": p.fleet_coef, "overhaul_coef": p.overhaul_coef,
+            "lumpy_p": p.lumpy_p, "lumpy_lot_mu": p.lumpy_lot_mu, "lumpy_lot_sigma": p.lumpy_lot_sigma,
+            "lumpy_overhaul_linked": p.lumpy_overhaul_linked, "level_shift_pct": p.level_shift_pct,
+            "analog_pl": analog_pl, "analog_depot": analog_depot, "new_ratio": p.new_ratio,
+        })
+    _write_csv(out / "groundtruth_pattern_params.csv", rows, PATTERN_PARAMS_FIELDS)
 
 
 def main() -> None:
@@ -212,7 +240,8 @@ def main() -> None:
     add_units(rng, issue_rows, items_by_pl)
     issue_rows = inject_duplicates(rng, issue_rows)
     issue_rows = inject_negative_corrections(rng, issue_rows)
-    udm_rows = build_udm_ledger(rng, series, months)
+    udm_rows = build_udm_ledger(rng, series, months, as_of_date)
+    apply_hero_udm_shift(udm_rows, as_of_date)
 
     write_depots(out, depots)
     write_vendors(out, vendors)
@@ -222,6 +251,7 @@ def main() -> None:
     write_orders_and_receipts(out, sim)
     write_stock_snapshots(out, sim, months)
     write_groundtruth(out, sim, pairs)
+    write_groundtruth_pattern_params(out, pairs, params)
     write_issues_and_ledger(out, issue_rows, udm_rows)
     write_policy_json(out / "policy.json")
     write_variants(out, as_of_date)

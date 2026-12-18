@@ -1,0 +1,72 @@
+{
+  "n_pairs": 160,
+  "full": false,
+  "by_true_pattern": {
+    "by_pattern": {
+      "Seasonal": {
+        "n": 40,
+        "pooled_accuracy": 0.7032748089893972,
+        "mean_of_pairs": 0.7023680096681594,
+        "bias": -0.03220493705339814,
+        "range_coverage": 0.5895833333333333,
+        "aac_baseline_accuracy": 0.7163068155150445
+      },
+      "Lumpy": {
+        "n": 40,
+        "pooled_accuracy": 0.20922831024810373,
+        "mean_of_pairs": 0.18705537390276866,
+        "bias": -0.20505241975714728,
+        "range_coverage": 0.24375,
+        "aac_baseline_accuracy": 0.16263717898724306
+      },
+      "Steady": {
+        "n": 40,
+        "pooled_accuracy": 0.786635567865977,
+        "mean_of_pairs": 0.7878724058017559,
+        "bias": -0.0008927090240323993,
+        "range_coverage": 0.7666666666666667,
+        "aac_baseline_accuracy": 0.7759075621769146
+      }
+    },
+    "overall": {
+      "n": 120,
+      "pooled_accuracy": 0.7312094682216149,
+      "bias": -0.02149489090973367,
+      "range_coverage": 0.6160714285714286
+    }
+  },
+  "by_predicted_label": {
+    "by_pattern": {
+      "Seasonal": {
+        "n": 29,
+        "pooled_accuracy": 0.6854349249064255,
+        "mean_of_pairs": 0.689260362394528,
+        "bias": -0.06590277988596165,
+        "range_coverage": 0.47413793103448276,
+        "aac_baseline_accuracy": 0.7040750529980905
+      },
+      "Steady": {
+        "n": 51,
+        "pooled_accuracy": 0.768913887263478,
+        "mean_of_pairs": 0.7768836492030451,
+        "bias": 0.006553306946258066,
+        "range_coverage": 0.7941176470588235,
+        "aac_baseline_accuracy": 0.7629636716910033
+      },
+      "Lumpy": {
+        "n": 40,
+        "pooled_accuracy": 0.20922831024810373,
+        "mean_of_pairs": 0.18705537390276866,
+        "bias": -0.20505241975714728,
+        "range_coverage": 0.24375,
+        "aac_baseline_accuracy": 0.16263717898724306
+      }
+    },
+    "overall": {
+      "n": 120,
+      "pooled_accuracy": 0.731209468221615,
+      "bias": -0.021494890909733638,
+      "range_coverage": 0.6160714285714286
+    }
+  }
+}
