@@ -12,7 +12,8 @@ from wayam_sanchay.backtest import wape
 from wayam_sanchay.confidence import conformal_margin, widen_to_margin
 from wayam_sanchay.forecasters.seasonal_exog import exog_row
 from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, forecast_pair, grouped_shap_drivers, predict_quantiles
-from wayam_sanchay.models import next_months
+from wayam_sanchay.models import ForecastResult, next_months
+from wayam_sanchay.rules import _fallback_forecast, apply_output_rules
 
 SARIMA_ORDER = (1, 1, 1)
 SARIMA_SEASONAL_ORDER = (1, 0, 0, 12)
@@ -100,3 +101,22 @@ def forecast_with_challenger(
     pair_rows = frame[frame["key"] == f"{pair.pl_number}|{pair.depot}"]
     out["drivers"] = grouped_shap_drivers(models["q50"], pair_rows)
     return out, scores
+
+
+def safe_forecast_with_challenger(
+    pair: SeasonalPairInput, models: dict, frame, fleet: dict, overhaul: dict, items: dict, horizon: int = 12,
+) -> tuple[ForecastResult, dict | None]:
+    """forecast_with_challenger(), rule-applied, falling back to the
+    naive trailing-average model (same as every other pattern's
+    safe_forecast) if the global model or its challenger raise for this
+    pair - one bad pair never fails the whole run."""
+    try:
+        out, scores = forecast_with_challenger(pair, models, frame, fleet, overhaul, items, horizon)
+        result = ForecastResult(
+            model=f"global LightGBM ({scores['winner']})", horizon_months=next_months(pair.months, horizon),
+            q10=out["q10"], q50=out["q50"], q90=out["q90"], drivers=out["drivers"],
+        )
+    except Exception:  # noqa: BLE001 - any model failure degrades to the fallback, never propagates
+        result = _fallback_forecast(pair.series, pair.months, horizon)
+        scores = None
+    return apply_output_rules(result), scores

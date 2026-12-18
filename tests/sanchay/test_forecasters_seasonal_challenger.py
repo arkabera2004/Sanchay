@@ -1,7 +1,12 @@
 import datetime as dt
 
 from wayam_sanchay.confidence import conformal_margin
-from wayam_sanchay.forecasters.seasonal_challenger import choose_winner, forecast_with_challenger, sarima_horizon_forecast
+from wayam_sanchay.forecasters.seasonal_challenger import (
+    choose_winner,
+    forecast_with_challenger,
+    safe_forecast_with_challenger,
+    sarima_horizon_forecast,
+)
 from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, train_global_models
 
 AS_OF = dt.date(2026, 12, 7)
@@ -67,3 +72,26 @@ def test_forecast_with_challenger_widens_a_too_narrow_band_to_the_backtest_margi
         # hold exactly when that floor didn't bite.
         assert hi - lo >= margin - 1e-6 or lo == 0.0
         assert lo <= mid <= hi
+
+
+def test_safe_forecast_with_challenger_returns_a_rule_applied_result():
+    pairs = _many_seasonal_pairs()
+    frame = build_training_frame(pairs, fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+    result, scores = safe_forecast_with_challenger(pairs[0], models, frame, fleet={}, overhaul={}, items={})
+    assert len(result.q50) == 12
+    assert all(v == round(v) for v in result.q10 + result.q50 + result.q90)
+    assert scores is not None and "winner" in scores
+
+
+def test_safe_forecast_with_challenger_falls_back_on_a_bad_pair():
+    """A pair not present in the frame at all (e.g. mismatched key)
+    makes forecast_with_challenger raise - safe_forecast_with_challenger
+    should degrade to the fallback instead of propagating."""
+    pairs = _many_seasonal_pairs()
+    frame = build_training_frame(pairs, fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+    orphan = SeasonalPairInput(pl_number="NOT-IN-FRAME", depot="WD-A", months=pairs[0].months, series=pairs[0].series)
+    result, scores = safe_forecast_with_challenger(orphan, models, frame, fleet={}, overhaul={}, items={})
+    assert result.model.startswith("fallback")
+    assert scores is None
