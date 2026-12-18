@@ -9,9 +9,14 @@ than hand-rolled.
 from __future__ import annotations
 
 import datetime as dt
+from collections import Counter
 
+import numpy as np
 import pandas as pd
+import ruptures as rpt
 from statsmodels.tsa.seasonal import STL
+
+from wayam_sanchay.cleaning import cap_outliers
 
 LEVEL_SHIFT_WINDOW_WEEKS = 26
 LEVEL_SHIFT_MIN_SEGMENT_WEEKS = 4
@@ -92,25 +97,40 @@ def classify_pattern(series: list[float], months_with_any_history: int | None = 
     return "Steady", adi, cv2, strength
 
 
+def dedupe_ledger_rows(rows: list[dict]) -> list[dict]:
+    """Exact full-row duplicates (same pl/depot/date/kind/qty) are the same
+    UDM transaction recorded twice - keep one copy, same approach as
+    cleaning.dedupe_issues for imms_issues.csv's own schema."""
+    seen: Counter[tuple] = Counter()
+    deduped = []
+    for r in rows:
+        sig = (r["pl_number"], r["depot_code"], r["date"], r["kind"], r["qty"])
+        seen[sig] += 1
+        if seen[sig] == 1:
+            deduped.append(r)
+    return deduped
+
+
 def weekly_net_demand(ledger_rows: list[dict], as_of: dt.date, weeks: int = LEVEL_SHIFT_WINDOW_WEEKS) -> list[float]:
-    """Net weekly demand (issues minus returns; transfers aren't demand)
-    for one pair's UDM ledger rows, for the `weeks` ISO weeks ending the
-    week before `as_of`."""
-    week_start = as_of - dt.timedelta(days=as_of.weekday() + 7 * weeks)
+    """Net weekly demand (issues minus returns - already the "negative
+    correction" for a return; transfers aren't demand) for one pair's UDM
+    ledger rows, deduped first, for the `weeks` weeks ending at the ledger's
+    own latest row (not `as_of` directly - the generator's own ledger ends
+    at the last complete month before `as_of`'s month, so anchoring to
+    `as_of` would leave the final week(s) partially empty and artificially
+    low)."""
+    deduped = dedupe_ledger_rows(ledger_rows)
+    dates = [dt.date.fromisoformat(row["date"]) for row in deduped]
+    window_end = max(dates) if dates else as_of - dt.timedelta(days=1)
+    window_start = window_end - dt.timedelta(days=7 * weeks - 1)
+
     totals = [0.0] * weeks
-    for row in ledger_rows:
-        row_date = dt.date.fromisoformat(row["date"])
-        offset = (row_date - week_start).days // 7
+    for row, row_date in zip(deduped, dates, strict=True):
+        offset = (row_date - window_start).days // 7
         if 0 <= offset < weeks:
             sign = 1 if row["kind"] == "issue" else -1 if row["kind"] == "return" else 0
             totals[offset] += sign * float(row["qty"])
     return totals
-
-
-def _trailing_smooth(series: list[float], window: int = 4) -> list[float]:
-    """A short trailing moving average - which week within a month a
-    day's issues landed in is noise, not signal, for a level-shift test."""
-    return [sum(series[max(0, i - window + 1) : i + 1]) / len(series[max(0, i - window + 1) : i + 1]) for i in range(len(series))]
 
 
 def detect_level_shift(
@@ -118,32 +138,29 @@ def detect_level_shift(
     min_segment: int = LEVEL_SHIFT_MIN_SEGMENT_WEEKS,
     z_threshold: float = LEVEL_SHIFT_Z_THRESHOLD,
 ) -> tuple[bool, float, str]:
-    """Scans every split of the window into a "before" and "after" half,
-    picks the split with the strongest mean difference (a two-window
-    z-statistic), and flags it as a level shift if that difference is
-    large relative to both halves' own spread. A minimal, dependency-free
-    stand-in for PELT change-point detection (`ruptures` isn't an allowed
-    dependency - Section 0.5)."""
+    """Outlier-guards the weekly series (5x rolling median cap, same rule
+    as cleaning.cap_outliers), then finds the single strongest change
+    point with ruptures' PELT-family binary segmentation (Board 4), and
+    reports it as a level shift if the before/after means differ by more
+    than `z_threshold` pooled standard errors."""
     n = len(weekly_series)
     if n < min_segment * 2:
         return False, 0.0, "not enough history for a level-shift check"
 
-    smoothed = _trailing_smooth(weekly_series)
-    best_z, best_split, best_before_mean, best_after_mean = 0.0, None, 0.0, 0.0
-    for split in range(min_segment, n - min_segment + 1):
-        before, after = smoothed[:split], smoothed[split:]
-        mean_before, mean_after = sum(before) / len(before), sum(after) / len(after)
-        se = (_variance(before) / len(before) + _variance(after) / len(after)) ** 0.5
-        if se == 0:
-            continue
-        z = (mean_after - mean_before) / se
-        if abs(z) > abs(best_z):
-            best_z, best_split, best_before_mean, best_after_mean = z, split, mean_before, mean_after
+    cleaned, _ = cap_outliers(weekly_series, pattern="Steady")
+    signal = np.array(cleaned, dtype=float).reshape(-1, 1)
+    algo = rpt.Binseg(model="l2", min_size=min_segment).fit(signal)
+    split = algo.predict(n_bkps=1)[0]
 
-    if best_split is None or abs(best_z) <= z_threshold:
+    before, after = cleaned[:split], cleaned[split:]
+    mean_before, mean_after = sum(before) / len(before), sum(after) / len(after)
+    se = (_variance(before) / len(before) + _variance(after) / len(after)) ** 0.5
+    z = (mean_after - mean_before) / se if se else 0.0
+
+    if abs(z) <= z_threshold:
         return False, 0.0, "no significant level shift in the window"
 
-    shift_pct = (best_after_mean - best_before_mean) / best_before_mean if best_before_mean else 0.0
-    weeks_ago = n - best_split
+    shift_pct = (mean_after - mean_before) / mean_before if mean_before else 0.0
+    weeks_ago = n - split
     note = f"level shift detected {weeks_ago} weeks ago ({shift_pct:+.0%})"
     return True, shift_pct, note

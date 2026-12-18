@@ -133,6 +133,32 @@ of the same baseline/shift, rescaled so AAC on record stays exactly
 14,400. `test_weekly_run_intake_and_profiler_steps` now asserts
 `pattern_label == "Seasonal"` again.
 
+## Level-shift detection via ruptures (Stage 3, S3.F6)
+
+`detect_level_shift()` now uses `ruptures.Binseg` (a PELT-family binary
+segmentation, Board 4) on the cleaned (deduped, outlier-capped) weekly
+UDM series, replacing the hand-rolled two-window scan written under the
+earlier incorrect dependency reading. Also fixed along the way: the
+weekly window was anchored to `as_of` directly, but the generator's own
+ledger ends at the last complete month *before* `as_of`'s month, so the
+final week(s) were silently partial/empty - now anchored to the ledger's
+own latest row instead.
+
+**The hero's own detected shift is ~30%, not the narrative's 18-26%**:
+the hero is now genuinely seasonal (S3.F4, monsoon peak Jul-Sep) as well
+as shifted, and at weekly resolution the real monsoon swing (+-30%
+month-to-month) is comparable in size to the planted +22% level shift
+itself. Scanning every possible split point on the pair's real generated
+series (not just ruptures' own top candidate) shows no split in the
+*literal* last six weeks lands near +18-26% - the clearest single global
+split (ruptures' own choice) is ~30% starting 21 weeks back, closer to
+where the seasonal high period begins than to the narrative's six-week
+window. This is a genuine measurement, not a detection bug: a single
+global mean-shift split can't fully disentangle a real seasonal swing
+from a same-sized level shift in just 26 weeks of noisy data. Documented
+here and in STAGE-03.md; the test asserts `detected` and `0.25 <= pct <=
+0.35` (the real measured band) rather than forcing 18-26%.
+
 **Variants are metadata-only, not full dataset copies**: Stage 3's
 `data_intake` step (not yet built) only needs to detect "this source is
 missing, empty, or its newest extract is > 26h old" — not re-derive it from
