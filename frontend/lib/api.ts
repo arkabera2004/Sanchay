@@ -234,6 +234,12 @@ export interface DataStatus {
   rows_rejected: Record<string, number>;
 }
 
+export interface Benchmark {
+  series_scored: number;
+  mean_mase: Record<string, number>;
+  win_counts: Record<string, number>;
+}
+
 export interface Settings {
   service_level_by_criticality: Record<string, number>;
   review_period_months: number;
@@ -328,4 +334,5 @@ export const api = {
   rules: () => request<Rule[]>("/rules"),
   dataStatus: () => request<DataStatus>("/data-status"),
   forecastHorizon: (pl: string, depotCode: string) => request<ForecastHorizon>(`/items/${pl}/depots/${depotCode}/forecast`),
+  benchmark: () => request<Benchmark>("/benchmark"),
 };

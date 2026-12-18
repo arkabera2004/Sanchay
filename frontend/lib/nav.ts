@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/policy", label: "Policy", icon: "policy" },
   { href: "/proposals", label: "Proposals", icon: "proposals" },
   { href: "/runs", label: "Agent runs", icon: "runs" },
+  { href: "/benchmark", label: "Benchmark", icon: "benchmark" },
   { href: "/bodham", label: "Ask Bodham", icon: "bodham" },
   { href: "/rulebook", label: "Rule book", icon: "rulebook" },
 ];

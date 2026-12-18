@@ -54,6 +54,7 @@ import {
   faMagnifyingGlassPlus,
   faMinus,
   faPlus,
+  faScaleBalanced,
   faSliders,
   faSort,
   faTrain,
@@ -76,6 +77,7 @@ export const icons = {
   runs: faLayerGroup,
   bodham: faWandMagicSparkles,
   rulebook: faBookOpen,
+  benchmark: faScaleBalanced,
   settings: faGear,
   home: faHouse,
 
