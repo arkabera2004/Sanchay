@@ -17,6 +17,7 @@ from genlib.demand import assign_pattern_params, assign_patterns, simulate_month
 from genlib.entities import build_depots, build_item_depot_pairs, build_items, build_vendors
 from genlib.fleet import build_fleet_holdings, build_overhaul_schedule
 from genlib.ledger import build_udm_ledger, split_monthly_to_issues
+from genlib.mess import add_units, inject_duplicates, inject_negative_corrections
 from genlib.months import history_months
 from genlib.planted import apply_final_overrides, inject_named_items, override_hero_series
 from genlib.policy import write_policy_json
@@ -147,7 +148,7 @@ def write_stock_snapshots(out: Path, sim, months: list[dt.date]) -> None:
 
 
 def write_issues_and_ledger(out: Path, issue_rows: list[dict], udm_rows: list[dict]) -> None:
-    _write_csv(out / "imms_issues.csv", issue_rows, ["pl_number", "depot_code", "date", "posted_on", "qty", "late_posting"])
+    _write_csv(out / "imms_issues.csv", issue_rows, ["pl_number", "depot_code", "date", "posted_on", "qty", "late_posting", "unit"])
     _write_csv(out / "udm_ledger.csv", udm_rows, ["pl_number", "depot_code", "date", "kind", "qty"])
 
 
@@ -206,6 +207,9 @@ def main() -> None:
 
     patterns_by_key = {(p.pl_number, p.depot_code): p.pattern for p in pairs}
     issue_rows = split_monthly_to_issues(rng, series, patterns_by_key, months)
+    add_units(rng, issue_rows, items_by_pl)
+    issue_rows = inject_duplicates(rng, issue_rows)
+    issue_rows = inject_negative_corrections(rng, issue_rows)
     udm_rows = build_udm_ledger(rng, series, months)
 
     write_depots(out, depots)
