@@ -98,12 +98,22 @@ def below_reorder_point(
 def surplus_elsewhere(
     on_hand_by_key: dict[tuple[int, int], float],
     policies: dict[tuple[int, int], Policy],
+    forecasts: dict[tuple[int, int], ForecastResult],
 ) -> dict[tuple[int, int], float]:
+    """Round 4 R9: a donor depot must keep at least ROP + transfer_donor_margin
+    (months of its own p50 demand) after sourcing a transfer — surplus is only
+    what's left above that floor, not just above the bare reorder point."""
+    margin_months = get_rule("transfer_donor_margin").value
     surplus = {}
     for key, on_hand in on_hand_by_key.items():
         policy = policies.get(key)
-        if policy and on_hand > policy.reorder_point:
-            surplus[key] = on_hand - policy.reorder_point
+        if not policy:
+            continue
+        forecast = forecasts.get(key)
+        margin_qty = margin_months * (forecast.p50 if forecast else 0.0)
+        available = on_hand - policy.reorder_point - margin_qty
+        if available > 0:
+            surplus[key] = available
     record(rows_in=len(on_hand_by_key), rows_out=len(surplus))
     return surplus
 
@@ -165,7 +175,7 @@ def run(
     on_hand_with_dues = {key: on_hand + dues.get(key, 0.0) for key, on_hand in on_hand_by_key.items()}
     days_left_by_key = _days_of_cover(on_hand_with_dues, forecasts)
     below = below_reorder_point(on_hand_by_key, policies)
-    surplus = surplus_elsewhere(on_hand_by_key, policies)
+    surplus = surplus_elsewhere(on_hand_by_key, policies, forecasts)
     raised = raise_exceptions(session, below, days_left_by_key, policies)
     queue = rank_exception_queue(raised)
     return queue, days_left_by_key, surplus, dues

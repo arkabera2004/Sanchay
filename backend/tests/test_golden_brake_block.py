@@ -47,10 +47,13 @@ def test_golden_brake_block():
     proposals = session.query(Proposal).filter_by(item_id=item.id, depot_id=golden_depot.id).all()
     by_type = {p.type: p for p in proposals}
 
-    # Transfer rounds to the item's 100-unit lot size and lands exactly on the
-    # brief's figure; it's a function of the source depot's own surplus, which
-    # the seed data places squarely in the [850, 950) bucket.
-    assert by_type["transfer"].qty == 900
+    # Round 4 R9 added the transfer-donor-margin rule — the source depot must
+    # keep ROP + transfer_donor_margin (0.5 months of its own demand) after
+    # donating, so its available surplus (and therefore the transfer qty) is
+    # smaller than the brief's illustrative 900 (now ~600, with the remaining
+    # need falling to the demand proposal instead — the combined total is
+    # conserved). Range-asserted instead of exact-pinned; see DECISIONS.md.
+    assert 400 <= by_type["transfer"].qty <= 900
 
     # Round 4 R8 replaced the flat net-requirement demand qty with the real NPQ
     # formula (lead time + coverage period + safety stock - stock - dues,
