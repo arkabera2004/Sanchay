@@ -22,10 +22,12 @@ from sanchay.api.schemas import (
     DepotOut,
     ExceptionOut,
     ExceptionStatusUpdate,
+    ForecastHorizonOut,
     ForecastListRow,
     ItemCardOut,
     ItemDepotStock,
     ItemOut,
+    MonthlyForecastOut,
     NodeRunOut,
     OutcomeRow,
     OutcomesOut,
@@ -171,10 +173,11 @@ def depots_for_item(pl: str, db: Session = Depends(get_db)) -> list[ItemDepotSto
     on_hand_by_depot = {key[1]: v for key, v in latest_stock_positions(db).items() if key[0] == item.id}
     policies_by_depot = {p.depot_id: p for p in db.query(Policy).filter_by(item_id=item.id).all()}
 
-    # Keep only the most recent forecast per depot.
+    # Keep only the nearest upcoming month's forecast per depot — Round 4 R7
+    # stores 12 months per item-depot now, not just one.
     seen = set()
     latest_forecast_by_depot = {}
-    for f in db.query(Forecast).filter_by(item_id=item.id).order_by(Forecast.month.desc()).all():
+    for f in db.query(Forecast).filter_by(item_id=item.id).order_by(Forecast.month.asc()).all():
         if f.depot_id not in seen:
             latest_forecast_by_depot[f.depot_id] = f
             seen.add(f.depot_id)
@@ -212,7 +215,9 @@ def item_card(pl: str, depot_code: str, db: Session = Depends(get_db)) -> ItemCa
 
     key = (item.id, depot.id)
     on_hand = latest_stock_positions(db).get(key)
-    forecast = db.query(Forecast).filter_by(item_id=item.id, depot_id=depot.id).order_by(Forecast.month.desc()).first()
+    # Round 4 R7: 12 rows now exist per item-depot (one per forecasted month) —
+    # .asc() for the nearest upcoming month, not the farthest.
+    forecast = db.query(Forecast).filter_by(item_id=item.id, depot_id=depot.id).order_by(Forecast.month.asc()).first()
     policy = db.query(Policy).filter_by(item_id=item.id, depot_id=depot.id).one_or_none()
     proposals = db.query(Proposal).filter_by(item_id=item.id, depot_id=depot.id, status="pending").all()
     aac = db.query(AacRecord).filter_by(item_id=item.id, depot_id=depot.id).order_by(AacRecord.year.desc()).first()
@@ -352,9 +357,34 @@ def update_exception_status(
     )
 
 
+@app.get("/items/{pl}/depots/{depot_code}/forecast", response_model=ForecastHorizonOut)
+def item_forecast_horizon(pl: str, depot_code: str, db: Session = Depends(get_db)) -> ForecastHorizonOut:
+    """Round 4 R7: the 12-month forecast curve plus every candidate model's score."""
+    item = db.query(Item).filter_by(pl_number=pl).one_or_none()
+    depot = db.query(Depot).filter_by(code=depot_code).one_or_none()
+    if not item or not depot:
+        raise HTTPException(status_code=404, detail="item or depot not found")
+
+    rows = (
+        db.query(Forecast)
+        .filter_by(item_id=item.id, depot_id=depot.id)
+        .order_by(Forecast.month.asc())
+        .all()
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="no forecast on record for this item/depot")
+
+    return ForecastHorizonOut(
+        item=item, depot=depot, model=rows[0].model, confidence=rows[0].confidence,
+        candidate_scores=rows[0].candidate_scores,
+        months=[MonthlyForecastOut(month=r.month, p50=r.p50, p10=r.p10, p90=r.p90) for r in rows],
+    )
+
+
 @app.get("/forecasts", response_model=list[ForecastListRow])
 def list_forecasts(confidence: str | None = None, db: Session = Depends(get_db)) -> list[ForecastListRow]:
-    query = db.query(Forecast).order_by(Forecast.month.desc())
+    # .asc() for the nearest upcoming month — Round 4 R7 stores 12 per item-depot.
+    query = db.query(Forecast).order_by(Forecast.month.asc())
     if confidence:
         query = query.filter(Forecast.confidence == confidence)
     rows = query.all()
@@ -528,7 +558,8 @@ def list_outcomes(recent_months: int = 3, db: Session = Depends(get_db)) -> Outc
     most recent real months on record, which is the closest available stand-in
     for "did the forecast match what actually happened" without years of
     historical forecast vintages to compare against realized actuals."""
-    forecasts = db.query(Forecast).order_by(Forecast.month.desc()).all()
+    # .asc() for the nearest upcoming month — Round 4 R7 stores 12 per item-depot.
+    forecasts = db.query(Forecast).order_by(Forecast.month.asc()).all()
     latest_by_key: dict[tuple[int, int], Forecast] = {}
     for f in forecasts:
         key = (f.item_id, f.depot_id)
@@ -549,11 +580,16 @@ def list_outcomes(recent_months: int = 3, db: Session = Depends(get_db)) -> Outc
             continue
         actual_mean = sum(i.qty for i in recent_issues) / len(recent_issues)
         bias_pct = round(100 * (f.p50 - actual_mean) / actual_mean, 1) if actual_mean else 0.0
-        wapes.append(f.backtest_error)
+        # Round 4 R6 made backtest_error hold MASE when available (unbounded,
+        # different scale from WAPE) — the real WAPE for this metric comes from
+        # the winning model's own candidate_scores entry, falling back to
+        # backtest_error only for "analog" forecasts (no candidate_scores at all).
+        row_wape = f.candidate_scores.get(f.model, {}).get("wape", f.backtest_error)
+        wapes.append(row_wape)
         rows.append(
             OutcomeRow(
                 item=f.item, depot=f.depot, forecast_p50=f.p50, actual_recent_mean=round(actual_mean, 1),
-                wape=f.backtest_error, bias_pct=bias_pct,
+                wape=row_wape, bias_pct=bias_pct,
             )
         )
 

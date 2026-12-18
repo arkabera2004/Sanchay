@@ -125,7 +125,7 @@ def write_policies(
     written = []
     for key, f in forecasts.items():
         rop, max_qty = rop_max_by_key[key]
-        proposed_aac = f.p50 * 12
+        proposed_aac = f.proposed_aac  # Round 4 R7: sum of the real 12 monthly p50s, not a flat p50*12
         lt_mean, _ = lead_time_by_key.get(key, (45.0, 5.0))
         existing = session.query(Policy).filter_by(item_id=key[0], depot_id=key[1]).one_or_none()
         reason = f"proposed AAC {proposed_aac:,.0f} from forecast (model={f.model}); shown beside the AAC on record"

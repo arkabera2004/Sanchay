@@ -1,5 +1,6 @@
 import datetime as dt
 
+import pytest
 from fastapi.testclient import TestClient
 
 from sanchay.api.main import app
@@ -64,6 +65,31 @@ def test_item_card_golden():
 
 def test_item_card_404():
     assert client.get("/items/PL-NOPE/depots/DPO-WAG-01").status_code == 404
+
+
+def test_forecast_horizon_has_12_months_and_candidate_scores():
+    body = client.get("/items/PL-00231/depots/DPO-WAG-01/forecast").json()
+    assert len(body["months"]) == 12
+    assert body["candidate_scores"]
+    assert body["model"] in body["candidate_scores"]
+    for m in body["months"]:
+        assert m["p50"] > 0
+        assert m["p10"] <= m["p50"] <= m["p90"]
+    # Consecutive calendar months, no gaps or repeats.
+    parsed = [dt.date.fromisoformat(m["month"]) for m in body["months"]]
+    for a, b in zip(parsed, parsed[1:], strict=False):
+        assert (b.year, b.month) > (a.year, a.month)
+
+
+def test_forecast_horizon_404_for_unknown_item():
+    assert client.get("/items/PL-NOPE/depots/DPO-WAG-01/forecast").status_code == 404
+
+
+def test_policy_proposed_aac_is_sum_of_12_months():
+    forecast_body = client.get("/items/PL-00231/depots/DPO-WAG-01/forecast").json()
+    expected = sum(m["p50"] for m in forecast_body["months"])
+    policy_body = client.get("/items/PL-00231/depots/DPO-WAG-01").json()
+    assert policy_body["policy"]["proposed_aac"] == pytest.approx(expected, rel=1e-6)
 
 
 def test_depots_for_item_golden():
@@ -387,6 +413,10 @@ def test_outcomes_has_overall_accuracy_and_rows():
     assert golden["forecast_p50"] > 0
     assert golden["actual_recent_mean"] > 0
     assert 0 <= golden["wape"] <= 2  # WAPE can exceed 1 for a bad fit, but not wildly for this seed
+    # Round 4 R7: backtest_error can hold MASE (unbounded) once a model wins on
+    # it — the outcomes endpoint must report the real WAPE for this metric
+    # (from candidate_scores), not re-purpose whatever's in backtest_error.
+    assert body["overall_accuracy_pct"] > 50, "accuracy should reflect real WAPE, not a mislabeled MASE value"
 
 
 def test_exceptions_csv_export():

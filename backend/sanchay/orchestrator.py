@@ -47,7 +47,14 @@ def run_daily() -> str:
     try:
         from sanchay.models import Forecast, Policy
 
-        forecasts = {(f.item_id, f.depot_id): _forecast_result(f) for f in session.query(Forecast).all()}
+        # Round 4 R7: 12 rows now exist per item-depot — keep only the nearest
+        # upcoming month per key (.asc() + first-seen-wins), not whichever the
+        # unordered query happens to return last.
+        forecasts: dict[tuple[int, int], object] = {}
+        for f in session.query(Forecast).order_by(Forecast.month.asc()).all():
+            key = (f.item_id, f.depot_id)
+            if key not in forecasts:
+                forecasts[key] = _forecast_result(f)
         policies = {(p.item_id, p.depot_id): p for p in session.query(Policy).all()}
 
         exceptions, days_left_by_key, surplus_by_key, dues_by_key = _run_cover(session, forecasts, policies, "daily")

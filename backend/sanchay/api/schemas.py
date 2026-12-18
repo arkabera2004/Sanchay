@@ -99,6 +99,22 @@ class ForecastListRow(BaseModel):
     confidence: str
 
 
+class MonthlyForecastOut(BaseModel):
+    month: dt.date
+    p50: float
+    p10: float
+    p90: float
+
+
+class ForecastHorizonOut(BaseModel):
+    item: ItemOut
+    depot: DepotOut
+    model: str
+    confidence: str
+    candidate_scores: dict[str, dict[str, Any]]
+    months: list[MonthlyForecastOut]
+
+
 class PolicyListRow(BaseModel):
     item: ItemOut
     depot: DepotOut

@@ -32,6 +32,17 @@ BASELINE_MODELS = [("SeasonalNaive", SeasonalNaive(season_length=SEASON_LENGTH))
 INTERMITTENT_ONLY_MODELS = [("CrostonClassic", CrostonClassic()), ("TSB", TSB(alpha_d=0.2, alpha_p=0.2))]
 
 
+FORECAST_HORIZON_MONTHS = 12
+
+
+@dataclass
+class MonthlyForecast:
+    month: dt.date
+    p50: float
+    p10: float
+    p90: float
+
+
 @dataclass
 class ForecastResult:
     key: tuple[int, int]
@@ -42,10 +53,19 @@ class ForecastResult:
     backtest_error: float
     confidence: str
     candidate_scores: dict = None  # {model_name: {"mase": float | None, "wape": float}}
+    monthly: list = None  # list[MonthlyForecast], 12 months (Round 4 R7)
 
     def __post_init__(self):
         if self.candidate_scores is None:
             self.candidate_scores = {}
+        if self.monthly is None:
+            self.monthly = [MonthlyForecast(month=dt.date.today(), p50=self.p50, p10=self.p10, p90=self.p90)] * FORECAST_HORIZON_MONTHS
+
+    @property
+    def proposed_aac(self) -> float:
+        """Sum of the 12 monthly p50s — replaces a flat p50*12, so seasonality
+        in the forecast actually shows up in the annual total (Round 4 R7)."""
+        return sum(m.p50 for m in self.monthly)
 
 
 def _uid(key: tuple[int, int]) -> str:
@@ -54,6 +74,15 @@ def _uid(key: tuple[int, int]) -> str:
 
 def _next_month(month: dt.date) -> dt.date:
     return dt.date(month.year + (month.month // 12), (month.month % 12) + 1, 1)
+
+
+def _next_n_months(start_after: dt.date, n: int) -> list[dt.date]:
+    months = []
+    current = _next_month(start_after)
+    for _ in range(n):
+        months.append(current)
+        current = _next_month(current)
+    return months
 
 
 def mase(actual: list[float], forecast: list[float], history: list[float], season_length: int = SEASON_LENGTH) -> float | None:
@@ -99,8 +128,11 @@ def partition_by_history(series_by_pair: dict[tuple[int, int], DemandSeries]) ->
 
 
 @node("Agent 03", "Analog item")
-def forecast_by_analog(insufficient: list[DemandSeries], items_by_id: dict[int, Item], enough: list[DemandSeries]) -> list[ForecastResult]:
-    """Borrows a similar item's (same category, same criticality) average level."""
+def forecast_by_analog(
+    insufficient: list[DemandSeries], items_by_id: dict[int, Item], enough: list[DemandSeries], month_list: list[dt.date]
+) -> list[ForecastResult]:
+    """Borrows a similar item's (same category, same criticality) average level.
+    No real seasonality signal to work with, so all 12 months get the same flat level."""
     results = []
     for series in insufficient:
         item = items_by_id[series.pair.item_id]
@@ -111,6 +143,7 @@ def forecast_by_analog(insufficient: list[DemandSeries], items_by_id: dict[int, 
             and s.values
         ]
         level = statistics.fmean([statistics.fmean(s.values) for s in analogs]) if analogs else (statistics.fmean(series.values) if series.values else 10.0)
+        monthly = [MonthlyForecast(month=m, p50=level, p10=level * 0.7, p90=level * 1.3) for m in month_list]
         results.append(
             ForecastResult(
                 key=(series.pair.item_id, series.pair.depot_id),
@@ -120,6 +153,7 @@ def forecast_by_analog(insufficient: list[DemandSeries], items_by_id: dict[int, 
                 p90=level * 1.3,
                 backtest_error=0.4,
                 confidence="low",
+                monthly=monthly,
             )
         )
     record(rows_in=len(insufficient), rows_out=len(results))
@@ -156,7 +190,7 @@ def forecast_intermittent(intermittent: list[DemandSeries], months: list[dt.date
     df = _to_long_df(intermittent, months)
     models = [m for _, m in BASELINE_MODELS] + [m for _, m in INTERMITTENT_ONLY_MODELS]
     sf = StatsForecast(models=models, freq="MS", n_jobs=1)
-    forecast = sf.forecast(df=df, h=1)
+    forecast = sf.forecast(df=df, h=FORECAST_HORIZON_MONTHS)
     record(rows_in=len(df), rows_out=len(forecast))
     return {"forecast": forecast}
 
@@ -173,7 +207,7 @@ def forecast_seasonal(steady_or_seasonal: list[DemandSeries], months: list[dt.da
         return {}
     df = _to_long_df(steady_or_seasonal, months)
     sf = StatsForecast(models=[m for _, m in BASELINE_MODELS], freq="MS", n_jobs=1)
-    forecast = sf.forecast(df=df, h=1)
+    forecast = sf.forecast(df=df, h=FORECAST_HORIZON_MONTHS)
     record(rows_in=len(df), rows_out=len(forecast))
     return {"forecast": forecast}
 
@@ -231,33 +265,45 @@ def backtest(
     return scores
 
 
-def _winning_p50(row, winner: str | None, series: DemandSeries) -> float:
+def _winning_monthly_p50s(row, winner: str | None, series: DemandSeries, month_list: list[dt.date]) -> list[float]:
     if winner and row is not None and not row.empty and winner in row.columns:
-        return float(row[winner].iloc[0])
-    return statistics.fmean(series.values[-12:]) if series.values else 10.0
+        sorted_row = row.sort_values("ds")
+        values = sorted_row[winner].tolist()
+        if len(values) >= len(month_list):
+            return [max(v, 0.0) for v in values[: len(month_list)]]
+    # Fallback (no winner, or the forecast call didn't return enough rows): flat
+    # at the recent historical average for every month.
+    level = statistics.fmean(series.values[-12:]) if series.values else 10.0
+    return [level] * len(month_list)
 
 
 def _build_one(
-    series: DemandSeries, df: pd.DataFrame | None, candidate_scores: dict[tuple[int, int], dict[str, dict[str, float | None]]]
+    series: DemandSeries,
+    df: pd.DataFrame | None,
+    candidate_scores: dict[tuple[int, int], dict[str, dict[str, float | None]]],
+    month_list: list[dt.date],
 ) -> ForecastResult:
-    """Round 4 R6: p50 comes from whichever candidate model wins its series'
-    rolling-origin backtest (lowest MASE, WAPE as a fallback); p10/p90 are a
-    uniform historical-spread band around it (see forecast_seasonal's note on
-    why intervals aren't taken per-model); confidence is "low" when MASE > 1
-    or undefined."""
+    """Round 4 R6/R7: p50 per month comes from whichever candidate model wins its
+    series' rolling-origin backtest (lowest MASE, WAPE as a fallback); p10/p90
+    are a uniform historical-spread band around each month's p50 (see
+    forecast_seasonal's note on why intervals aren't taken per-model);
+    confidence is "low" when MASE > 1 or undefined."""
     key = (series.pair.item_id, series.pair.depot_id)
     row = df[df["unique_id"] == _uid(key)] if df is not None else None
     scores = candidate_scores.get(key, {})
     winner, low_confidence = pick_winner(scores)
-    p50 = max(_winning_p50(row, winner, series), 0.0)
-    spread = statistics.pstdev(series.values[-12:]) if len(series.values) >= 2 else p50 * 0.15
-    lo, hi = max(p50 - Z80 * spread, 0.0), max(p50 + Z80 * spread, p50)
+    monthly_p50s = _winning_monthly_p50s(row, winner, series, month_list)
+    spread = statistics.pstdev(series.values[-12:]) if len(series.values) >= 2 else statistics.fmean(monthly_p50s) * 0.15
+    monthly = [
+        MonthlyForecast(month=m, p50=p50, p10=max(p50 - Z80 * spread, 0.0), p90=max(p50 + Z80 * spread, p50))
+        for m, p50 in zip(month_list, monthly_p50s, strict=True)
+    ]
     winner_score = scores.get(winner, {}) if winner else {}
     backtest_error = winner_score.get("mase") if winner_score.get("mase") is not None else winner_score.get("wape", 0.3)
     return ForecastResult(
-        key=key, model=winner or "analog", p50=p50, p10=lo, p90=hi,
+        key=key, model=winner or "analog", p50=monthly[0].p50, p10=monthly[0].p10, p90=monthly[0].p90,
         backtest_error=round(backtest_error, 4), confidence="low" if low_confidence else "normal",
-        candidate_scores=scores,
+        candidate_scores=scores, monthly=monthly,
     )
 
 
@@ -268,31 +314,35 @@ def build_forecast_results(
     seasonal_out: dict[str, pd.DataFrame],
     intermittent_out: dict[str, pd.DataFrame],
     candidate_scores: dict[tuple[int, int], dict[str, dict[str, float | None]]],
+    month_list: list[dt.date],
 ) -> list[ForecastResult]:
     seasonal_df = seasonal_out.get("forecast")
     intermittent_df = intermittent_out.get("forecast")
-    results = [_build_one(s, seasonal_df, candidate_scores) for s in steady_or_seasonal]
-    results += [_build_one(s, intermittent_df, candidate_scores) for s in intermittent]
+    results = [_build_one(s, seasonal_df, candidate_scores, month_list) for s in steady_or_seasonal]
+    results += [_build_one(s, intermittent_df, candidate_scores, month_list) for s in intermittent]
     record(rows_out=len(results))
     return results
 
 
 @node("Agent 03", "Forecast store")
-def store_forecasts(session: Session, all_results: list[ForecastResult], month: dt.date) -> list[Forecast]:
+def store_forecasts(session: Session, all_results: list[ForecastResult]) -> list[Forecast]:
+    """Round 4 R7: one row per item-depot per forecasted month (12), not just
+    the next one — GET /items/{pl}/depots/{depot}/forecast reads these back."""
     stored = []
     for r in all_results:
-        existing = session.query(Forecast).filter_by(item_id=r.key[0], depot_id=r.key[1], month=month).one_or_none()
-        version = (existing.version + 1) if existing else 1
-        if existing:
-            session.delete(existing)
-            session.flush()
-        row = Forecast(
-            item_id=r.key[0], depot_id=r.key[1], model=r.model, version=version, month=month,
-            p50=r.p50, p10=r.p10, p90=r.p90, backtest_error=r.backtest_error, confidence=r.confidence,
-            candidate_scores=r.candidate_scores,
-        )
-        session.add(row)
-        stored.append(row)
+        for m in r.monthly:
+            existing = session.query(Forecast).filter_by(item_id=r.key[0], depot_id=r.key[1], month=m.month).one_or_none()
+            version = (existing.version + 1) if existing else 1
+            if existing:
+                session.delete(existing)
+                session.flush()
+            row = Forecast(
+                item_id=r.key[0], depot_id=r.key[1], model=r.model, version=version, month=m.month,
+                p50=m.p50, p10=m.p10, p90=m.p90, backtest_error=r.backtest_error, confidence=r.confidence,
+                candidate_scores=r.candidate_scores,
+            )
+            session.add(row)
+            stored.append(row)
     session.commit()
     record(rows_in=len(all_results), rows_out=len(stored))
     return stored
@@ -304,15 +354,16 @@ def run(
     items_by_id: dict[int, Item],
     months: list[dt.date],
 ) -> dict[tuple[int, int], ForecastResult]:
+    month_list = _next_n_months(months[-1], FORECAST_HORIZON_MONTHS)
     enough, insufficient = partition_by_history(series_by_pair)
-    analog_results = forecast_by_analog(insufficient, items_by_id, enough)
+    analog_results = forecast_by_analog(insufficient, items_by_id, enough, month_list)
 
     steady_or_seasonal, intermittent = partition_by_pattern(enough)
     seasonal_out = forecast_seasonal(steady_or_seasonal, months)
     intermittent_out = forecast_intermittent(intermittent, months)
     candidate_scores = backtest(steady_or_seasonal, intermittent, months)
-    model_results = build_forecast_results(steady_or_seasonal, intermittent, seasonal_out, intermittent_out, candidate_scores)
+    model_results = build_forecast_results(steady_or_seasonal, intermittent, seasonal_out, intermittent_out, candidate_scores, month_list)
 
     all_results = analog_results + model_results
-    store_forecasts(session, all_results, month=_next_month(months[-1]))
+    store_forecasts(session, all_results)
     return {r.key: r for r in all_results}

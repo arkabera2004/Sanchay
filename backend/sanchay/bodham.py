@@ -43,7 +43,8 @@ def _template_answer(db: Session, question: str) -> BodhamAskOut:
 
     exceptions = db.query(Exception_).filter_by(item_id=item.id, status="open").all()
     proposals = db.query(Proposal).filter_by(item_id=item.id, status="pending").all()
-    forecasts = db.query(Forecast).filter_by(item_id=item.id).order_by(Forecast.month.desc()).limit(1).all()
+    # .asc() for the nearest upcoming month — Round 4 R7 stores 12 per item-depot.
+    forecasts = db.query(Forecast).filter_by(item_id=item.id).order_by(Forecast.month.asc()).limit(1).all()
     policies = db.query(Policy).filter_by(item_id=item.id).all()
 
     parts = [f"{item.pl_number} ({item.description}, {item.criticality})."]
