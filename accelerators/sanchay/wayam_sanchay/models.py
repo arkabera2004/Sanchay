@@ -44,4 +44,8 @@ def forecast(series: list[float], months: list[dt.date], pattern_label: str, hor
         from wayam_sanchay.forecasters.new import forecast_new
 
         return forecast_new(series, months, horizon, **kwargs)
+    if pattern_label == "Seasonal":
+        from wayam_sanchay.forecasters.seasonal import forecast_seasonal
+
+        return forecast_seasonal(series, months, horizon)
     raise NotImplementedError(f"no forecaster yet for pattern_label={pattern_label!r}")
