@@ -4,8 +4,10 @@ from wayam_sanchay.forecasters.seasonal_global import (
     ALL_FEATURE_NAMES,
     SeasonalPairInput,
     build_training_frame,
+    load_models,
     pair_scale,
     predict_quantiles,
+    save_models,
     train_global_models,
 )
 
@@ -76,3 +78,21 @@ def test_predict_quantiles_are_sorted_low_to_high():
     preds = predict_quantiles(models, backtest_rows)
     for lo, mid, hi in zip(preds["q10"], preds["q50"], preds["q90"], strict=True):
         assert lo <= mid <= hi
+
+
+def test_load_models_returns_none_when_nothing_was_trained_yet(tmp_path):
+    assert load_models(tmp_path) is None
+
+
+def test_save_then_load_models_predicts_the_same_values(tmp_path):
+    frame = build_training_frame(_many_seasonal_pairs(), fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+    save_models(models, frame, out_dir=tmp_path)
+
+    loaded = load_models(tmp_path)
+    assert set(loaded) == {"q10", "q50", "q90"}
+
+    backtest_rows = frame[frame["split"] == "backtest"]
+    before = predict_quantiles(models, backtest_rows)
+    after = predict_quantiles(loaded, backtest_rows)
+    assert before["q50"] == after["q50"]

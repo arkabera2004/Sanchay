@@ -9,7 +9,9 @@ level), split by calendar time - never randomly - into train (months
 from __future__ import annotations
 
 import datetime as dt
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 import lightgbm as lgb
 import pandas as pd
@@ -17,6 +19,9 @@ import pandas as pd
 from wayam_sanchay.forecasters.seasonal_categories import CATEGORY_FEATURE_NAMES, category_row
 from wayam_sanchay.forecasters.seasonal_exog import EXOG_FEATURE_NAMES, exog_row
 from wayam_sanchay.forecasters.seasonal_features import FEATURE_NAMES, build_features
+from wayam_sanchay.store import DB_PATH
+
+MODELS_DIR = DB_PATH.parent / "sanchay" / "models"
 
 TRAIN_END = 24
 VAL_END = 30
@@ -95,6 +100,34 @@ def train_global_models(frame: pd.DataFrame) -> dict[str, lgb.LGBMRegressor]:
         )
         models[name] = model
     return models
+
+
+def save_models(models: dict[str, lgb.LGBMRegressor], frame: pd.DataFrame, out_dir: Path = MODELS_DIR) -> None:
+    """One LightGBM text model per quantile plus a sidecar json of the
+    feature list and training-months/scores, so every weekly run can
+    retrain from scratch and a later run can still inspect what the
+    last one used (Board 4: "retrained inside every weekly run")."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, model in models.items():
+        model.booster_.save_model(str(out_dir / f"seasonal_{name}.txt"))
+    meta = {
+        "features": ALL_FEATURE_NAMES,
+        "n_train_rows": int((frame["split"] == "train").sum()),
+        "n_val_rows": int((frame["split"] == "val").sum()),
+        "n_pairs": frame["key"].nunique(),
+        "best_iteration": {name: model.booster_.best_iteration for name, model in models.items()},
+    }
+    (out_dir / "seasonal_meta.json").write_text(json.dumps(meta, indent=2))
+
+
+def load_models(models_dir: Path = MODELS_DIR) -> dict[str, lgb.Booster] | None:
+    """Loads the three saved boosters, or None if no run has trained
+    one yet (a cold start falls back to per-pair fitting - see
+    forecasters/seasonal.py)."""
+    paths = {name: models_dir / f"seasonal_{name}.txt" for name in QUANTILES}
+    if not all(p.exists() for p in paths.values()):
+        return None
+    return {name: lgb.Booster(model_file=str(path)) for name, path in paths.items()}
 
 
 def predict_quantiles(models: dict[str, lgb.LGBMRegressor], features: pd.DataFrame) -> dict[str, list[float]]:
