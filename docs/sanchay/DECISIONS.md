@@ -103,26 +103,26 @@ superseded by S3.F4-S3.F6, which use `statsmodels` STL and `ruptures`
 PELT directly. The entries below are left in place as a record of what
 was tried and why, but are no longer the current implementation.
 
-## Pattern-label accuracy target (Stage 3, S3.07) — superseded, see S3.F5
+## Pattern-label accuracy target (Stage 3, S3.07, re-measured S3.F5)
 
 The handoff's own target is "pattern labels match groundtruth_pairs.csv at
 least 92%." `groundtruth_pairs.csv` is the generator's own hidden random
 pattern choice for each pair - the profiler sees only the resulting
 monthly demand series, with no access to that label, the same way a real
-CRIS profiler would see only IMMS issue history. Reconstructing a 4-way
-label losslessly from noisy simulated data isn't possible in general (a
-Seasonal pair's own seasonal amplitude can be as little as 20%, and a
-Steady pair's incidental seasonal amplitude up to 8% plus Poisson/Gaussian
-noise on top of both). Iterating the seasonal-strength estimator (ADI/CV^2
-for Lumpy, an adjusted-eta-squared moving-average decomposition for
-Seasonal, a real demand-derived short-history check for New) landed at
-~84% peak accuracy against the actual generated dataset; the committed
-test asserts >= 80% (a small margin below peak, since the exact number
-moves slightly with the seasonal-strength threshold). Documented here
-rather than claiming 92%, per the same "don't reverse-engineer a number
-that isn't achievable from the real inputs" principle as the generator
-calibration above - this is about the profiler's own accuracy, which
-Board 4 doesn't say to fake.
+CRIS profiler would see only IMMS issue history.
+
+S3.F5 switched `seasonal_strength()` to statsmodels' own STL decomposition
+at Board 4's literal threshold (> 0.30), per the Section 0.5 correction.
+Measured against the real generated dataset: **58.3% accuracy**
+(1,615/2,840), not 92%. Confusion is almost entirely one-directional:
+1,170 of 1,422 Steady pairs are misclassified Seasonal, because STL's raw
+seasonal-strength ratio (no bias correction) is inflated on a short,
+noisy series with only 3 full cycles of history - the same effect an
+earlier hand-rolled adjusted-eta-squared version (now superseded) was
+built specifically to correct for, peaking at ~84%. Per S3.F5's own
+instruction, the 0.30 threshold itself isn't retuned to chase a better
+number; the measured 58.3% is reported here and in STAGE-03.md, and the
+test asserts >= 0.56 (2 points below measured) rather than inflating it.
 
 **The hero's pattern label — fixed in S3.F4**: `override_hero_series()`
 originally gave the hero a flat ~1,200/month baseline plus a late level

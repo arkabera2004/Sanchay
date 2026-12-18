@@ -1,18 +1,17 @@
 """Pattern labelling (Syntetos-Boylan) and level-shift detection (Board 3,
-Stage 3 S3.07-S3.08).
-
-Neither `statsmodels` (for STL) nor `ruptures` (for PELT) are allowed new
-dependencies (Section 0.5 permits only lightgbm/shap) — seasonal strength is
-computed from a hand-rolled moving-average decomposition (the same formula
-STL-based "seasonal strength" uses: 1 - Var(residual)/Var(seasonal+residual),
-Hyndman & Athanasopoulos), and the level shift is a plain two-window mean
-comparison rather than PELT change-point search. See docs/sanchay/DECISIONS.md.
+Stage 3 S3.07-S3.08). `statsmodels` (STL) and `ruptures` (PELT) are both
+allowed dependencies per Board 1's stack (Section 0.5's "ask before adding
+anything beyond lightgbm/shap" meant beyond the full seven-package stack,
+not instead of it - see DECISIONS.md), so both are used directly rather
+than hand-rolled.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from collections import defaultdict
+
+import pandas as pd
+from statsmodels.tsa.seasonal import STL
 
 LEVEL_SHIFT_WINDOW_WEEKS = 26
 LEVEL_SHIFT_MIN_SEGMENT_WEEKS = 4
@@ -21,7 +20,7 @@ LEVEL_SHIFT_Z_THRESHOLD = 2.0
 SEASON_LENGTH = 12
 LUMPY_ADI_THRESHOLD = 1.32
 LUMPY_CV2_THRESHOLD = 0.49
-SEASONAL_STRENGTH_THRESHOLD = 0.40
+SEASONAL_STRENGTH_THRESHOLD = 0.30
 NEW_ITEM_MIN_MONTHS = 6
 
 
@@ -48,43 +47,20 @@ def _variance(values: list[float]) -> float:
 
 
 def seasonal_strength(series: list[float], season_length: int = SEASON_LENGTH) -> float:
-    """Adjusted eta-squared (bias-corrected 1 - Var(residual)/Var(seasonal
-    + residual)) from a centred moving-average trend + per-month-of-cycle
-    seasonal average, the same quantity STL-based "seasonal strength" uses.
-    The adjustment (the standard adjusted-R^2 correction for estimating
-    `season_length` free seasonal means from a short series) matters here:
-    with only 2-3 full cycles of history, the raw ratio is inflated for
-    pure noise since each seasonal mean is fit from just 2-3 points."""
-    n = len(series)
-    half = season_length // 2
-    if n < season_length * 2:
+    """STL seasonal strength: max(0, 1 - Var(residual)/Var(seasonal +
+    residual)) (Hyndman & Athanasopoulos), from statsmodels' own STL
+    decomposition."""
+    if len(series) < season_length * 2:
         return 0.0
-
-    trend: list[float | None] = [None] * n
-    for i in range(half, n - half):
-        window = series[i - half : i + half + 1]
-        trend[i] = sum(window) / len(window)
-
-    by_position: dict[int, list[float]] = defaultdict(list)
-    for i, t in enumerate(trend):
-        if t is not None:
-            by_position[i % season_length].append(series[i] - t)
-    seasonal_avg = {pos: sum(vals) / len(vals) for pos, vals in by_position.items()}
-
-    idx = [i for i in range(n) if trend[i] is not None]
-    residual = [series[i] - trend[i] - seasonal_avg[i % season_length] for i in idx]
-    seasonal_plus_residual = [seasonal_avg[i % season_length] + residual[k] for k, i in enumerate(idx)]
-
-    var_sr = _variance(seasonal_plus_residual)
+    mean = sum(series) / len(series)
+    if mean == 0 or sum((v - mean) ** 2 for v in series) / len(series) < (0.01 * mean) ** 2:
+        return 0.0  # near-constant series - STL's own ratio is degenerate noise here
+    index = pd.date_range("2000-01-01", periods=len(series), freq="MS")
+    result = STL(pd.Series(series, index=index), period=season_length, robust=True).fit()
+    var_sr = (result.seasonal + result.resid).var()
     if var_sr == 0:
         return 0.0
-    eta2 = 1 - _variance(residual) / var_sr
-
-    nobs, p = len(idx), len(seasonal_avg)
-    if nobs - p - 1 <= 0:
-        return max(0.0, eta2)
-    adjusted = 1 - (1 - eta2) * (nobs - 1) / (nobs - p - 1)
-    return max(0.0, adjusted)
+    return max(0.0, 1 - result.resid.var() / var_sr)
 
 
 def months_of_history(series: list[float]) -> int:
