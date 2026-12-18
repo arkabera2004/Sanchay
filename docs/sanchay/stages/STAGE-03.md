@@ -77,6 +77,41 @@ pattern labelling, level-shift detection, data_intake/demand_profiler
 steps, dependency correction, real days_at_zero, STL seasonal strength,
 ruptures level shift, the hero's seasonal+shift series, this stage's docs.
 
+## Pattern-label confusion matrices (S3.G4)
+
+Before tuning (full dataset, 2,840 pairs, default STL settings, S3.F5):
+accuracy 58.1%.
+
+| true \ pred | Steady | Seasonal | Lumpy | New |
+|---|---|---|---|---|
+| Steady | 244 | 1,176 | 0 | 0 |
+| Seasonal | 13 | 748 | 0 | 0 |
+| Lumpy | 0 | 0 | 538 | 0 |
+| New | 0 | 1 | 0 | 120 |
+
+After tuning STL's `seasonal` smoother over {7, 13, 25, 35} on a random
+half of `groundtruth_pairs.csv` (seed 73) and scoring on the OTHER half
+(1,420 pairs), with the series divided by its own mean first (Board 4)
+and the 0.30 threshold unchanged: smoother **7** (statsmodels' own
+default) won, at 59.9% on the calibration half. Held-out accuracy:
+**56.4%**.
+
+| true \ pred | Steady | Seasonal | Lumpy | New |
+|---|---|---|---|---|
+| Steady | 135 | 613 | 0 | 0 |
+| Seasonal | 5 | 355 | 0 | 0 |
+| Lumpy | 0 | 0 | 251 | 0 |
+| New | 0 | 1 | 0 | 60 |
+
+Tuning the smoother doesn't move the needle: Steady-vs-Seasonal confusion
+dominates both matrices almost identically, because the smoother controls
+how aggressively STL's own seasonal component is *shaped*, not how much
+of a short, noisy series' variance that component is allowed to *claim* -
+the real source of the inflated ratio. New and Lumpy are both
+near-perfect in every run (they depend on months-of-history and ADI/CV^2,
+not seasonal strength, so the smoother and the 0.30 threshold don't touch
+them).
+
 ## Deviations from the literal spec (all logged in DECISIONS.md)
 
 - **Pattern-label accuracy is 58.3%, not 92%** - see above.

@@ -28,6 +28,14 @@ LUMPY_CV2_THRESHOLD = 0.49
 SEASONAL_STRENGTH_THRESHOLD = 0.30
 NEW_ITEM_MIN_MONTHS = 6
 
+# STL's "seasonal" smoother length (odd, >= 7) - chosen from {7, 13, 25, 35}
+# on a random half of groundtruth_pairs.csv (seed 73), scored on the other
+# half (S3.G4). 7 (statsmodels' own default) won; the others all scored a
+# few points lower. See DECISIONS.md for the measured held-out accuracy
+# and confusion matrix - this tuning doesn't fix Board 4's 0.30 threshold
+# being miscalibrated for this generator's noise level.
+SEASONAL_SMOOTHER = 7
+
 
 def compute_adi_cv2(series: list[float]) -> tuple[float, float]:
     """Average Demand Interval and squared coefficient of variation, both
@@ -51,17 +59,18 @@ def _variance(values: list[float]) -> float:
     return sum((v - mean) ** 2 for v in values) / len(values)
 
 
-def seasonal_strength(series: list[float], season_length: int = SEASON_LENGTH) -> float:
-    """STL seasonal strength: max(0, 1 - Var(residual)/Var(seasonal +
-    residual)) (Hyndman & Athanasopoulos), from statsmodels' own STL
-    decomposition."""
+def seasonal_strength(series: list[float], season_length: int = SEASON_LENGTH, seasonal_smoother: int = SEASONAL_SMOOTHER) -> float:
+    """F_s = max(0, 1 - Var(R)/Var(S+R)) (Hyndman & Athanasopoulos), from
+    statsmodels' STL(period=12, robust=True) on the series divided by its
+    own mean (Board 4)."""
     if len(series) < season_length * 2:
         return 0.0
     mean = sum(series) / len(series)
     if mean == 0 or sum((v - mean) ** 2 for v in series) / len(series) < (0.01 * mean) ** 2:
         return 0.0  # near-constant series - STL's own ratio is degenerate noise here
+    normalized = [v / mean for v in series]
     index = pd.date_range("2000-01-01", periods=len(series), freq="MS")
-    result = STL(pd.Series(series, index=index), period=season_length, robust=True).fit()
+    result = STL(pd.Series(normalized, index=index), period=season_length, seasonal=seasonal_smoother, robust=True).fit()
     var_sr = (result.seasonal + result.resid).var()
     if var_sr == 0:
         return 0.0

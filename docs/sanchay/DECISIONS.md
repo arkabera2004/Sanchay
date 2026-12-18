@@ -121,8 +121,21 @@ noisy series with only 3 full cycles of history - the same effect an
 earlier hand-rolled adjusted-eta-squared version (now superseded) was
 built specifically to correct for, peaking at ~84%. Per S3.F5's own
 instruction, the 0.30 threshold itself isn't retuned to chase a better
-number; the measured 58.3% is reported here and in STAGE-03.md, and the
-test asserts >= 0.56 (2 points below measured) rather than inflating it.
+number.
+
+**S3.G4 re-measured with a held-out split and a tuned STL smoother**:
+`seasonal_strength()` now divides the series by its own mean first
+(Board 4) and exposes STL's `seasonal` smoother-length parameter,
+`SEASONAL_SMOOTHER`. Tuned over {7, 13, 25, 35} on a random half of
+`groundtruth_pairs.csv` (seed 73), scored on the other half: **7**
+(statsmodels' own default) won at 59.9% on the calibration half. Held-out
+accuracy on the untouched half: **56.4%** (full confusion matrices, both
+before and after tuning, in STAGE-03.md). The smoother setting barely
+moves the number either way - it's not the lever that matters. What's
+actually miscalibrated is the *threshold* (0.30) against this generator's
+noise level at only 3 cycles of history, which S3.G4 explicitly keeps
+fixed per Board 4. The test asserts >= 0.54 (2 points below the measured
+held-out figure) rather than inflating it.
 
 **The hero's pattern label — fixed in S3.F4**: `override_hero_series()`
 originally gave the hero a flat ~1,200/month baseline plus a late level
