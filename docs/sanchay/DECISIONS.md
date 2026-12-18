@@ -66,3 +66,21 @@ nothing is orphaned) and prefers a same-pattern pair to relabel so the
 guaranteed to include one of every pattern, so a handful (≤5 of 2,840) can
 drift category. `test_pattern_mix_is_still_close_to_exact_after_planting`
 checks within a small band rather than bit-exact for this reason.
+
+**"Exactly 14 exceptions" can't be validated at Stage 2**: the handoff's own
+self-check list includes "exactly 14 exceptions under the default policy
+with the true parameters" — but an exception is raised by Stage 5's policy
+formulas (safety stock, reorder point) against this raw data, which don't
+exist yet. Stage 2's self-checks instead verify the raw ingredients those
+formulas will consume (hero's exact AAC/on-hand/PO, the named items' correct
+depots/patterns, donor pairs' real surplus). The literal "exactly 14"
+exception count is deferred to a Stage 5 integration test, once
+`policy.py`/`planner.py` exist to compute it.
+
+**Variants are metadata-only, not full dataset copies**: Stage 3's
+`data_intake` step (not yet built) only needs to detect "this source is
+missing, empty, or its newest extract is > 26h old" — not re-derive it from
+1.2M rows. `udm_f_empty`, `imms_stale` and `empty_first_use` are each a
+small `extract_status.json` (per-source last-extract timestamp + row count)
+under `data/sanchay/variants/<name>/`, generated from the same run rather
+than three full duplicate datasets.

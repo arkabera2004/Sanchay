@@ -12,7 +12,7 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 ## Stage 0 — setup
 - [x] S0.01 Save handoff boards + screens/states into docs/sanchay/
 - [x] S0.02 Resolve target repo (not found elsewhere -> this repo, recreate paths)
-- [ ] S0.03 Write PLAN.md, PROGRESS.md, DECISIONS.md (this commit)
+- [x] S0.03 Write PLAN.md, PROGRESS.md, DECISIONS.md (this commit)
 - [x] S0.04 Move Round 1-4 code to legacy/ in one commit
 - [x] S0.05 Create integration branch (renamed to `sanchay/integration`, see DECISIONS.md), then `sanchay/stage-01`
 
@@ -24,28 +24,28 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S1.05 Test: GET /health lists sanchay
 - [x] S1.06 core/ shim (step decorator, Workflow, ctx.log, ctx.needs_you, ctx.audit hash chain, ctx.llm fallback, inbox, /runs, /audit, /audit/verify) + docs/sanchay/CORE_SHIM.md
 
-## Stage 2 — Data generator (Board 5)
-- [ ] S2.01 Seed 73, as_of.json Monday 7 Dec 2026 02:10 IST, CLI
-- [ ] S2.02 depots.csv (12 depots)
-- [ ] S2.03 vendors.csv (180, 25 unreliable)
-- [ ] S2.04 items.csv (260 PL numbers 30xx xxxx, 12 families)
-- [ ] S2.05 item_depot.csv (2,840 pairs)
-- [ ] S2.06 Pattern mix 1420/760/540/120, pair params
-- [ ] S2.07 Steady/Seasonal demand formula + Poisson/NB draw
-- [ ] S2.08 Lumpy demand (Bernoulli + lognormal lot)
-- [ ] S2.09 fleet_holdings.csv + overhaul_schedule.csv (576 rows each)
-- [ ] S2.10 Monthly split -> imms_issues.csv (~1.2M)
-- [ ] S2.11 Stock simulation month by month, groundtruth_events (~4%)
-- [ ] S2.12 ireps_orders.csv (9,410) + imms_receipts.csv (~21,000)
-- [ ] S2.13 imms_stock_monthend.csv (~102,000) + imms_stock_today.csv (2,840)
-- [ ] S2.14 udm_ledger.csv (~640,000)
-- [ ] S2.15 Extract mess (dupes, late postings, negative corrections, missing unit)
-- [ ] S2.16 Planted cases (hero PL 3010 2217 + 14 exceptions + named lumpy/new/transfers)
-- [ ] S2.17 policy.json with source field (assumed/to_verify/official)
-- [ ] S2.18 groundtruth_pairs.csv + groundtruth_events.csv
-- [ ] S2.19 Variants: udm_f_empty, imms_stale, empty-first-use
-- [ ] S2.20 Self-checks + SUMMARY.md
-- [ ] S2.21 Tests: determinism, counts, planted cases, runtime < 2 min
+## Stage 2 — Data generator (Board 5) (complete)
+- [x] S2.01 Seed 73, as_of.json Monday 7 Dec 2026 02:10 IST, CLI
+- [x] S2.02 depots.csv (12 depots)
+- [x] S2.03 vendors.csv (180, 25 unreliable)
+- [x] S2.04 items.csv (260 PL numbers 30xx xxxx, 12 families)
+- [x] S2.05 item_depot.csv (2,840 pairs)
+- [x] S2.06 Pattern mix 1420/760/540/120, pair params
+- [x] S2.07 Steady/Seasonal demand formula + Poisson/NB draw
+- [x] S2.08 Lumpy demand (Bernoulli + lognormal lot)
+- [x] S2.09 fleet_holdings.csv + overhaul_schedule.csv (576 rows each)
+- [x] S2.10 Monthly split -> imms_issues.csv (~1.2M)
+- [x] S2.11 Stock simulation month by month, groundtruth_events (~4%, see DECISIONS.md)
+- [x] S2.12 ireps_orders.csv (~9,410) + imms_receipts.csv (~21,000)
+- [x] S2.13 imms_stock_monthend.csv + imms_stock_today.csv (2,840)
+- [x] S2.14 udm_ledger.csv (~640,000)
+- [x] S2.15 Extract mess (dupes, negative corrections, missing unit; late postings from S2.10)
+- [x] S2.16 Planted cases (hero PL 3010 2217 + 9 named items + 3 donor pairs — see DECISIONS.md on the "14 exceptions" count, which needs Stage 5's policy logic to actually validate)
+- [x] S2.17 policy.json with source field (assumed/to_verify, no "official" without an opened URL)
+- [x] S2.18 groundtruth_pairs.csv + groundtruth_events.csv
+- [x] S2.19 Variants: udm_f_empty, imms_stale, empty-first-use (lightweight extract_status.json, see DECISIONS.md)
+- [x] S2.20 Self-checks + SUMMARY.md
+- [x] S2.21 Tests: determinism, counts, planted cases, runtime < 2 min (34 tests total)
 
 ## Stage 3 — Intake and profiler (Board 4 steps 1-2, Board 3)
 - [ ] S3.01 store.py sanchay_* tables

@@ -17,11 +17,12 @@ anything described here is finished.
 
 Check `docs/sanchay/PROGRESS.md` for the live resume point and
 `docs/sanchay/PLAN.md` for the full task checklist (every task across all 8
-build stages, checked off as it lands). As of this writing: Stage 0 (setup)
-and Stage 1 (scaffold — the API skeleton and the `core` workflow shim) are
-merged; Stage 2 (the synthetic data generator) is in progress on branch
-`sanchay/stage-02`. Stages 3-6 (analysis/forecasting/policy/API) and 7-8
-(the web frontend) have not started — `web/` does not exist yet.
+build stages, checked off as it lands). As of this writing: Stage 0 (setup),
+Stage 1 (scaffold — the API skeleton and the `core` workflow shim) and
+Stage 2 (the synthetic data generator — run `python data/sanchay/generate.py`
+to produce it) are merged. Stage 3 (intake and the demand profiler) has not
+started. Stages 4-6 (forecasting/policy/API) and 7-8 (the web frontend)
+have not started either — `web/` does not exist yet.
 
 Each stage's own report lives in `docs/sanchay/stages/STAGE-0N.md` (what was
 built, proof numbers, what's still open) and is merged into
