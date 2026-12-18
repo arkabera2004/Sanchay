@@ -23,6 +23,22 @@ win over all of it. Moving it to `legacy/` in one commit (S0.04) rather than
 deleting it, per Section 0.6 and the general rule to never delete without
 being asked.
 
+## Dev port
+
+Port 8000 is already held by an unrelated project on this machine
+(`AILDC2/AIDLC-main/backend`). The new Wayam Accelerators Backend API runs
+on **8020** instead for the rest of this build (`uvicorn api.main:app --port
+8020`). The frontend (Stage 7) will point `NEXT_PUBLIC_API_URL` at it.
+
 ## Workarounds
 
-(none yet)
+- **Integration branch name**: the spec names it `sanchay`, but git refs can't
+  have both a branch `sanchay` and nested branches `sanchay/stage-0N` (ref
+  namespace collision — `sanchay` would need to be both a leaf ref and a
+  directory prefix). Renamed the integration branch to `sanchay/integration`;
+  stage branches are `sanchay/stage-0N` as specified, branched from
+  `sanchay/integration` (then from the previous stage branch). Also: the
+  setup commits (S0.01-S0.04) were made directly on `main` before this branch
+  structure existed — moved them onto `sanchay/integration` via
+  `git branch sanchay/integration` at that HEAD, then `git reset --hard
+  origin/main` to restore `main`, per "never push to main."
