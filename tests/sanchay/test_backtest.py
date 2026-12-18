@@ -35,7 +35,10 @@ def test_rolling_origin_forecasts_never_sees_the_future():
 
 
 def test_aggregate_quarterly_groups_in_threes():
-    rows = [{"month": dt.date(2026, m, 1), "actual": 10.0, "forecast": 8.0, "aac_baseline": 9.0} for m in range(1, 13)]
+    rows = [
+        {"month": dt.date(2026, m, 1), "actual": 10.0, "forecast": 8.0, "q10": 6.0, "q90": 11.0, "aac_baseline": 9.0}
+        for m in range(1, 13)
+    ]
     quarters = aggregate_quarterly(rows)
     assert len(quarters) == 4
     assert quarters[0]["actual"] == 30.0

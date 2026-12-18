@@ -26,7 +26,10 @@ def rolling_origin_forecasts(
         train_series, train_months = series[:origin], months[:origin]
         result = forecast(train_series, train_months, pattern_label, horizon=1, **kwargs)
         aac_baseline = sum(train_series[-24:]) / min(24, len(train_series))
-        rows.append({"month": months[origin], "actual": series[origin], "forecast": result.q50[0], "aac_baseline": aac_baseline})
+        rows.append({
+            "month": months[origin], "actual": series[origin], "forecast": result.q50[0],
+            "q10": result.q10[0], "q90": result.q90[0], "aac_baseline": aac_baseline,
+        })
     return rows
 
 
@@ -44,6 +47,8 @@ def aggregate_quarterly(rows: list[dict]) -> list[dict]:
             "month": chunk[-1]["month"],
             "actual": sum(r["actual"] for r in chunk),
             "forecast": sum(r["forecast"] for r in chunk),
+            "q10": sum(r["q10"] for r in chunk),
+            "q90": sum(r["q90"] for r in chunk),
             "aac_baseline": sum(r["aac_baseline"] for r in chunk),
         })
     return quarters
