@@ -18,7 +18,8 @@ import pandas as pd
 
 from wayam_sanchay.forecasters.seasonal_categories import CATEGORY_FEATURE_NAMES, category_row
 from wayam_sanchay.forecasters.seasonal_exog import EXOG_FEATURE_NAMES, exog_row
-from wayam_sanchay.forecasters.seasonal_features import FEATURE_NAMES, build_features
+from wayam_sanchay.forecasters.seasonal_features import FEATURE_NAMES, build_features, build_future_features
+from wayam_sanchay.models import next_months
 from wayam_sanchay.store import DB_PATH
 
 MODELS_DIR = DB_PATH.parent / "sanchay" / "models"
@@ -128,6 +129,42 @@ def load_models(models_dir: Path = MODELS_DIR) -> dict[str, lgb.Booster] | None:
     if not all(p.exists() for p in paths.values()):
         return None
     return {name: lgb.Booster(model_file=str(path)) for name, path in paths.items()}
+
+
+def _feature_row_frame(feature_values: list[float], names: list[str]) -> pd.DataFrame:
+    row = pd.DataFrame([dict(zip(names, feature_values, strict=True))])
+    for col in CATEGORY_FEATURE_NAMES:
+        row[col] = row[col].astype("category")
+    return row
+
+
+def forecast_pair(
+    models: dict, pair: SeasonalPairInput, horizon: int, fleet: dict, overhaul: dict, items: dict,
+) -> dict[str, list[float]]:
+    """A single pair's horizon forecast from the global model (S4R.11):
+    recursive for the lag/rolling features (each month's own q50
+    prediction feeds the next month's lags, same as a real forecast run
+    would only ever have its own prior forecasts to look back on),
+    planned fleet/overhaul for the future months, multiplied back by
+    the pair's own scale."""
+    scale = pair_scale(pair.series)
+    extended_months, extended_series = list(pair.months), list(pair.series)
+    out = {"q10": [], "q50": [], "q90": []}
+    for _ in range(horizon):
+        next_month = next_months(extended_months, 1)[0]
+        seasonal_feats = build_future_features([next_month], extended_months, extended_series)[0]
+        exog_feats = exog_row(pair.depot, next_month, fleet, overhaul)
+        cat_feats = category_row(pair.pl_number, pair.depot, items)
+        row = _feature_row_frame([*seasonal_feats, *exog_feats, *cat_feats], ALL_FEATURE_NAMES)
+
+        preds = predict_quantiles(models, row)
+        out["q10"].append(max(0.0, preds["q10"][0] * scale))
+        out["q50"].append(max(0.0, preds["q50"][0] * scale))
+        out["q90"].append(max(0.0, preds["q90"][0] * scale))
+
+        extended_months.append(next_month)
+        extended_series.append(preds["q50"][0] * scale)
+    return out
 
 
 def predict_quantiles(models: dict[str, lgb.LGBMRegressor], features: pd.DataFrame) -> dict[str, list[float]]:

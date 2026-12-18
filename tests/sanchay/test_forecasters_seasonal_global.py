@@ -4,6 +4,7 @@ from wayam_sanchay.forecasters.seasonal_global import (
     ALL_FEATURE_NAMES,
     SeasonalPairInput,
     build_training_frame,
+    forecast_pair,
     load_models,
     pair_scale,
     predict_quantiles,
@@ -96,3 +97,38 @@ def test_save_then_load_models_predicts_the_same_values(tmp_path):
     before = predict_quantiles(models, backtest_rows)
     after = predict_quantiles(loaded, backtest_rows)
     assert before["q50"] == after["q50"]
+
+
+def test_forecast_pair_returns_a_sorted_12_month_horizon():
+    pairs = _many_seasonal_pairs()
+    frame = build_training_frame(pairs, fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+
+    out = forecast_pair(models, pairs[0], horizon=12, fleet={}, overhaul={}, items={})
+    assert len(out["q50"]) == 12
+    for lo, mid, hi in zip(out["q10"], out["q50"], out["q90"], strict=True):
+        assert 0 <= lo <= mid <= hi
+
+
+def test_forecast_pair_is_recursive_not_flat():
+    """A pair with a strong Jul-Sep spike should forecast higher in the
+    monsoon months than in the months right after, since the recursive
+    lag/rolling features carry the seasonal shape forward."""
+    months = _months(AS_OF)
+    pairs = [SeasonalPairInput(pl_number=f"PL{p}", depot="WD-A", months=months, series=[
+        50.0 + 200.0 * (m.month in (7, 8, 9)) for m in months
+    ]) for p in range(10)]
+    frame = build_training_frame(pairs, fleet={}, overhaul={}, items={})
+    models = train_global_models(frame)
+
+    out = forecast_pair(models, pairs[0], horizon=12, fleet={}, overhaul={}, items={})
+    horizon_months = next_months_for_test(months, 12)
+    monsoon_avg = sum(v for v, m in zip(out["q50"], horizon_months, strict=True) if m.month in (7, 8, 9)) / 3
+    other_avg = sum(v for v, m in zip(out["q50"], horizon_months, strict=True) if m.month not in (7, 8, 9)) / 9
+    assert monsoon_avg > other_avg
+
+
+def next_months_for_test(months: list[dt.date], horizon: int) -> list[dt.date]:
+    last = months[-1]
+    total = last.year * 12 + (last.month - 1)
+    return [dt.date((total + k) // 12, (total + k) % 12 + 1, 1) for k in range(1, horizon + 1)]
