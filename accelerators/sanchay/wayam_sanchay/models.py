@@ -36,4 +36,8 @@ def forecast(series: list[float], months: list[dt.date], pattern_label: str, hor
         from wayam_sanchay.forecasters.steady import forecast_steady
 
         return forecast_steady(series, months, horizon)
+    if pattern_label == "Lumpy":
+        from wayam_sanchay.forecasters.lumpy import forecast_lumpy
+
+        return forecast_lumpy(series, months, horizon)
     raise NotImplementedError(f"no forecaster yet for pattern_label={pattern_label!r}")
