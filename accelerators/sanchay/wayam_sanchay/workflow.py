@@ -14,6 +14,10 @@ from wayam_sanchay.backtest import accuracy as backtest_accuracy_score
 from wayam_sanchay.backtest import rolling_origin_forecasts
 from wayam_sanchay.cleaning import build_monthly_totals, cap_outliers, dedupe_issues, monthly_series_for_range, repair_stockout_months
 from wayam_sanchay.confidence import confidence_band
+from wayam_sanchay.forecasters.seasonal_categories import load_item_categories
+from wayam_sanchay.forecasters.seasonal_challenger import safe_forecast_with_challenger
+from wayam_sanchay.forecasters.seasonal_exog import load_fleet_holdings, load_overhaul_schedule
+from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, save_models, train_global_models
 from wayam_sanchay.profiling import (
     classify_pattern,
     detect_level_shift,
@@ -120,13 +124,15 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
 
 @step("forecaster")
-def forecaster(ctx: Ctx, as_of: str, pairs_limit: int | None = None, **_: object) -> dict:
-    """Forecasts every pair by its own pattern_label (S4.01-S4.13),
-    bands confidence from a lightweight 2-origin backtest, and persists
-    to sanchay_forecast. Fails the run if more than
-    FORECASTER_MAX_FALLBACK_SHARE of pairs needed the naive fallback -
-    `pairs_limit` exists only so tests don't have to forecast all 2,840
-    pairs; a real run never passes it."""
+def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = None, **_: object) -> dict:
+    """Forecasts every pair by its own pattern_label (S4.01-S4.13,
+    S4R.05-14 for Seasonal's global model), bands confidence from a
+    lightweight 2-origin backtest (the global model's own backtest
+    scores, for Seasonal), and persists to sanchay_forecast. Fails the
+    run if more than FORECASTER_MAX_FALLBACK_SHARE of pairs needed the
+    naive fallback - `pairs_limit` exists only so tests don't have to
+    forecast all 2,840 pairs; a real run never passes it."""
+    data_path = Path(data_dir)
     as_of_date = dt.date.fromisoformat(as_of)
     months = _history_months(as_of_date)
 
@@ -149,25 +155,50 @@ def forecaster(ctx: Ctx, as_of: str, pairs_limit: int | None = None, **_: object
                 candidate_texts[f"{pl}|{depot}"] = f"{item['description']} {item['family']}"
                 candidate_series[f"{pl}|{depot}"] = series_by_key.get((pl, depot), [])
 
+        # Seasonal is the one pattern Board 4 asks for a single model
+        # shared across every pair, so it's trained once here, not
+        # inside the per-pair loop below.
+        seasonal_rows = [r for r in profiles if r["pattern_label"] == "Seasonal"]
+        seasonal_models = seasonal_frame = fleet = overhaul = item_categories = None
+        if seasonal_rows:
+            fleet, overhaul, item_categories = load_fleet_holdings(data_path), load_overhaul_schedule(data_path), load_item_categories(data_path)
+            seasonal_pairs = [
+                SeasonalPairInput(pl_number=r["pl_number"], depot=r["depot_code"], months=months, series=series_by_key.get((r["pl_number"], r["depot_code"]), []))
+                for r in seasonal_rows
+            ]
+            seasonal_frame = build_training_frame(seasonal_pairs, fleet, overhaul, item_categories)
+            seasonal_models = train_global_models(seasonal_frame)
+            save_models(seasonal_models, seasonal_frame)
+        seasonal_pairs_by_key = {(p.pl_number, p.depot): p for p in seasonal_pairs} if seasonal_rows else {}
+
         fallback_count = 0
         for row in profiles:
             key, label = (row["pl_number"], row["depot_code"]), row["pattern_label"]
             series = series_by_key.get(key, [])
 
-            kwargs = {}
-            if label == "New":
-                item = items_by_pl.get(key[0])
-                item_text = f"{item['description']} {item['family']}" if item else ""
-                kwargs = {"item_text": item_text, "candidate_texts": candidate_texts, "candidate_series": candidate_series}
+            if label == "Seasonal" and seasonal_models is not None:
+                result, scores = safe_forecast_with_challenger(
+                    seasonal_pairs_by_key[key], seasonal_models, seasonal_frame, fleet, overhaul, item_categories,
+                )
+                is_fallback = result.model.startswith("fallback")
+                winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
+                pair_accuracy = max(0.0, 1 - winner_wape)
+            else:
+                kwargs = {}
+                if label == "New":
+                    item = items_by_pl.get(key[0])
+                    item_text = f"{item['description']} {item['family']}" if item else ""
+                    kwargs = {"item_text": item_text, "candidate_texts": candidate_texts, "candidate_series": candidate_series}
 
-            result = safe_forecast(series, months, label, horizon=12, **kwargs)
-            is_fallback = result.model.startswith("fallback")
+                result = safe_forecast(series, months, label, horizon=12, **kwargs)
+                is_fallback = result.model.startswith("fallback")
+
+                backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, n_origins=FORECASTER_BACKTEST_ORIGINS, **kwargs)
+                pair_accuracy = 1.0
+                if backtest_rows:
+                    pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
+
             fallback_count += int(is_fallback)
-
-            backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, n_origins=FORECASTER_BACKTEST_ORIGINS, **kwargs)
-            pair_accuracy = 1.0
-            if backtest_rows:
-                pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
             band = confidence_band(pair_accuracy, label)
 
             for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):

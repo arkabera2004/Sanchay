@@ -14,6 +14,10 @@ import random
 from multiprocessing import Pool
 from pathlib import Path
 
+from wayam_sanchay.forecasters.seasonal_categories import load_item_categories
+from wayam_sanchay.forecasters.seasonal_challenger import choose_winner
+from wayam_sanchay.forecasters.seasonal_exog import load_fleet_holdings, load_overhaul_schedule
+from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, predict_quantiles, train_global_models
 from wayam_sanchay.store import get_connection
 
 from accelerators.sanchay.eval.accuracy import score_pairs
@@ -37,6 +41,7 @@ def _load_pairs(sample_per_pattern: int | None) -> list[dict]:
     conn = get_connection()
     try:
         item_depot = {(r["pl_number"], r["depot_code"]): r["pattern"] for r in conn.execute("SELECT pl_number, depot_code, pattern FROM sanchay_item_depot")}
+        aac_on_record = {(r["pl_number"], r["depot_code"]): (r["aac_on_record"] or 0.0) for r in conn.execute("SELECT pl_number, depot_code, aac_on_record FROM sanchay_item_depot")}
         profiles = {(r["pl_number"], r["depot_code"]): (r["pattern_label"], r["months_of_history"]) for r in conn.execute("SELECT pl_number, depot_code, pattern_label, months_of_history FROM sanchay_profile")}
         monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
         series_by_key: dict[tuple[str, str], list[float]] = {}
@@ -82,6 +87,7 @@ def _load_pairs(sample_per_pattern: int | None) -> list[dict]:
             "series": series_by_key.get(key, []),
             "months": months,
             "kwargs": kwargs,
+            "aac_on_record": aac_on_record.get(key, 0.0),
         })
     return pairs
 
@@ -93,10 +99,57 @@ def _backtest_one(pair: dict) -> dict:
     return {**pair, "rows": rows}
 
 
+def _seasonal_backtest_rows(pair: dict, frame, models, fleet: dict, overhaul: dict, items: dict) -> list[dict]:
+    """The pair's own backtest-split rows (months 30-35), scored with
+    whichever model won that pair's backtest (Board 4's "the better
+    backtest wins per pair"), with q10/q90 so range coverage can be
+    measured too - a flat +/-20% band for a SARIMA winner, same as its
+    own forecast path, not conformal-widened (that would reuse this
+    very window to calibrate itself)."""
+    scores = choose_winner(pair["key_obj"], frame, models, fleet, overhaul)
+    pair_rows = frame[(frame["key"] == f"{pair['key'][0]}|{pair['key'][1]}") & (frame["month_index"] >= 30)]
+    scale = pair_rows["scale"].iloc[0] if len(pair_rows) else 1.0
+    actual = [a * scale for a in pair_rows["target"].tolist()]
+
+    if scores["winner"] == "lightgbm_quantile":
+        preds = predict_quantiles(models, pair_rows)
+        q10, q50, q90 = [v * scale for v in preds["q10"]], [v * scale for v in preds["q50"]], [v * scale for v in preds["q90"]]
+    else:
+        q50 = [row["forecast"] for row in scores["backtest_rows"]]
+        q10, q90 = [v * 0.8 for v in q50], [v * 1.2 for v in q50]
+
+    monthly_aac = pair["aac_on_record"] / 12
+    return [
+        {"actual": a, "forecast": f, "q10": lo, "q90": hi, "aac_baseline": monthly_aac}
+        for a, f, lo, hi in zip(actual, q50, q10, q90, strict=True)
+    ]
+
+
+def _backtest_seasonal(pairs: list[dict]) -> list[dict]:
+    if not pairs:
+        return []
+    fleet, overhaul, items = load_fleet_holdings(DATA_DIR), load_overhaul_schedule(DATA_DIR), load_item_categories(DATA_DIR)
+    seasonal_inputs = [SeasonalPairInput(pl_number=p["key"][0], depot=p["key"][1], months=p["months"], series=p["series"]) for p in pairs]
+    frame = build_training_frame(seasonal_inputs, fleet, overhaul, items)
+    models = train_global_models(frame)
+
+    scored = []
+    for pair, pair_input in zip(pairs, seasonal_inputs, strict=True):
+        rows = _seasonal_backtest_rows({**pair, "key_obj": pair_input}, frame, models, fleet, overhaul, items)
+        scored.append({**pair, "rows": rows})
+    return scored
+
+
 def run(full: bool, sample_per_pattern: int, processes: int) -> dict:
     pairs = _load_pairs(None if full else sample_per_pattern)
-    with Pool(processes) as pool:
-        scored = pool.map(_backtest_one, pairs)
+    seasonal_pairs = [p for p in pairs if p["predicted_label"] == "Seasonal"]
+    other_pairs = [p for p in pairs if p["predicted_label"] != "Seasonal"]
+
+    scored = []
+    if other_pairs:
+        with Pool(processes) as pool:
+            scored.extend(pool.map(_backtest_one, other_pairs))
+    scored.extend(_backtest_seasonal(seasonal_pairs))
 
     by_true = score_pairs([{"pattern": p["true_pattern"], "rows": p["rows"], "real_months": p["real_months"]} for p in scored])
     by_predicted = score_pairs([{"pattern": p["predicted_label"], "rows": p["rows"], "real_months": p["real_months"]} for p in scored])
