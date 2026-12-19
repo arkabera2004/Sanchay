@@ -54,6 +54,14 @@ def max_cover_days_for_criticality(criticality: str, policy: dict) -> float:
     return policy["max_cover_days_by_criticality"][criticality]["value"]
 
 
+REVIEW_DAYS_BY_PERIOD = {"weekly": 7, "every two weeks": 14, "monthly": 30}
+
+
+def review_days_for_criticality(criticality: str, policy: dict) -> int:
+    period = policy["review_period_by_criticality"][criticality]["value"]
+    return REVIEW_DAYS_BY_PERIOD[period]
+
+
 def reorder_point(rate: float, lead_time_days: float, stock_safety: float, max_cover_days: float) -> float:
     """daily_rate x L + safety_stock, capped so the reorder point never
     implies more than this criticality's own max cover days (Board 3:

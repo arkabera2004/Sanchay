@@ -13,6 +13,7 @@ from wayam_sanchay.policy import (
     max_cover_days_for_criticality,
     net_need,
     reorder_point,
+    review_days_for_criticality,
     safety_stock,
     sd_daily_from_residuals,
     surplus_at_donor,
@@ -175,3 +176,10 @@ def test_sd_daily_from_residuals_hand_worked():
 
 def test_sd_daily_from_residuals_needs_at_least_two_rows():
     assert sd_daily_from_residuals([{"actual": 10.0, "forecast": 0.0}]) == 0.0
+
+
+def test_review_days_for_criticality_hand_worked():
+    policy = {"review_period_by_criticality": {"safety": {"value": "weekly"}, "essential": {"value": "every two weeks"}, "desirable": {"value": "monthly"}}}
+    assert review_days_for_criticality("safety", policy) == 7
+    assert review_days_for_criticality("essential", policy) == 14
+    assert review_days_for_criticality("desirable", policy) == 30
