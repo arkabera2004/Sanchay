@@ -1,0 +1,33 @@
+{
+  "endpoint": "item_detail",
+  "data": {
+    "pl_number": "3060 7715",
+    "description": "Air brake hose",
+    "depot_code": "WD-H",
+    "criticality": "essential",
+    "pattern": "New",
+    "confidence_band": "Low",
+    "tags": ["Low confidence"],
+    "aac_on_record_monthly": null,
+    "history": [],
+    "forecast": [{"month": "2027-01-01", "forecast": 410.0, "q10": 250.0, "q90": 600.0}],
+    "next_month_forecast": 410.0,
+    "next_month_range_low": 250.0,
+    "next_month_range_high": 600.0,
+    "model": "new-analog",
+    "backtest_accuracy_pct": 42.0,
+    "on_hand": 1320.0,
+    "reorder_point": 1600.0,
+    "safety_stock": 300.0,
+    "days_of_cover": 44.0,
+    "aac_on_record": null,
+    "proposed_aac": 4920.0,
+    "aac_change_pct": null,
+    "aac_reasons": ["Two large issues last quarter"],
+    "open_order_qty": null,
+    "open_order_date": null,
+    "open_order_status": "none",
+    "open_order_late_days": null,
+    "drivers": {}
+  }
+}

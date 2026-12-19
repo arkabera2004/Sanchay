@@ -1,0 +1,74 @@
+{
+  "endpoint": "proposal_detail",
+  "data": {
+    "id": 412,
+    "pl_number": "3010 2217",
+    "description": "Composition brake block",
+    "depot_code": "WD-A",
+    "status": "pending",
+    "created_at": "2026-12-07T04:40:00+00:00",
+    "decided_by": null,
+    "decided_at": null,
+    "decision_reason": null,
+    "transfer_qty": 900.0,
+    "transfer_from_depot": "WD-D",
+    "demand_qty": 4200.0,
+    "options": [
+      {
+        "label": "A + B",
+        "days_without_stock_low": 0,
+        "days_without_stock_high": 0,
+        "cost_now": 1840000,
+        "wagons_held_up": 0,
+        "risk": "low",
+        "recommended": true
+      },
+      {
+        "label": "B only",
+        "days_without_stock_low": 9,
+        "days_without_stock_high": 14,
+        "cost_now": 1690000,
+        "wagons_held_up": 30,
+        "risk": "medium",
+        "recommended": false
+      },
+      {
+        "label": "wait for the late order",
+        "days_without_stock_low": 17,
+        "days_without_stock_high": 32,
+        "cost_now": 0,
+        "wagons_held_up": 85,
+        "risk": "high",
+        "recommended": false
+      }
+    ],
+    "reasons": [
+      {
+        "source": "UDM",
+        "text": "Issues rose 22% over six weeks at the depot counter.",
+        "record_ref": "udm_ledger"
+      },
+      {
+        "source": "iMMS",
+        "text": "820 on hand against a reorder point of 3,900.",
+        "record_ref": "imms_stock_today"
+      },
+      {
+        "source": "IREPS",
+        "text": "Purchase order of 4,000 due 18 December, not yet dispatched.",
+        "record_ref": "ireps_orders"
+      },
+      {
+        "source": "Purti",
+        "text": "This vendor delivered late on three of its last five supplies.",
+        "record_ref": "purti"
+      }
+    ],
+    "comments": [],
+    "rights": {
+      "can_decide": false,
+      "can_comment": true,
+      "reason": "only the stores officer for WD-A can decide on this"
+    }
+  }
+}

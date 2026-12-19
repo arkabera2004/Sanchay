@@ -89,6 +89,25 @@ STALE_AFTER_HOURS = 26
 
 ROLES = ("stores_officer", "controlling_officer", "admin", "view_only")
 
+#: Board 3 S6.18 - canned per-state responses for the frontend's own
+#: tests, one JSON file per state (s01..s13), each {"endpoint": ...,
+#: "data": ...} - "endpoint" guards against using the wrong state for
+#: the wrong view. Not every endpoint has a fixture for every state;
+#: states without one for the endpoint you're on raise 404.
+FIXTURES_DIR = Path(__file__).parent / "fixtures" / "states"
+
+
+def _state_fixture(state: str | None, endpoint: str) -> dict | None:
+    if not state:
+        return None
+    path = FIXTURES_DIR / f"{state}.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"no fixture for state {state!r}")
+    content = json.loads(path.read_text())
+    if content["endpoint"] != endpoint:
+        raise HTTPException(status_code=404, detail=f"state {state!r} has no fixture for the {endpoint!r} view")
+    return content["data"]
+
 
 @dataclass
 class Identity:
@@ -151,7 +170,7 @@ def _latest_run_as_of(data_dir: str) -> str | None:
 
 
 @router.get("/snapshot")
-def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None) -> SnapshotOut:
+def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, state: str | None = None) -> SnapshotOut:
     """as_of, source freshness/staleness (Board 3 S6.02) - drives the
     freshness card and the stale state (S05). `as_of` picks the point
     in time staleness is measured against; if not given, the latest
@@ -159,7 +178,10 @@ def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None) -> 
     `as_of.json`. Source freshness itself only exists where
     `extract_status.json` is present (the S2.19 staleness-test
     variants) - the main dataset has none, so `sources` is empty for
-    it, matching `check_freshness()`'s own no-op policy there."""
+    it, matching `check_freshness()`'s own no-op policy there. `state`
+    (S6.18) returns a fixed fixture instead of reading real data."""
+    if (fixture := _state_fixture(state, "snapshot")) is not None:
+        return SnapshotOut(**fixture)
     resolved_as_of = as_of or _latest_run_as_of(data_dir)
     if resolved_as_of is None:
         as_of_path = Path(data_dir) / "as_of.json"
@@ -234,12 +256,17 @@ def _lead_time_grew_vendor_count(data_dir: str, policy_rows: list[dict], items_b
 
 
 @router.get("/home")
-def get_home(data_dir: str = DEFAULT_DATA_DIR) -> HomeOut:
+def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> HomeOut:
     """Four figures, "Decide first", "What changed this week", and
     exceptions by depot (Board 3 S6.03 · screen 01). `week_of`/
     `run_finished_at` come from the latest matching run; every other
     figure reads `sanchay_stock_policy`/`sanchay_proposal` directly -
-    no forecasting happens in this request."""
+    no forecasting happens in this request. `state` (S6.18) returns a
+    fixed fixture instead - note s13 (run failed) is indistinguishable
+    from s01/s02 (no run yet) under this schema, since HomeOut has no
+    run-status field of its own (logged in CONTRACT-GAPS.md)."""
+    if (fixture := _state_fixture(state, "home")) is not None:
+        return HomeOut(**fixture)
     as_of = _latest_run_as_of(data_dir)
     run_finished_at = None
     for run in list_runs(limit=20):
@@ -415,11 +442,15 @@ def get_items(
     page: int = 1,
     page_size: int = 10,
     sort: str = "pl_number",
+    state: str | None = None,
 ) -> ItemsOut:
     """Paged item/depot rows: forecast, AAC on record vs. proposed,
     safety stock, cover, confidence, and a 12-month sparkline of
     cleaned actuals (Board 3 S6.05 · screen 03). `q` matches a PL
-    number with or without its internal space."""
+    number with or without its internal space. `state` (S6.18) returns
+    a fixed fixture instead of reading real data."""
+    if (fixture := _state_fixture(state, "items")) is not None:
+        return ItemsOut(**fixture)
     conn = get_connection()
     try:
         policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
@@ -478,12 +509,15 @@ def get_items(
 
 
 @router.get("/items/{pl}/{depot}")
-def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR) -> ItemDetailOut:
+def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> ItemDetailOut:
     """Header, 24 months of history, 12 months of forecast with range,
     cover, AAC with reasons, and SHAP-derived drivers for Seasonal
     pairs (Board 3 S6.06 · screen 04). The similar-item block for New
     isn't built yet (forecast_new() doesn't expose its chosen analogs
-    - logged in CONTRACT-GAPS.md)."""
+    - logged in CONTRACT-GAPS.md). `state` (S6.18) returns a fixed
+    fixture instead of reading real data."""
+    if (fixture := _state_fixture(state, "item_detail")) is not None:
+        return ItemDetailOut(**fixture)
     conn = get_connection()
     try:
         policy = conn.execute("SELECT * FROM sanchay_stock_policy WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone()
@@ -623,7 +657,11 @@ def list_proposals(workspace: str, status: str | None = None, page: int = 1, pag
 
 
 @router.get("/proposals/{proposal_id}")
-def get_proposal(proposal_id: int, identity: Identity = Depends(current_identity)) -> ProposalDetailOut:
+def get_proposal(proposal_id: int, identity: Identity = Depends(current_identity), state: str | None = None) -> ProposalDetailOut:
+    """`state` (S6.18) returns a fixed fixture instead of reading real
+    data; `proposal_id` is ignored in that case."""
+    if (fixture := _state_fixture(state, "proposal_detail")) is not None:
+        return ProposalDetailOut(**fixture)
     conn = get_connection()
     try:
         row = _proposal_row(conn, proposal_id)
@@ -1038,14 +1076,17 @@ FOLLOW_UP_QUESTIONS = [
 
 
 @router.post("/ask")
-def ask_bodham(body: AskRequest) -> AskOut:
+def ask_bodham(body: AskRequest, state: str | None = None) -> AskOut:
     """Gathers figures/sources in code, then has the LLM phrase them -
     never the other way round (Board 3 S6.16 · S08). No answer without
     source records: a pair with no stock policy gets a 404, not a
     guess. Figures computed in code; the LLM prompt tells it to use
     only the given numbers, and `core.llm.call_llm`'s own deterministic
     fallback (no API key) echoes the same figures back plainly, so the
-    product answers either way."""
+    product answers either way. `state` (S6.18) returns a fixed
+    fixture instead."""
+    if (fixture := _state_fixture(state, "ask")) is not None:
+        return AskOut(**fixture)
     conn = get_connection()
     try:
         policy = conn.execute(

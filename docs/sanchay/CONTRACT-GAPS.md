@@ -127,3 +127,16 @@ freestanding administrative action. `send_policy_draft()`
 of fabricating a fake run_id to satisfy the schema. Revisit once
 core's inbox (or a new notification concept) supports entries that
 aren't tied to a run.
+
+## Fixture mode (S6.18) doesn't cover every endpoint, and s13 isn't distinguishable from s01/s02
+
+Fixtures are wired into `home`, `items`, `snapshot`, `item_detail`,
+`ask`, and `proposals/{id}` (the endpoints the 13 state screens
+actually exercise) - `exceptions`, `depots`, `accuracy`, `policy`, and
+`sources` have no fixture wiring yet; add `state=` there the same way
+if the frontend's own tests need them. Separately, `HomeOut` has no
+run-status field, so s13 ("run failed") and s01/s02 ("no run yet")
+use the same shape (`run_finished_at: null`) - genuinely
+indistinguishable under the current schema. Revisit if the frontend
+needs to tell them apart (would mean adding a `run_status` field to
+`HomeOut` and to real `get_home()`, not just the fixture).
