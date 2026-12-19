@@ -375,6 +375,15 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
             if item is None:
                 continue
 
+            existing = conn.execute(
+                "SELECT id, status FROM sanchay_proposal WHERE pl_number = ? AND depot_code = ? ORDER BY id DESC LIMIT 1",
+                (pl, depot),
+            ).fetchone()
+            if existing is not None:
+                if existing["status"] == "pending":
+                    proposal_ids.append(existing["id"])
+                continue  # already drafted (decided or still pending) - resuming a paused run must not redraft it
+
             review_days = review_days_for_criticality(item["criticality"], policy)
             window_days = row["lead_time_days"] + review_days
             forecast_over_window = row["daily_rate"] * window_days
