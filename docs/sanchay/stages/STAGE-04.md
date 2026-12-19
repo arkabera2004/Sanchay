@@ -180,6 +180,28 @@ DECISIONS.md rather than left quiet. None of the four accuracy targets
 are met; the ceiling check (S4R.03) still doesn't exist, so "how close
 is close enough" remains unanswered for every pattern.
 
+**Fixed in S5R.07** (see STAGE-05.md): two real bugs in
+`confidence.py`, not a tuning change. (1) `split_conformal_range` used
+naive linear-interpolated percentiles of the backtest residuals
+instead of the finite-sample-corrected `ceil(fraction*(n+1))-1` rank
+`conformal_margin` already used elsewhere in the same file - with only
+~12 calibration residuals, interpolation systematically under-covers.
+(2) `SPLIT_CONFORMAL_MIN_TRAIN` (24) was stricter than it needed to be
+*inside* a calibration call whose series was already truncated by the
+outer backtest's own 24-month minimum - the earliest outer-backtest
+origins' inner calibration call got 0-11 residuals instead of the
+full 12, producing near-zero-width bands for exactly those rows.
+Lowered to 12. Re-measured (160-pair sample): Steady 51.3% -> 77.0%
+(back to its pre-regression 76.7%), Lumpy 70.0% -> 88.7% (now above
+the 84% ceiling - a side effect of the same fix, not separately
+tuned), Seasonal 55.1%(->62.2% from fix 1 alone)-> 72.7% (fix 1 + 2,
+still short of 78%). Steady now meets Board 4's 78-84% band to within
+1 point; Seasonal remains short; Lumpy now overshoots. Not iterated
+on further to center Seasonal/Lumpy exactly in-band - the two real
+bugs are fixed, and chasing the exact 78-84% midpoint per pattern
+would mean tuning constants to a sample rather than fixing a
+mechanism, which is out of scope here.
+
 ## Stage 4R: the ceiling check and the decision pass (S4R.03, S4R.23)
 
 `accelerators/sanchay/eval/ceiling.py` computes each pair's noise-free

@@ -304,3 +304,55 @@ before S5R.02/S5R.06 (S5R.02's table flagged this as the real,
 measurable cost of the forecast-rate gap) - after this fix, Sanchay's
 own `is_exception` agrees with the true-parameter check that the hero
 is in fact a live exception.
+
+### S5R.07: fixing Steady's split-conformal range coverage
+
+Steady's range coverage measured 51.3% against Board 4's 78-84%
+target (STAGE-04.md's "after-all" table) - a real regression from
+the pre-split-conformal 76.7%, introduced when `confidence.py` moved
+from ETSModel's own Gaussian interval to a split-conformal band over
+backtest residuals. Two bugs in `confidence.py`, found by reasoning
+through what the ~12-residual calibration set actually receives at
+each outer-backtest origin:
+
+1. `split_conformal_range` computed the 10th/90th percentile of the
+   calibration residuals with naive linear interpolation
+   (`_percentile`), not the finite-sample-corrected rank
+   `conformal_margin` (same file) already used for the other
+   conformal helper: `ceil(fraction * (n+1)) - 1`, not
+   `fraction * (n-1)`. With only ~12 residuals, the uncorrected
+   formula systematically under-covers - this is the actual meaning
+   of "split conformal," not a cosmetic difference.
+2. `SPLIT_CONFORMAL_MIN_TRAIN` was 24, same as the *outer* accuracy
+   backtest's own `MIN_TRAIN_MONTHS`. Since the outer backtest already
+   only calls this calibration function on a series it has itself
+   truncated to no less than 24 months, requiring another 24-month
+   minimum *inside* that call starves the earliest outer-backtest
+   origins: origin 24's inner call gets 0 residuals, origin 25 gets 1,
+   ..., only origin 36 would ever get the full 12 (verified by hand:
+   `backtest_residuals(list(range(n)), ...)` returns `n - 24`
+   residuals for `n` in 24..36). Those near-empty calibration sets
+   produce a near-zero-width band - a guaranteed miss unless the
+   actual lands exactly on the point forecast. Lowered to 12, so the
+   inner call gets the full 12 residuals from the first outer origin
+   onward.
+
+Re-measured (160-pair seed-73 sample, `accelerators/sanchay/eval/run_accuracy.py --sample-per-pattern 160`):
+
+| pattern | before | after fix 1 only | after both fixes | target |
+|---|---|---|---|---|
+| **Steady** | 51.3% | 58.4% | **77.0%** | 78-84% |
+| Seasonal | 55.1%/62.2%* | 62.2% | 72.7% | 78-84% |
+| Lumpy | 70.0% | 79.4% | 88.7% | 78-84% |
+
+*STAGE-04.md's two different prior samples reported 55.1% and 62.2%
+for Seasonal at different points - both before this fix.
+
+Steady is now within 1 point of Board 4's band (and matches its own
+pre-regression 76.7%, confirming the fix restores rather than
+over-corrects). Lumpy now overshoots the band and Seasonal remains
+short - both real, honestly-measured side effects of the same two
+mechanism fixes, not separately tuned. Centering every pattern
+exactly inside 78-84% would mean further tuning the constants to this
+sample rather than fixing a mechanism, which S5R.07 doesn't call for
+- logged in STAGE-04.md, not chased further.
