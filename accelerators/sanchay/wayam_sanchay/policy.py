@@ -111,6 +111,28 @@ def dues_on_time(open_orders: list[dict], as_of: dt.date, window_days: float, la
     return total
 
 
+def is_exception(on_hand: float, dues: float, rop: float) -> bool:
+    """Board 3's trigger: on_hand + dues_on_time <= reorder_point."""
+    return (on_hand + dues) <= rop
+
+
+def exception_tags(cover: float, criticality: str, dues: float, transfer_possible: bool, confidence_band: str) -> list[str]:
+    """Every reason this exception deserves attention, not just one -
+    a pair can be both under 30 days of cover AND safety-critical."""
+    tags = []
+    if cover < 30:
+        tags.append("under 30 days")
+    if criticality in ("safety", "vital"):
+        tags.append("safety")
+    if transfer_possible:
+        tags.append("transfer possible")
+    if dues > 0:
+        tags.append("waiting on order")
+    if confidence_band == "Low":
+        tags.append("low confidence")
+    return tags
+
+
 def transfer_qty(surplus: float, need_until_order_lands: float) -> float:
     """min(surplus at the donor, what the receiving pair needs before
     its own new order lands), floored at 0 (Board 3's "transfer_qty")."""

@@ -7,7 +7,9 @@ from wayam_sanchay.policy import (
     days_of_cover,
     demand_qty,
     dues_on_time,
+    exception_tags,
     expected_arrival,
+    is_exception,
     max_cover_days_for_criticality,
     net_need,
     reorder_point,
@@ -147,3 +149,17 @@ def test_dues_on_time_hand_worked():
 
 def test_dues_on_time_is_zero_with_no_open_orders():
     assert dues_on_time([], dt.date(2026, 1, 1), window_days=20, late_share=0.1) == 0.0
+
+
+def test_is_exception_hand_worked():
+    assert is_exception(on_hand=50.0, dues=10.0, rop=60.0) is True
+    assert is_exception(on_hand=50.0, dues=20.0, rop=60.0) is False
+
+
+def test_exception_tags_can_be_several_at_once():
+    tags = exception_tags(cover=20.0, criticality="safety", dues=5.0, transfer_possible=True, confidence_band="Low")
+    assert tags == ["under 30 days", "safety", "transfer possible", "waiting on order", "low confidence"]
+
+
+def test_exception_tags_empty_when_nothing_applies():
+    assert exception_tags(cover=100.0, criticality="desirable", dues=0.0, transfer_possible=False, confidence_band="High") == []
