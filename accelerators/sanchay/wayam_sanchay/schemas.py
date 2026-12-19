@@ -35,3 +35,44 @@ class SourceFreshness(BaseModel):
 class SnapshotOut(BaseModel):
     as_of: str | None
     sources: list[SourceFreshness]
+
+
+class DecideFirstItem(BaseModel):
+    proposal_id: int
+    pl_number: str
+    description: str
+    depot_code: str
+    days_left: float
+    criticality: str
+    tags: list[str]
+
+
+class DepotCount(BaseModel):
+    depot_code: str
+    count: int
+
+
+class WhatChangedThisWeek(BaseModel):
+    aac_moved_count: int
+    lead_time_grew_vendor_count: int
+    donor_depot_count: int
+    low_confidence_count: int
+
+
+class HomeOut(BaseModel):
+    week_of: str | None
+    items_checked: int
+    depots_checked: int
+    items_at_risk: int
+    decisions_needed: int
+    under_30_days_count: int
+    run_finished_at: str | None
+    median_days_of_cover: float
+    median_days_of_cover_safety: float
+    proposals_waiting: int
+    proposals_waiting_demands: int
+    proposals_waiting_transfers: int
+    decide_first: list[DecideFirstItem]
+    decide_first_more_count: int
+    what_changed_this_week: WhatChangedThisWeek
+    exceptions_by_depot: list[DepotCount]

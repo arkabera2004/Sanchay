@@ -72,3 +72,26 @@ accepts and validates both fields so the request shape matches the
 board, but `sync=false` behaves identically to `sync=true` and
 `run_cap_usd` is accepted without being enforced. Revisit once core
 gains a real async runner and a cost-tracking concept.
+
+## `GET /sanchay/home` has no per-pair forecast accuracy to read
+
+Screen 01 shows a fourth figure, "Forecast accuracy, 12 weeks" (vs.
+the AAC method on the same items). `forecaster()` computes a
+per-pair `pair_accuracy` during the run but never persists it - only
+`confidence_band` (derived from it) is stored. Reading a real 12-week
+accuracy figure would mean either forecasting inside the request
+(forbidden - S6 rule) or adding persistence for it, which S6.13
+(`GET /sanchay/accuracy`) already has to build. `get_home()`
+(`wayam_sanchay/api.py`) omits this figure for now; wire it in once
+S6.13 lands rather than duplicate the persistence work here.
+
+## `core.Workflow.run()` doesn't set `ended_at` on a paused run
+
+Only the `done` and `failed` paths set `runs.ended_at`; `paused`
+(the `ctx.needs_you` path) updates `status` only. Screen 01 shows
+"Run finished HH:MM" even while 14 items await a decision, implying
+the run should read as finished once processing completes, not only
+once every proposal is resolved. `get_home()`'s `run_finished_at`
+reads `ended_at` as stored, so it's `null` for a currently-paused run.
+Not fixed here (a `core/` change); logged for whoever touches
+`Workflow.run()` next.
