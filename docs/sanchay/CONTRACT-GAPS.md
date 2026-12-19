@@ -42,3 +42,21 @@ reading the answer key. `policy.py`'s `dues_on_time()`/
 `expected_arrival()` (S5.10) read only `promised_on`, adjusted by
 Purti's own observed `late_share` for that vendor-group/family, not
 `due_on`.
+
+## `core/api.py` has no `/runs/{id}/resume`, `/inbox`, `/inbox/{id}/decide`, or `/cost`
+
+Stage 6's S6.19 (board-03) asks to "confirm" these core passthrough
+endpoints already work. Only `GET /runs`, `GET /runs/{run_id}`,
+`GET /audit`, and `GET /audit/verify` actually exist in
+`core/api.py`. `core.Workflow.run()` already supports resuming (pass
+the same `run_id` with `start_from=`) and `core/db.py` already has an
+`inbox` table (written by `ctx.needs_you`), so the underlying
+mechanics exist - there just isn't an HTTP route for them yet, and
+there is no "cost" concept anywhere in the core shim (no token/dollar
+tracking exists to expose). S6.01/S6.09 build the sanchay-side routes
+that wrap these directly (`POST /sanchay/runs` wraps `Workflow.run()`,
+`POST /sanchay/proposals/{id}/decide` wraps `decide_proposal()` and
+writes its own audit event), so Stage 6 does not block on this gap.
+Logged for whoever eventually wires a `/cost` concept into `core/`,
+and whoever wants `/runs/{id}/resume`/`/inbox...` exposed at the core
+level rather than only through sanchay's own routes.
