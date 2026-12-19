@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import json
 from pathlib import Path
 
 from core import Ctx, step
@@ -18,7 +19,21 @@ from wayam_sanchay.forecasters.seasonal_categories import load_item_categories
 from wayam_sanchay.forecasters.seasonal_challenger import safe_forecast_with_challenger
 from wayam_sanchay.forecasters.seasonal_exog import load_fleet_holdings, load_overhaul_schedule
 from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, save_models, train_global_models
-from wayam_sanchay.policy import sd_daily_from_residuals
+from wayam_sanchay.policy import (
+    aac_proposed,
+    daily_rate,
+    days_of_cover,
+    dues_on_time,
+    exception_tags,
+    is_exception,
+    max_cover_days_for_criticality,
+    reorder_point,
+    review_days_for_criticality,
+    safety_stock,
+    sd_daily_from_residuals,
+    surplus_at_donor,
+    z_for_criticality,
+)
 from wayam_sanchay.profiling import (
     classify_pattern,
     detect_level_shift,
@@ -27,6 +42,7 @@ from wayam_sanchay.profiling import (
     week_start_dates,
     weekly_net_demand,
 )
+from wayam_sanchay.purti import build_lead_time_index, lead_time_for_pair, load_po_lead_times, load_vendor_groups
 from wayam_sanchay.rules import safe_forecast
 from wayam_sanchay.store import get_connection
 
@@ -227,3 +243,99 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
 
     ctx.log("forecasted pairs", forecasted=len(profiles), fallback=fallback_count)
     return {"forecasted_pairs": len(profiles), "fallback_pairs": fallback_count}
+
+
+@step("stock_policy")
+def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
+    """Board 3's numbers (S5.01-S5.11) per pair - daily_rate,
+    days_of_cover, safety_stock, reorder_point, aac_proposed,
+    dues_on_time - and the exception flag/tags (S5.10), persisted to
+    sanchay_stock_policy. Reads the forecaster step's own output
+    (sanchay_forecast, sanchay_demand_stats), so it must run after it."""
+    data_path = Path(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of)
+    with (data_path / "policy.json").open() as f:
+        policy = json.load(f)
+
+    po_rows = load_po_lead_times(data_path)
+    vendor_groups = load_vendor_groups(data_path)
+
+    conn = get_connection()
+    try:
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        lead_time_index = build_lead_time_index(po_rows, vendor_groups, items_by_pl)
+
+        on_hand_by_key = {(r["pl_number"], r["depot_code"]): r["on_hand"] for r in conn.execute("SELECT pl_number, depot_code, on_hand FROM sanchay_stock_today")}
+        sd_daily_by_key = {(r["pl_number"], r["depot_code"]): r["sd_daily"] for r in conn.execute("SELECT pl_number, depot_code, sd_daily FROM sanchay_demand_stats")}
+
+        open_orders_by_key: dict[tuple[str, str], list[dict]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, promised_on, qty FROM sanchay_orders WHERE status = 'open'"):
+            key = (r["pl_number"], r["depot_code"])
+            open_orders_by_key.setdefault(key, []).append({"promised_on": dt.date.fromisoformat(r["promised_on"]), "qty": r["qty"]})
+
+        forecast_by_key: dict[tuple[str, str], list[tuple[dt.date, float, str]]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, month, q50, confidence_band FROM sanchay_forecast ORDER BY month"):
+            key = (r["pl_number"], r["depot_code"])
+            forecast_by_key.setdefault(key, []).append((dt.date.fromisoformat(r["month"]), r["q50"], r["confidence_band"]))
+
+        # Pass 1: every per-pair number except transfer_possible, which
+        # needs every pair's own surplus known first.
+        base = {}
+        for key, horizon in forecast_by_key.items():
+            pl, depot = key
+            item = items_by_pl.get(pl)
+            if item is None or not horizon:
+                continue
+            next_month_q50 = horizon[0][1]
+            next_12_q50 = [v for _, v, _ in horizon[:12]]
+            confidence = horizon[0][2]
+            on_hand = on_hand_by_key.get(key, 0.0)
+            sd_daily = sd_daily_by_key.get(key, 0.0)
+
+            rate = daily_rate(next_month_q50)
+            lt = lead_time_for_pair(item["vendor_group"], item["family"], lead_time_index)
+            z = z_for_criticality(item["criticality"], policy)
+            stock_safety = safety_stock(z, lt["mean_days"], sd_daily, rate, lt["sd_days"])
+            max_cover = max_cover_days_for_criticality(item["criticality"], policy)
+            rop = reorder_point(rate, lt["mean_days"], stock_safety, max_cover)
+            aac = aac_proposed(next_12_q50, item["pack_size"])
+            cover = days_of_cover(on_hand, rate)
+            window_days = lt["mean_days"] + review_days_for_criticality(item["criticality"], policy)
+            dues = dues_on_time(open_orders_by_key.get(key, []), as_of_date, window_days, lt["late_share"])
+            exc = is_exception(on_hand, dues, rop)
+            surplus = surplus_at_donor(on_hand, rop, rate, cover)
+
+            base[key] = {
+                "pl": pl, "depot": depot, "daily_rate": rate, "days_of_cover": cover, "lead_time_days": lt["mean_days"],
+                "sd_lead_time_days": lt["sd_days"], "lead_time_source": lt["source"], "sd_daily": sd_daily,
+                "safety_stock": stock_safety, "reorder_point": rop, "aac_proposed": aac, "on_hand": on_hand,
+                "dues_on_time": dues, "is_exception": exc, "surplus": surplus,
+                "criticality": item["criticality"], "confidence_band": confidence,
+            }
+
+        surplus_by_pl: dict[str, list[tuple[str, float]]] = {}
+        for row in base.values():
+            if row["surplus"] > 0:
+                surplus_by_pl.setdefault(row["pl"], []).append((row["depot"], row["surplus"]))
+
+        exception_count = 0
+        for key, row in base.items():
+            transfer_possible = any(depot != row["depot"] for depot, _ in surplus_by_pl.get(row["pl"], []))
+            tags = exception_tags(row["days_of_cover"], row["criticality"], row["dues_on_time"], transfer_possible, row["confidence_band"]) if row["is_exception"] else []
+            exception_count += int(row["is_exception"])
+            conn.execute(
+                "INSERT OR REPLACE INTO sanchay_stock_policy (pl_number, depot_code, daily_rate, days_of_cover, "
+                "lead_time_days, sd_lead_time_days, lead_time_source, sd_daily, safety_stock, reorder_point, "
+                "aac_proposed, on_hand, dues_on_time, is_exception, exception_tags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    key[0], key[1], row["daily_rate"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"],
+                    row["lead_time_source"], row["sd_daily"], row["safety_stock"], row["reorder_point"], row["aac_proposed"],
+                    row["on_hand"], row["dues_on_time"], int(row["is_exception"]), ",".join(tags),
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    ctx.log("stock policy computed", pairs=len(base), exceptions=exception_count)
+    return {"pairs": len(base), "exceptions": exception_count}
