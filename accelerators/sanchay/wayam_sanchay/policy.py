@@ -45,3 +45,15 @@ def safety_stock(z: float, lead_time_days: float, sd_daily: float, rate: float, 
     """z x sqrt(L x sd_daily^2 + daily_rate^2 x sd_L^2) - the standard
     safety-stock formula under both demand and lead-time variability."""
     return z * math.sqrt(lead_time_days * sd_daily**2 + rate**2 * sd_lead_time_days**2)
+
+
+def max_cover_days_for_criticality(criticality: str, policy: dict) -> float:
+    return policy["max_cover_days_by_criticality"][criticality]["value"]
+
+
+def reorder_point(rate: float, lead_time_days: float, stock_safety: float, max_cover_days: float) -> float:
+    """daily_rate x L + safety_stock, capped so the reorder point never
+    implies more than this criticality's own max cover days (Board 3:
+    "the reorder point never exceeds max cover for the class")."""
+    uncapped = rate * lead_time_days + stock_safety
+    return min(uncapped, max_cover_days * rate)

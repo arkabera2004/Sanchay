@@ -1,6 +1,13 @@
 import math
 
-from wayam_sanchay.policy import daily_rate, days_of_cover, safety_stock, z_for_criticality
+from wayam_sanchay.policy import (
+    daily_rate,
+    days_of_cover,
+    max_cover_days_for_criticality,
+    reorder_point,
+    safety_stock,
+    z_for_criticality,
+)
 
 
 def test_daily_rate_hand_worked():
@@ -35,3 +42,18 @@ def test_safety_stock_hand_worked():
 
 def test_safety_stock_is_zero_with_no_variability():
     assert safety_stock(z=2.0, lead_time_days=4.0, sd_daily=0.0, rate=5.0, sd_lead_time_days=0.0) == 0.0
+
+
+def test_max_cover_days_for_criticality_hand_worked():
+    policy = {"max_cover_days_by_criticality": {"safety": {"value": 180}}}
+    assert max_cover_days_for_criticality("safety", policy) == 180
+
+
+def test_reorder_point_hand_worked_uncapped():
+    """rate=10, L=5, safety=20 -> 10*5+20 = 70; cap = 100*10 = 1000, not binding."""
+    assert reorder_point(rate=10.0, lead_time_days=5.0, stock_safety=20.0, max_cover_days=100.0) == 70.0
+
+
+def test_reorder_point_hand_worked_capped():
+    """rate=10, L=5, safety=2000 -> uncapped 2050; cap = 50*10 = 500 wins."""
+    assert reorder_point(rate=10.0, lead_time_days=5.0, stock_safety=2000.0, max_cover_days=50.0) == 500.0
