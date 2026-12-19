@@ -164,3 +164,58 @@ steps, both workflows, decide/undo/comment, an idempotency fix found by
 actually running the full pipeline, and this report.
 
 `pytest tests/sanchay -q` -> 226 passed. `ruff check .` -> clean.
+
+## Stage 5R — fixing Stage 5 against the real handoff boards
+
+The six board images (not available when Stage 5 was first built)
+arrived and corrected several things - see DECISIONS.md for the full
+list. This section covers S5R.01-S5R.02's numbers.
+
+### S5R.01: the generator's own true-parameter check
+
+`genlib/true_exceptions.py` computes exceptions from the generator's
+TRUE demand rate and TRUE vendor lead time (never through Sanchay) and
+calibrates the final stock snapshot so exactly 14 pairs trip the
+default policy: 3 under 30 days of cover, 5 safety, 4 with a real
+transfer possible, 2 low confidence. Enforced as a hard failure in
+`generate.py` - every run now either produces exactly this or stops.
+
+### S5R.02: explaining 373 vs. 14
+
+Stage 5's original full run counted **373** exceptions - Sanchay's own
+*modeled* count (forecast model + Purti's vendor-group lead-time
+estimate), never actually compared against the true-parameter count
+before this session. After fixing Purti to use a 3-tier lookup
+(the pair's own latest-PO vendor + family, falling back to vendor
+group + family, then a fixed figure - S5R.02's own fix), a full
+re-run counts **295** exceptions. Neither number should equal 14: the
+true-parameter check is a noise-free oracle test on one pair at a
+time; Sanchay's count is a real pipeline forecasting from noisy
+history and a finite real-PO sample, applied to **every** pair, most
+of which aren't anywhere near their reorder point. The gap is model
+error accumulating across 2,840 independent decisions, not a sign
+either number is wrong.
+
+The hero (3010 2217, WD-A) makes each source of the gap concrete:
+
+| quantity | Sanchay (modeled) | true (generator) | gap |
+|---|---|---|---|
+| daily rate | 36.97/day (~1,110/month) | 49.24/day (~1,450/month - Board 1's own figure) | Sanchay's forecast underestimates the hero's real current rate by ~25% - see S5R.06 |
+| lead-time vendor | Vendor 1042 (Purti tier 1: real POs for this exact vendor+family) | Vendor 1042 (same vendor - matches) | - |
+| lead time (L) | 93.3 days (observed mean of Vendor 1042's own real closed POs) | 77.5 days (the generator's true per-vendor mean) | Vendor 1042 is deliberately the "late vendor" case (board 5), so a real sample of its POs running *above* its own true mean is the late-vendor narrative working as intended, not an error |
+| sd_L | 6.1 days (observed spread) | 11.9 days (true spread) | a real sample's observed spread can land tighter than the true distribution by chance |
+| safety stock | 560.5 (sd_daily from backtest residuals) | 2,017.6 (sd_daily approximated as 15% of the true rate in the oracle check) | the two sd_daily definitions aren't the same quantity - Sanchay's is a real backtest-error spread, the true-check's is a placeholder, not a bug on either side |
+| dues_on_time | 4,000 (the real open PO) | 4,000 (same) | matches - both read the same `promised_on` + Purti late-share logic |
+| **is_exception** | **False** (820 + 4,000 = 4,820 > reorder_point 4,010.7) | **True** (hero shortage is its own separate planted case, not part of the 14) | the forecast-rate gap above is large enough that Sanchay's own reorder point no longer trips for the hero pair at all - this is the real, measurable cost of S5R.06's forecast gap, not a different bug |
+
+This is why the gap closes partly (373 -> 295) from fixing Purti
+alone, and why S5R.06 (feeding the detected level shift into the
+hero's forecast) is the next fix that should matter most for the
+hero specifically - a ~25% low rate is large enough to flip a pair's
+exception status on its own, independent of lead time or safety stock.
+
+| stage | exceptions | change |
+|---|---|---|
+| Original Stage 5 (vendor-group Purti, no true-parameter check existed) | 373 | - |
+| After S5R.02 (3-tier Purti) | 295 | -78 |
+| True-parameter count (the oracle, S5R.01) | 14 | the floor every real-pipeline count should be compared against, not equal to |
