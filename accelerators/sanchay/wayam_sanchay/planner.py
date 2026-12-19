@@ -55,3 +55,49 @@ def days_without_stock(cover: float, lead_time_days: float, sd_lead_time_days: f
     low = max(0.0, lead_time_days - sd_lead_time_days - cover)
     high = max(0.0, lead_time_days + sd_lead_time_days - cover)
     return low, high
+
+
+TRANSFER_LEAD_DAYS = 3  # an intra-network transfer lands far faster than a fresh PO - an estimate, not measured.
+
+
+def _risk_from_days(days_high: float) -> str:
+    if days_high < 15:
+        return "low"
+    if days_high < 30:
+        return "medium"
+    return "high"
+
+
+def build_options(
+    transfer_qty: float, demand_qty: float, unit_rate_rs: float, pack_size: int,
+    cover: float, lead_time_days: float, sd_lead_time_days: float,
+) -> list[ProposalOption]:
+    """Sankalp's 3 options (Board 3 S5.12): transfer + demand (only
+    offered when a real donor surplus exists), demand only, and
+    waiting for the already-open order - whichever has the lowest
+    worst-case stockout window is marked recommended."""
+    low, high = days_without_stock(cover, lead_time_days, sd_lead_time_days)
+    options = []
+
+    if transfer_qty > 0:
+        remaining_demand = max(0.0, demand_qty - transfer_qty)
+        t_low, t_high = max(0.0, low - TRANSFER_LEAD_DAYS), max(0.0, high - TRANSFER_LEAD_DAYS)
+        options.append(ProposalOption(
+            label="transfer + demand", days_without_stock_low=t_low, days_without_stock_high=t_high,
+            cost_now=estimate_cost_now(remaining_demand, unit_rate_rs),
+            wagons_held_up=estimate_wagons_held_up(remaining_demand, pack_size), risk=_risk_from_days(t_high),
+        ))
+
+    options.append(ProposalOption(
+        label="demand only", days_without_stock_low=low, days_without_stock_high=high,
+        cost_now=estimate_cost_now(demand_qty, unit_rate_rs),
+        wagons_held_up=estimate_wagons_held_up(demand_qty, pack_size), risk=_risk_from_days(high),
+    ))
+
+    options.append(ProposalOption(
+        label="wait for the late order", days_without_stock_low=low, days_without_stock_high=high * 1.5,
+        cost_now=0.0, wagons_held_up=estimate_wagons_held_up(demand_qty, pack_size), risk="high",
+    ))
+
+    min(options, key=lambda o: o.days_without_stock_high).recommended = True
+    return options
