@@ -267,3 +267,40 @@ touching `DONOR_PAIRS`' hero entry, and the real-donor behavior here
 is Board 3's formula working correctly, not Board 5's planted case
 being honored) - logged here per S5R.03's own instruction to "explain
 if a different donor wins," not changed.
+
+### S5R.06: feeding the detected level shift into the hero's forecast
+
+Board 1 says the hero's forecast should be ~1,450/month; Sanchay's
+own forecast (S5R.02's table) gave ~1,110/month (36.97/day) - a ~25%
+gap. Board 4 says recent UDM issues detect shifts earlier than a full
+month of history would. `demand_profiler` already runs
+`detect_level_shift` (ruptures/PELT on the last 26 weeks of UDM
+issues, `profiling.py`) and persists it to `sanchay_profile` for
+every pair, but nothing downstream ever read it before this fix - the
+hero's own profile row already said `level_shift_detected=1,
+level_shift_pct=+20.6%, "level shift detected 6 weeks ago (+21%)"`,
+unused.
+
+`forecaster` now reads `level_shift_detected`/`level_shift_pct` per
+pair and scales that pair's q10/q50/q90 by `(1 + level_shift_pct)`
+before persisting - the forecast's own level is nudged to the
+already-detected new rate instead of waiting for a full month of
+history to drag the model's trend up. Applied generally (any pair
+with a detected shift, not hard-coded to the hero), since the
+mechanism in `profiling.py` already runs for every pair.
+
+| | before | after |
+|---|---|---|
+| hero forecast | 1,110/month (36.97/day) | 1,338/month (44.59/day) |
+| days of cover | 22.2 | 18.4 |
+| is_exception | False | **True** - matches the true-parameter oracle's own True for this pair |
+
+1,338/month is closer to Board 1's ~1,450 than the unshifted 1,110,
+though not an exact match - the +20.6% factor is PELT's own detected
+shift size on the deseasonalized UDM series, not a figure chosen to
+hit 1,450 exactly. The important change is qualitative: the hero no
+longer silently passes its own reorder-point check the way it did
+before S5R.02/S5R.06 (S5R.02's table flagged this as the real,
+measurable cost of the forecast-rate gap) - after this fix, Sanchay's
+own `is_exception` agrees with the true-parameter check that the hero
+is in fact a live exception.

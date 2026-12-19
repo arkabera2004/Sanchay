@@ -154,19 +154,29 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
     """Forecasts every pair by its own pattern_label (S4.01-S4.13,
     S4R.05-14 for Seasonal's global model), bands confidence from a
     full 12-origin backtest (the global model's own backtest
-    scores, for Seasonal), and persists to sanchay_forecast. Fails the
-    run if more than FORECASTER_MAX_FALLBACK_SHARE of pairs needed the
-    naive fallback - `pairs_limit` exists only so tests don't have to
-    forecast all 2,840 pairs; a real run never passes it."""
+    scores, for Seasonal), and persists to sanchay_forecast. A pair
+    whose profile (S5R.06) flagged a recent level shift has every
+    quantile scaled by (1 + level_shift_pct) - the UDM-issues signal
+    detects a rate change weeks before it shows up in a full month of
+    history, so the forecast's own level is nudged to the already-
+    detected new rate rather than waiting for the model to catch up.
+    Fails the run if more than FORECASTER_MAX_FALLBACK_SHARE of pairs
+    needed the naive fallback - `pairs_limit` exists only so tests
+    don't have to forecast all 2,840 pairs; a real run never passes it."""
     data_path = Path(data_dir)
     as_of_date = dt.date.fromisoformat(as_of)
     months = _history_months(as_of_date)
 
     conn = get_connection()
     try:
-        profiles = conn.execute("SELECT pl_number, depot_code, pattern_label FROM sanchay_profile").fetchall()
+        profiles = conn.execute(
+            "SELECT pl_number, depot_code, pattern_label, level_shift_detected, level_shift_pct FROM sanchay_profile"
+        ).fetchall()
         if pairs_limit is not None:
             profiles = profiles[:pairs_limit]
+        level_shift_factor_by_key = {
+            (r["pl_number"], r["depot_code"]): 1.0 + r["level_shift_pct"] for r in profiles if r["level_shift_detected"]
+        }
 
         items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
         monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
@@ -234,11 +244,12 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
             band = confidence_band(pair_accuracy, label)
             sd_daily = sd_daily_from_residuals(backtest_rows)
 
+            shift_factor = level_shift_factor_by_key.get(key, 1.0)
             for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):
                 conn.execute(
                     "INSERT OR REPLACE INTO sanchay_forecast (pl_number, depot_code, month, model, q10, q50, q90, confidence_band, is_fallback) "
                     "VALUES (?,?,?,?,?,?,?,?,?)",
-                    (key[0], key[1], month.isoformat(), result.model, q10, q50, q90, band, int(is_fallback)),
+                    (key[0], key[1], month.isoformat(), result.model, q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, band, int(is_fallback)),
                 )
             conn.execute(
                 "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily) VALUES (?,?,?)",
