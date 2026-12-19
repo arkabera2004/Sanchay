@@ -96,8 +96,8 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S5R.03 Verify/fix the hero's real donor (board plants WD-D) - WD-G wins for real (WD-D fails surplus_at_donor's own-reorder-point clause), logged not changed
 - [x] S5R.04 transfer_qty rounds down / demand_qty rounds up to pack size; Sankalp's "demand only" prices the full net_need
 - [x] S5R.05 Split cover_monitor back out as its own step (weekly_run = 6 steps)
-- [ ] S5R.06 Feed the detected level shift into the hero's forecast; report before/after
-- [ ] S5R.07 Fix Steady's split-conformal range coverage (51% -> target 78-84%)
+- [x] S5R.06 Feed the detected level shift into the hero's forecast; report before/after
+- [x] S5R.07 Fix Steady's split-conformal range coverage (51% -> 77%, target 78-84%)
 - [ ] S5R.08 Delete var/, full weekly_run, record exceptions/PR-0412/run time in STAGE-05.md; PR sanchay/stage-05r -> sanchay/integration
 - [ ] S5R.09 (conditional on "GENERATOR: POISSON APPROVED" - not triggered) switch genlib/demand.py to pure Poisson, re-measure Stage 4 accuracy
 

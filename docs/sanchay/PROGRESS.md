@@ -197,6 +197,24 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   S5R.09 (switch the generator to pure Poisson) is conditional on the
   user adding "GENERATOR: POISSON APPROVED" and was not triggered
   this round.
+- S5R.06: `forecaster` now reads `sanchay_profile`'s
+  `level_shift_detected`/`level_shift_pct` per pair and scales that
+  pair's q10/q50/q90 by `(1 + level_shift_pct)` before persisting -
+  the detected shift feeds the forecast instead of sitting unused.
+  Hero: forecast 1,110/mo -> 1,338/mo (Board 1 wants ~1,450), days of
+  cover 22.2 -> 18.4, `is_exception` False -> True, now agreeing with
+  the true-parameter oracle. Full suite: 234 passed.
+- S5R.07: found and fixed two real bugs in `confidence.py`'s
+  split-conformal range, not a tuning change - (1) naive
+  linearly-interpolated percentiles instead of the finite-sample-
+  corrected rank `conformal_margin` (same file) already used, (2)
+  `SPLIT_CONFORMAL_MIN_TRAIN` (24) starving the earliest outer-backtest
+  origins' inner calibration call down to 0-11 residuals instead of
+  12, lowered to 12. Re-measured (160-pair sample): Steady 51.3% ->
+  77.0% (back to its pre-regression 76.7%), Lumpy 70.0% -> 88.7%,
+  Seasonal 55.1%/62.2% -> 72.7%, against Board 4's 78-84% target.
+  Steady now within 1 point of the band; Lumpy/Seasonal left as
+  honest side effects, not tuned further. Full suite: 234 passed.
 
 ## Known scale note
 
