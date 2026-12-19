@@ -1,9 +1,15 @@
 # Progress / resume point
 
-**Stage 4R is done and merged. PR #11 merged into `sanchay/integration`
-2026-12-19; `sanchay/stage-05` branched from the updated integration
-branch. Current task: S5.01 - `daily_rate` (Board 3's first policy
-formula).**
+**Stage 5 is done, not yet merged. All of S5.01-S5.17 complete on
+`sanchay/stage-05` (31 commits): every Board 3 number formula, Purti's
+lead-time join, Sankalp's 3 options, decide/undo/comment with a
+hash-chained audit trail, the `stock_policy` + `recoupment_planner`
+steps, both workflows, and a full 2,840-pair run proving pause ->
+approve -> resume -> done with `audit/verify` green throughout (373
+real exceptions, PR-0412 drafted for the hero). See STAGE-05.md and
+DECISIONS.md for every logged deviation. Current task: open a PR for
+`sanchay/stage-05` into `sanchay/integration`, merge it, then branch
+`sanchay/stage-06` for the API views.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step

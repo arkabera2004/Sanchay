@@ -86,8 +86,8 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S5.14 Steps stock_policy (merged with cover_monitor, see DECISIONS.md), recoupment_planner + needs_you consent
 - [x] S5.15 Workflows weekly_run (5 steps, not 6 - see DECISIONS.md) + nightly_cover_check
 - [x] S5.16 Decide/undo/comment + audit hash chain (policy draft-preview-send deferred to Stage 6's S6.14)
-- [ ] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run
-- [ ] Done when: PR-0412 drafted for hero case, pause/approve/resume, audit/verify passes
+- [x] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run (226 passed)
+- [x] Done when: PR-0412 drafted for hero case (520 units from WD-G, not Board 1's 900 from WD-D - formula wins, logged), pause/approve/resume, audit/verify passes - see STAGE-05.md
 
 ## Stage 6 — API views (Board 3 API)
 - [ ] S6.01 POST /sanchay/runs
