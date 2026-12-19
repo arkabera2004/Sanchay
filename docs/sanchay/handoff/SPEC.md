@@ -1,11 +1,21 @@
-# SANCHAY — Developer Handoff (Boards 1-6), as received
+# SANCHAY — Developer Handoff (Boards 1-6)
 
-This file preserves the full build spec exactly as handed off, verbatim. Boards
-1, 3, 4, 5 and 6 (Start here · Backend · Models · Synthetic data · Build order)
-were given as text, reproduced below in full via the two-part Claude Code
-prompt. Board 2 (UI and UX) was given as Paper design screenshots, saved in
-`docs/sanchay/design/screens/` (10 screens, numbered 00-10) and
-`docs/sanchay/design/states/` (13 states, S01-S13).
+**The six board images in this folder are the spec, not this file.**
+`board-01-start-here.png`, `board-02-ui-and-ux.png`, `board-03-backend.jpg`,
+`board-04-models.png`, `board-05-synthetic-data.png`,
+`board-06-build-order.png` arrived 2026-12-19 (S5R.00) and are now
+authoritative. Earlier sessions worked from a text reproduction of boards
+1/3/4/5/6 given inline in the original two-part prompt (board 2 was always
+Paper screenshots, still in `docs/sanchay/design/`) - that text summarized the
+boards closely but is not pixel/word-for-word identical, and every place the
+actual board images say something different is logged in DECISIONS.md's
+"S5R.00: build vs. the actual boards" section. When in doubt, open the PNG/JPG
+files directly; do not re-derive from this file or from PLAN.md's task
+descriptions.
+
+See `docs/sanchay/PLAN.md` for the live checklist, `docs/sanchay/PROGRESS.md`
+for the resume point, and `docs/sanchay/DECISIONS.md` for every decision,
+conflict, and build-vs-board difference.
 
 See `docs/sanchay/PLAN.md` for the live checklist derived from this spec,
 `docs/sanchay/PROGRESS.md` for the resume point, and `docs/sanchay/DECISIONS.md`
