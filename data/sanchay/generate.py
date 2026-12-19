@@ -23,6 +23,7 @@ from genlib.months import history_months
 from genlib.planted import apply_final_overrides, apply_hero_udm_shift, inject_named_items, override_hero_series
 from genlib.policy import write_policy_json
 from genlib.stock import simulate_stock
+from genlib.true_exceptions import calibrate_true_exceptions
 from genlib.variants import write_variants
 
 SEED = 73
@@ -234,6 +235,10 @@ def main() -> None:
         vendors_by_group.setdefault(v.vendor_group, []).append(v)
     sim = simulate_stock(pairs, series, months, items_by_pl, vendors_by_group, rng)
     apply_final_overrides(series, sim, months)
+    true_exception_targets = calibrate_true_exceptions(
+        sim, pairs, items, vendors, params, fleet_ratio, overhaul_ratio, months, len(months) - 12,
+        random.Random(SEED + 1),  # a separate stream, so this doesn't shift every later rng draw
+    )
 
     patterns_by_key = {(p.pl_number, p.depot_code): p.pattern for p in pairs}
     issue_rows = split_monthly_to_issues(rng, series, patterns_by_key, months)
@@ -263,7 +268,10 @@ def main() -> None:
         "groundtruth_events": len(sim.groundtruth_events),
         "imms_issues": len(issue_rows), "udm_ledger": len(udm_rows),
     }
-    check_lines = run_self_checks(depots, vendors, items, pairs, sim, series, months, issue_rows, udm_rows)
+    check_lines = run_self_checks(
+        depots, vendors, items, pairs, sim, series, months, issue_rows, udm_rows,
+        params=params, fleet_ratio=fleet_ratio, overhaul_ratio=overhaul_ratio, true_exception_targets=true_exception_targets,
+    )
     write_summary(out, check_lines, counts)
 
     for name, n in counts.items():

@@ -39,6 +39,16 @@ def estimate_cost_now(qty: float, unit_rate_rs: float) -> float:
     return qty * unit_rate_rs
 
 
+TRANSFER_COST_FRACTION = 0.05  # an intra-network move's logistics cost as a share of the item's own value - an estimate, not a real freight rate.
+
+
+def estimate_transfer_cost(transfer_qty: float, unit_rate_rs: float) -> float:
+    """A rough logistics-cost stand-in for moving `transfer_qty` units
+    between depots - Sankalp itself would price the actual route; this
+    assumes a flat 5% of the stock's own value."""
+    return transfer_qty * unit_rate_rs * TRANSFER_COST_FRACTION
+
+
 def estimate_wagons_held_up(net_need: float, pack_size: int) -> int:
     """A rough stand-in for Sankalp's own wagons-held-up figure: the
     data contract has no per-wagon parts-consumption rate, so this
@@ -82,9 +92,10 @@ def build_options(
     if transfer_qty > 0:
         remaining_demand = max(0.0, demand_qty - transfer_qty)
         t_low, t_high = max(0.0, low - TRANSFER_LEAD_DAYS), max(0.0, high - TRANSFER_LEAD_DAYS)
+        cost_now = estimate_transfer_cost(transfer_qty, unit_rate_rs) + estimate_cost_now(remaining_demand, unit_rate_rs)
         options.append(ProposalOption(
             label="transfer + demand", days_without_stock_low=t_low, days_without_stock_high=t_high,
-            cost_now=estimate_cost_now(remaining_demand, unit_rate_rs),
+            cost_now=cost_now,
             wagons_held_up=estimate_wagons_held_up(remaining_demand, pack_size), risk=_risk_from_days(t_high),
         ))
 

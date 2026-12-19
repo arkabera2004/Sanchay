@@ -17,14 +17,14 @@ def fresh_db():
         DB_PATH.unlink()
 
 
-def test_weekly_run_has_the_full_step_chain():
+def test_weekly_run_has_the_full_6_step_chain():
     names = [getattr(fn, "_step_name", fn.__name__) for fn in weekly_run.steps]
-    assert names == ["data_intake", "demand_profiler", "forecaster", "stock_policy", "recoupment_planner"]
+    assert names == ["data_intake", "demand_profiler", "forecaster", "stock_policy", "cover_monitor", "recoupment_planner"]
 
 
-def test_nightly_cover_check_skips_the_forecaster_and_profiler():
+def test_nightly_cover_check_skips_the_forecaster_profiler_and_stock_policy():
     names = [getattr(fn, "_step_name", fn.__name__) for fn in nightly_cover_check.steps]
-    assert names == ["data_intake", "stock_policy", "recoupment_planner"]
+    assert names == ["data_intake", "cover_monitor", "recoupment_planner"]
 
 
 def test_nightly_cover_check_reuses_the_weekly_runs_own_forecast(fresh_db):

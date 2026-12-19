@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS sanchay_stock_policy (
     lead_time_days REAL NOT NULL,
     sd_lead_time_days REAL NOT NULL,
     lead_time_source TEXT NOT NULL,
+    late_share REAL NOT NULL DEFAULT 0,
     sd_daily REAL NOT NULL,
     safety_stock REAL NOT NULL,
     reorder_point REAL NOT NULL,
