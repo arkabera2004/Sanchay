@@ -23,3 +23,15 @@ class RunOut(BaseModel):
     status: Literal["done", "paused", "failed"]
     step: str | None = None
     error: str | None = None
+
+
+class SourceFreshness(BaseModel):
+    name: str
+    last_extract: str | None = None
+    rows: int | None = None
+    stale: bool = False
+
+
+class SnapshotOut(BaseModel):
+    as_of: str | None
+    sources: list[SourceFreshness]
