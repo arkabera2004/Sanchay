@@ -61,6 +61,7 @@ from wayam_sanchay.store import get_connection
 
 FORECASTER_MAX_FALLBACK_SHARE = 0.05
 HISTORY_MONTHS = 36
+FORECASTER_PARALLEL_MIN_PAIRS = 50
 
 
 def _history_months(as_of: dt.date, n: int = HISTORY_MONTHS) -> list[dt.date]:
@@ -277,14 +278,23 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
         fallback_count = 0
         results_by_key: dict[tuple[str, str], dict] = {}
         init_args = (months, seasonal_models, seasonal_frame, fleet, overhaul, item_categories, seasonal_pairs_by_key, items_by_pl, candidate_texts, candidate_meta, candidate_series)
-        with ProcessPoolExecutor(initializer=_init_forecast_worker, initargs=init_args) as executor:
-            futures = {
-                executor.submit(_forecast_one_pair, (row["pl_number"], row["depot_code"]), row["pattern_label"], series_by_key.get((row["pl_number"], row["depot_code"]), [])): (row["pl_number"], row["depot_code"])
-                for row in profiles
-            }
-            for future in as_completed(futures):
-                res = future.result()
-                results_by_key[res["key"]] = res
+        if len(profiles) >= FORECASTER_PARALLEL_MIN_PAIRS:
+            with ProcessPoolExecutor(initializer=_init_forecast_worker, initargs=init_args) as executor:
+                futures = {
+                    executor.submit(_forecast_one_pair, (row["pl_number"], row["depot_code"]), row["pattern_label"], series_by_key.get((row["pl_number"], row["depot_code"]), [])): (row["pl_number"], row["depot_code"])
+                    for row in profiles
+                }
+                for future in as_completed(futures):
+                    res = future.result()
+                    results_by_key[res["key"]] = res
+        else:
+            # Below the threshold, ProcessPoolExecutor's own worker-spawn
+            # overhead (seconds) costs more than it saves - run in-process
+            # instead. Every pairs_limit test in this suite lands here.
+            _init_forecast_worker(*init_args)
+            for row in profiles:
+                key = (row["pl_number"], row["depot_code"])
+                results_by_key[key] = _forecast_one_pair(key, row["pattern_label"], series_by_key.get(key, []))
 
         for row in profiles:
             key = (row["pl_number"], row["depot_code"])
