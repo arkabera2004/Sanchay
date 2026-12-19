@@ -33,7 +33,7 @@ def test_stock_policy_step_computes_every_pair_and_flags_exceptions(fresh_db):
             assert row["daily_rate"] >= 0
             assert row["safety_stock"] >= 0
             assert row["reorder_point"] >= 0
-            assert row["lead_time_source"] in ("purti", "fallback")
+            assert row["lead_time_source"] in ("purti", "purti_vendor_group", "fallback")
             assert row["is_exception"] in (0, 1)
     finally:
         conn.close()

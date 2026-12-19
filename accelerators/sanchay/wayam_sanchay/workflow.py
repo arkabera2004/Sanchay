@@ -46,7 +46,14 @@ from wayam_sanchay.profiling import (
     week_start_dates,
     weekly_net_demand,
 )
-from wayam_sanchay.purti import build_lead_time_index, lead_time_for_pair, load_po_lead_times, load_vendor_groups
+from wayam_sanchay.purti import (
+    build_lead_time_index,
+    build_vendor_lead_time_index,
+    latest_po_vendor_by_pair,
+    lead_time_for_pair,
+    load_po_lead_times,
+    load_vendor_groups,
+)
 from wayam_sanchay.rules import safe_forecast
 from wayam_sanchay.store import get_connection
 
@@ -263,10 +270,12 @@ def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
     po_rows = load_po_lead_times(data_path)
     vendor_groups = load_vendor_groups(data_path)
+    latest_po_vendor = latest_po_vendor_by_pair(data_path)
 
     conn = get_connection()
     try:
         items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        vendor_lead_time_index = build_vendor_lead_time_index(po_rows, items_by_pl)
         lead_time_index = build_lead_time_index(po_rows, vendor_groups, items_by_pl)
 
         on_hand_by_key = {(r["pl_number"], r["depot_code"]): r["on_hand"] for r in conn.execute("SELECT pl_number, depot_code, on_hand FROM sanchay_stock_today")}
@@ -297,7 +306,8 @@ def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
             sd_daily = sd_daily_by_key.get(key, 0.0)
 
             rate = daily_rate(next_month_q50)
-            lt = lead_time_for_pair(item["vendor_group"], item["family"], lead_time_index)
+            vendor_name = latest_po_vendor.get(key, "")
+            lt = lead_time_for_pair(vendor_name, item["vendor_group"], item["family"], vendor_lead_time_index, lead_time_index)
             z = z_for_criticality(item["criticality"], policy)
             stock_safety = safety_stock(z, lt["mean_days"], sd_daily, rate, lt["sd_days"])
             max_cover = max_cover_days_for_criticality(item["criticality"], policy)
