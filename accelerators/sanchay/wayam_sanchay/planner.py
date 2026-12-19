@@ -101,3 +101,24 @@ def build_options(
 
     min(options, key=lambda o: o.days_without_stock_high).recommended = True
     return options
+
+
+def build_reasons(
+    pl_number: str, depot_code: str, on_hand: float, daily_rate_value: float,
+    lead_time_days: float, lead_time_source: str, dues_on_time_value: float,
+) -> list[dict]:
+    """Every number behind a proposal, with where it came from - Board
+    3: "every line has a source (UDM, iMMS, IREPS, Purti), text and
+    record_ref." (The full Sources-tab persistence this feeds is
+    S4R.20/Stage 6 work; this builds the reason list itself now.)"""
+    key = f"{pl_number}|{depot_code}"
+    return [
+        {"source": "iMMS", "text": f"On-hand stock is {on_hand:.0f} units today.", "record_ref": f"imms_stock_today:{key}"},
+        {"source": "UDM", "text": f"The current forecast model expects {daily_rate_value:.1f} units/day.", "record_ref": f"sanchay_forecast:{key}"},
+        {
+            "source": "Purti" if lead_time_source == "purti" else "Purti (fallback)",
+            "text": f"Lead time is {lead_time_days:.0f} days ({'observed from closed POs' if lead_time_source == 'purti' else 'no Purti observations for this vendor group/family, using the fallback'}).",
+            "record_ref": f"purti_lead_time:{key}",
+        },
+        {"source": "IREPS", "text": f"{dues_on_time_value:.0f} units are already on order and due inside the window.", "record_ref": f"sanchay_orders:{key}"},
+    ]

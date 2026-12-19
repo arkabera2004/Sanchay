@@ -1,4 +1,4 @@
-from wayam_sanchay.planner import build_options, days_without_stock, estimate_cost_now, estimate_wagons_held_up
+from wayam_sanchay.planner import build_options, build_reasons, days_without_stock, estimate_cost_now, estimate_wagons_held_up
 
 
 def test_estimate_cost_now_hand_worked():
@@ -53,3 +53,16 @@ def test_build_options_transfer_plus_demand_costs_less_than_demand_only():
     options = build_options(transfer_qty=50.0, demand_qty=100.0, unit_rate_rs=10.0, pack_size=25, cover=5.0, lead_time_days=20.0, sd_lead_time_days=5.0)
     by_label = {o.label: o for o in options}
     assert by_label["transfer + demand"].cost_now < by_label["demand only"].cost_now
+
+
+def test_build_reasons_has_every_required_source():
+    reasons = build_reasons("PL1", "D", on_hand=100.0, daily_rate_value=5.0, lead_time_days=20.0, lead_time_source="purti", dues_on_time_value=30.0)
+    sources = {r["source"] for r in reasons}
+    assert sources == {"iMMS", "UDM", "Purti", "IREPS"}
+    assert all("record_ref" in r and "text" in r for r in reasons)
+
+
+def test_build_reasons_labels_the_fallback_lead_time_source():
+    reasons = build_reasons("PL1", "D", on_hand=100.0, daily_rate_value=5.0, lead_time_days=45.0, lead_time_source="fallback", dues_on_time_value=0.0)
+    purti_reason = next(r for r in reasons if r["source"].startswith("Purti"))
+    assert purti_reason["source"] == "Purti (fallback)"
