@@ -27,6 +27,7 @@ from wayam_sanchay.policy import (
     demand_qty,
     dues_on_time,
     exception_tags,
+    expected_arrival,
     is_exception,
     max_cover_days_for_criticality,
     net_need,
@@ -435,6 +436,10 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
             if row["surplus_at_donor"] > 0:
                 donors_by_pl.setdefault(row["pl_number"], []).append((row["depot_code"], row["surplus_at_donor"]))
 
+        open_orders_by_key: dict[tuple[str, str], list[dt.date]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, promised_on FROM sanchay_orders WHERE status = 'open'"):
+            open_orders_by_key.setdefault((r["pl_number"], r["depot_code"]), []).append(dt.date.fromisoformat(r["promised_on"]))
+
         proposal_ids = []
         for row in exceptions:
             pl, depot = row["pl_number"], row["depot_code"]
@@ -463,7 +468,16 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
                 donor_depot, donor_surplus = max(donor_candidates, key=lambda pair: pair[1])
                 transfer = transfer_qty(donor_surplus, max(need, 0.0), item["pack_size"])
 
-            options = build_options(transfer, demand, item["unit_rate_rs"], item["pack_size"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"])
+            open_po_arrival_days = None
+            promised_dates = open_orders_by_key.get((pl, depot))
+            if promised_dates:
+                earliest_arrival = min(expected_arrival(d, row["late_share"]) for d in promised_dates)
+                open_po_arrival_days = (earliest_arrival - as_of_date).days
+
+            options = build_options(
+                transfer, demand, item["unit_rate_rs"], item["pack_size"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"],
+                open_po_arrival_days=open_po_arrival_days,
+            )
             reasons = build_reasons(pl, depot, row["on_hand"], row["daily_rate"], row["lead_time_days"], row["lead_time_source"], row["dues_on_time"])
 
             cur = conn.execute(
