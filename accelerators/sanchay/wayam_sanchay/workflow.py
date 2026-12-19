@@ -334,6 +334,15 @@ def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
     return {"pairs": pairs}
 
 
+def _transfer_possible(own_depot: str, pl: str, surplus_by_pl: dict[str, list[tuple[str, float]]], pack_size: int) -> bool:
+    """True only if another depot holding this PL has surplus enough
+    to fill at least one pack - a donor with less than a pack of
+    surplus can't actually transfer anything (Board 3's "transfer
+    possible" should be rare, not on every exception)."""
+    threshold = max(pack_size, 0)
+    return any(depot != own_depot and surplus >= threshold for depot, surplus in surplus_by_pl.get(pl, []))
+
+
 @step("cover_monitor")
 def cover_monitor(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
     """Days of cover, exceptions and donor surplus (Board 3 S5.10) per
@@ -387,7 +396,7 @@ def cover_monitor(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
         exception_count = 0
         for key, row in base.items():
-            transfer_possible = any(depot != row["depot"] for depot, _ in surplus_by_pl.get(row["pl"], []))
+            transfer_possible = _transfer_possible(row["depot"], row["pl"], surplus_by_pl, items_by_pl[row["pl"]]["pack_size"])
             tags = exception_tags(row["cover"], row["criticality"], row["dues"], transfer_possible, row["confidence_band"]) if row["is_exception"] else []
             exception_count += int(row["is_exception"])
             conn.execute(
