@@ -60,3 +60,15 @@ writes its own audit event), so Stage 6 does not block on this gap.
 Logged for whoever eventually wires a `/cost` concept into `core/`,
 and whoever wants `/runs/{id}/resume`/`/inbox...` exposed at the core
 level rather than only through sanchay's own routes.
+
+## `POST /sanchay/runs`'s `sync=false` and `run_cap_usd` aren't backed by real mechanics
+
+Board 3's API table asks for `?sync=true` to wait and `sync=false` to
+return immediately, plus a `run_cap_usd` budget field. There is no
+background task runner in `core/` (`Workflow.run()` blocks until
+done/paused/failed) and no cost-tracking concept anywhere in the shim
+(see the `/cost` gap above). `create_run()` (`wayam_sanchay/api.py`)
+accepts and validates both fields so the request shape matches the
+board, but `sync=false` behaves identically to `sync=true` and
+`run_cap_usd` is accepted without being enforced. Revisit once core
+gains a real async runner and a cost-tracking concept.
