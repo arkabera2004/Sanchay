@@ -114,3 +114,14 @@ grants every caller `can_decide`/`can_comment` - S6.17 (rights via
 `X-Role`/`X-Depot`) comes after proposals in the task order. Revisit
 `decide()`/`comment()` to actually enforce the real dependency once
 S6.17 lands, not just report it.
+
+## `POST /sanchay/policy/draft/send` doesn't post to core's `inbox`
+
+Board 3 S6.14 wants "send for approval" to notify the controlling
+officer. `core/db.py`'s `inbox` table requires a non-null `run_id` -
+it's scoped to a run's own `ctx.needs_you` consent gate, not a
+freestanding administrative action. `send_policy_draft()`
+(`wayam_sanchay/api.py`) records the action as an audit event instead
+of fabricating a fake run_id to satisfy the schema. Revisit once
+core's inbox (or a new notification concept) supports entries that
+aren't tied to a run.

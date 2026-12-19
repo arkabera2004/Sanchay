@@ -299,6 +299,76 @@ class AccuracyOut(BaseModel):
     by_pattern: list[PatternAccuracy]
 
 
+class PolicyOut(BaseModel):
+    policy: dict
+    change_history: list[dict]
+
+
+class PolicyDraftRequest(BaseModel):
+    service_level_by_criticality: dict[str, float] | None = None
+    max_cover_days_by_criticality: dict[str, int] | None = None
+    actor: str = Field(min_length=1)
+
+
+class PolicyDraftOut(BaseModel):
+    id: int
+    status: str
+    service_level_by_criticality: dict[str, float]
+    max_cover_days_by_criticality: dict[str, int]
+    created_at: str
+
+
+class PolicyPreviewOut(BaseModel):
+    items_changed: int
+    safety_stock_total_before: float
+    safety_stock_total_after: float
+    safety_stock_pct_change: float
+    items_newly_below_reorder_point: int
+    stock_value_delta_rs: float
+
+
+class SourceCard(BaseModel):
+    key: str
+    name: str
+    description: str
+    method: str
+    connected: bool
+    last_extract: str | None
+    rows_read: int | None
+
+
+class LinkedTool(BaseModel):
+    name: str
+    description: str
+    linked: bool = True
+
+
+class ExtractHistoryRow(BaseModel):
+    ts: str
+    source: str
+    rows: int
+    duration_sec: float
+    result: str
+    note: str
+
+
+class SourcesOut(BaseModel):
+    sources: list[SourceCard]
+    linked_tools: list[LinkedTool]
+    extract_history: list[ExtractHistoryRow]
+
+
+class TestConnectionOut(BaseModel):
+    source: str
+    ok: bool
+    rows: int | None
+    detail: str
+
+
+class ExtractNowRequest(BaseModel):
+    actor: str = Field(min_length=1)
+
+
 class HomeOut(BaseModel):
     week_of: str | None
     items_checked: int

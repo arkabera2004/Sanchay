@@ -1,17 +1,20 @@
 """The /sanchay FastAPI router. Filled in at Stage 6."""
 
+import csv
 import datetime as dt
 import json
 import statistics
+import time
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 
 from core.api import list_runs
-from core.audit import write_audit
+from core.audit import list_audit, write_audit
 from wayam_sanchay.backtest import accuracy as backtest_accuracy
 from wayam_sanchay.decisions import add_comment, decide_proposal, undo_decision
+from wayam_sanchay.policy import Z_BY_SERVICE_LEVEL, max_cover_days_for_criticality, reorder_point, safety_stock, z_for_criticality
 from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
     AccuracyMiss,
@@ -26,11 +29,18 @@ from wayam_sanchay.schemas import (
     ExceptionRow,
     ExceptionsOut,
     ExceptionsSummary,
+    ExtractHistoryRow,
+    ExtractNowRequest,
     HomeOut,
     ItemDetailOut,
     ItemRow,
     ItemsOut,
+    LinkedTool,
     PatternAccuracy,
+    PolicyDraftOut,
+    PolicyDraftRequest,
+    PolicyOut,
+    PolicyPreviewOut,
     ProposalCommentOut,
     ProposalDetailOut,
     ProposalListRow,
@@ -43,7 +53,10 @@ from wayam_sanchay.schemas import (
     RunOut,
     SeriesPoint,
     SnapshotOut,
+    SourceCard,
     SourceFreshness,
+    SourcesOut,
+    TestConnectionOut,
     TransferOpportunity,
     UndoRequest,
     WhatChangedThisWeek,
@@ -756,3 +769,225 @@ def get_accuracy(weeks: int = 12) -> AccuracyOut:
         weeks=weeks, sanchay_accuracy_pct=sanchay_acc, aac_accuracy_pct=aac_acc, pairs_scored=pairs_scored,
         series=series, largest_misses=misses[:10], by_pattern=by_pattern,
     )
+
+
+CRITICALITY_LEVELS = ("safety", "vital", "essential", "desirable")
+
+
+@router.get("/policy")
+def get_policy(data_dir: str = DEFAULT_DATA_DIR) -> PolicyOut:
+    """The live policy.json + its change history (Board 3 S6.14 ·
+    screen 09). Change history reads the audit log directly - no
+    separate change-log table."""
+    policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    history = list_audit(entity_type="policy")
+    return PolicyOut(policy=policy, change_history=history)
+
+
+def _latest_draft(conn) -> dict | None:
+    row = conn.execute("SELECT * FROM sanchay_policy_draft WHERE status = 'draft' ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(row) if row else None
+
+
+@router.put("/policy/draft")
+def save_policy_draft(body: PolicyDraftRequest) -> PolicyDraftOut:
+    """Saves (or updates) the one open draft (Board 3 S6.14). A
+    service level must be one of the 4 service levels this build's
+    fixed z-score table supports (0.99/0.97/0.95/0.90) - there's no
+    inverse-normal-CDF approximation here (Section 0.5 doesn't list
+    scipy), so an arbitrary percentage can't be turned into a z-score
+    (logged in CONTRACT-GAPS.md)."""
+    for level in (body.service_level_by_criticality or {}).values():
+        if level not in Z_BY_SERVICE_LEVEL:
+            raise HTTPException(status_code=422, detail=f"unsupported service level {level} - must be one of {sorted(Z_BY_SERVICE_LEVEL)}")
+
+    conn = get_connection()
+    try:
+        existing = _latest_draft(conn)
+        service_levels = {**(json.loads(existing["service_level_json"]) if existing else {}), **(body.service_level_by_criticality or {})}
+        max_covers = {**(json.loads(existing["max_cover_json"]) if existing else {}), **(body.max_cover_days_by_criticality or {})}
+        now = dt.datetime.now(dt.UTC).isoformat()
+        if existing:
+            conn.execute(
+                "UPDATE sanchay_policy_draft SET service_level_json = ?, max_cover_json = ? WHERE id = ?",
+                (json.dumps(service_levels), json.dumps(max_covers), existing["id"]),
+            )
+            draft_id = existing["id"]
+        else:
+            cur = conn.execute(
+                "INSERT INTO sanchay_policy_draft (service_level_json, max_cover_json, status, created_by, created_at) VALUES (?,?,?,?,?)",
+                (json.dumps(service_levels), json.dumps(max_covers), "draft", body.actor, now),
+            )
+            draft_id = cur.lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+
+    write_audit(body.actor, "policy_draft_saved", "policy", str(draft_id), {"service_level_by_criticality": service_levels, "max_cover_days_by_criticality": max_covers})
+    return PolicyDraftOut(id=draft_id, status="draft", service_level_by_criticality=service_levels, max_cover_days_by_criticality=max_covers, created_at=now)
+
+
+@router.post("/policy/draft/preview")
+def preview_policy_draft(data_dir: str = DEFAULT_DATA_DIR) -> PolicyPreviewOut:
+    """Re-derives safety_stock/reorder_point for every pair from
+    already-stored stock_policy numbers (daily_rate, lead_time,
+    sd_daily) under the draft's overrides - no forecasting, just
+    replaying existing formulas with different inputs (Board 3 S6.14's
+    "preview items changed and stock value")."""
+    base_policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    conn = get_connection()
+    try:
+        draft = _latest_draft(conn)
+        policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+    finally:
+        conn.close()
+    if draft is None:
+        raise HTTPException(status_code=404, detail="no open draft to preview")
+
+    draft_policy = json.loads(json.dumps(base_policy))
+    for level_name, value in json.loads(draft["service_level_json"]).items():
+        draft_policy["service_level_by_criticality"][level_name]["value"] = value
+    for level_name, value in json.loads(draft["max_cover_json"]).items():
+        draft_policy["max_cover_days_by_criticality"][level_name]["value"] = value
+
+    items_changed, newly_below, before_total, after_total, value_delta = 0, 0, 0.0, 0.0, 0.0
+    for row in policy_rows:
+        item = items_by_pl.get(row["pl_number"])
+        if item is None:
+            continue
+        criticality = item["criticality"]
+        before_total += row["safety_stock"]
+
+        z = z_for_criticality(criticality, draft_policy)
+        new_safety = safety_stock(z, row["lead_time_days"], row["sd_daily"], row["daily_rate"], row["sd_lead_time_days"])
+        max_cover = max_cover_days_for_criticality(criticality, draft_policy)
+        new_rop = reorder_point(row["daily_rate"], row["lead_time_days"], new_safety, max_cover)
+        after_total += new_safety
+
+        if abs(new_safety - row["safety_stock"]) > 1e-6 or abs(new_rop - row["reorder_point"]) > 1e-6:
+            items_changed += 1
+            value_delta += (new_safety - row["safety_stock"]) * item["unit_rate_rs"]
+            if not row["is_exception"] and (row["on_hand"] + row["dues_on_time"]) <= new_rop:
+                newly_below += 1
+
+    pct_change = (after_total - before_total) / before_total if before_total else 0.0
+    return PolicyPreviewOut(
+        items_changed=items_changed, safety_stock_total_before=before_total, safety_stock_total_after=after_total,
+        safety_stock_pct_change=pct_change, items_newly_below_reorder_point=newly_below, stock_value_delta_rs=value_delta,
+    )
+
+
+@router.post("/policy/draft/send")
+def send_policy_draft(body: ReviewedRequest) -> dict:
+    """Marks the open draft sent for approval (Board 3 S6.14). Writes
+    an audit event; doesn't post to core's `inbox` table, since that
+    table is scoped to a run's own consent gate (`run_id NOT NULL`)
+    and this action isn't tied to any run - logged in
+    CONTRACT-GAPS.md."""
+    conn = get_connection()
+    try:
+        draft = _latest_draft(conn)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="no open draft to send")
+        now = dt.datetime.now(dt.UTC).isoformat()
+        conn.execute("UPDATE sanchay_policy_draft SET status = 'sent', sent_at = ? WHERE id = ?", (now, draft["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    write_audit(body.actor, "policy_sent_for_approval", "policy", str(draft["id"]), {})
+    return {"id": draft["id"], "status": "sent"}
+
+
+SOURCE_METADATA = {
+    "imms": {"name": "iMMS", "description": "Stock, AAC, receipts and issues", "method": "Database view", "file": "imms_issues.csv"},
+    "udm": {"name": "UDM", "description": "Issues at the depot counter", "method": "File drop", "file": "udm_ledger.csv"},
+    "ireps": {"name": "IREPS", "description": "Purchase orders and delivery dates", "method": "API", "file": "ireps_orders.csv"},
+}
+
+LINKED_TOOLS = [
+    LinkedTool(name="Purti", description="Real lead time per vendor"),
+    LinkedTool(name="Sankalp", description="Prices the options on a proposal"),
+    LinkedTool(name="Bodham", description="Answers questions with the record attached"),
+]
+
+
+def _count_rows(path: Path) -> int:
+    with path.open(newline="") as f:
+        return sum(1 for _ in csv.reader(f)) - 1
+
+
+@router.get("/sources")
+def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
+    """Source cards, linked tools, and extract history (Board 3 S6.15
+    · screen 10). Sanchay reads nightly extracts only - this never
+    touches a live transaction table and writes nothing back (Board 3
+    S1.XX)."""
+    data_path = Path(data_dir)
+    status_path = data_path / "extract_status.json"
+    status = json.loads(status_path.read_text()) if status_path.exists() else {}
+
+    sources = []
+    for key, meta in SOURCE_METADATA.items():
+        file_path = data_path / meta["file"]
+        connected = file_path.exists()
+        info = status.get(key, {})
+        rows_read = info.get("rows") or (_count_rows(file_path) if connected else None)
+        sources.append(SourceCard(
+            key=key, name=meta["name"], description=meta["description"], method=meta["method"],
+            connected=connected, last_extract=info.get("last_extract"), rows_read=rows_read,
+        ))
+
+    history_entries = list_audit(entity_type="source")
+    extract_history = []
+    for e in history_entries:
+        payload = json.loads(e["payload_json"])
+        extract_history.append(ExtractHistoryRow(
+            ts=e["ts"], source=e["entity_id"], rows=payload.get("rows", 0),
+            duration_sec=payload.get("duration_sec", 0.0), result=payload.get("result", ""),
+            note=payload.get("note", ""),
+        ))
+    return SourcesOut(sources=sources, linked_tools=LINKED_TOOLS, extract_history=extract_history)
+
+
+@router.post("/sources/{name}/test")
+def test_source_connection(name: str, data_dir: str = DEFAULT_DATA_DIR) -> TestConnectionOut:
+    """Only a local-file existence/readability check - there's no real
+    external connection to test against in this build (database view/
+    file drop/API are all simulated by local CSVs)."""
+    if name not in SOURCE_METADATA:
+        raise HTTPException(status_code=404, detail=f"unknown source: {name}")
+    file_path = Path(data_dir) / SOURCE_METADATA[name]["file"]
+    if not file_path.exists():
+        return TestConnectionOut(source=name, ok=False, rows=None, detail=f"missing file: {file_path.name}")
+    try:
+        rows = _count_rows(file_path)
+        return TestConnectionOut(source=name, ok=True, rows=rows, detail="file is readable")
+    except OSError as exc:
+        return TestConnectionOut(source=name, ok=False, rows=None, detail=str(exc))
+
+
+@router.post("/sources/extract")
+def extract_now(body: ExtractNowRequest, data_dir: str = DEFAULT_DATA_DIR) -> list[dict]:
+    """Re-reads every source file and writes one audit event per
+    source (Board 3 S6.15's "Run extract now") - no new history
+    table; the audit log is the extract history `get_sources()` reads
+    back. Never writes to `extract_status.json` or any source file:
+    Sanchay "writes nothing back in phase 1" (screen 10's own "Read
+    only" badge)."""
+    data_path = Path(data_dir)
+    results = []
+    for key, meta in SOURCE_METADATA.items():
+        file_path = data_path / meta["file"]
+        start = time.monotonic()
+        try:
+            rows = _count_rows(file_path)
+            result, note = "Done", ""
+        except OSError as exc:
+            rows, result, note = 0, "Failed", str(exc)
+        duration_sec = time.monotonic() - start
+
+        write_audit(body.actor, "source_extracted", "source", key, {"rows": rows, "duration_sec": duration_sec, "result": result, "note": note})
+        results.append({"source": key, "rows": rows, "result": result})
+
+    return results

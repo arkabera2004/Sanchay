@@ -121,6 +121,16 @@ CREATE TABLE IF NOT EXISTS sanchay_demand_stats (
     PRIMARY KEY (pl_number, depot_code)
 );
 
+CREATE TABLE IF NOT EXISTS sanchay_policy_draft (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    service_level_json TEXT NOT NULL DEFAULT '{}',
+    max_cover_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    sent_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS sanchay_backtest (
     pl_number TEXT NOT NULL,
     depot_code TEXT NOT NULL,
