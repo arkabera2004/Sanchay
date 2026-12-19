@@ -211,7 +211,7 @@ def _forecast_one_pair(key: tuple[str, str], label: str, series: list[float]) ->
     return {
         "key": key, "model": result.model, "is_fallback": is_fallback,
         "horizon_months": result.horizon_months, "q10": result.q10, "q50": result.q50, "q90": result.q90,
-        "band": band, "sd_daily": sd_daily,
+        "band": band, "sd_daily": sd_daily, "pair_accuracy": pair_accuracy, "drivers": result.drivers,
     }
 
 
@@ -309,8 +309,8 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
                     (key[0], key[1], month.isoformat(), res["model"], q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, res["band"], int(res["is_fallback"])),
                 )
             conn.execute(
-                "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily) VALUES (?,?,?)",
-                (key[0], key[1], res["sd_daily"]),
+                "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily, pair_accuracy, drivers_json) VALUES (?,?,?,?,?)",
+                (key[0], key[1], res["sd_daily"], res["pair_accuracy"], json.dumps(res["drivers"])),
             )
         conn.commit()
     finally:

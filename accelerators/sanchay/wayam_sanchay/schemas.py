@@ -114,6 +114,49 @@ class ItemsOut(BaseModel):
     rows: list[ItemRow]
 
 
+class SeriesPoint(BaseModel):
+    month: str
+    actual: float | None = None
+    forecast: float | None = None
+    q10: float | None = None
+    q90: float | None = None
+
+
+class ItemDetailOut(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    criticality: str
+    pattern: str
+    confidence_band: str
+    tags: list[str]
+    aac_on_record_monthly: float | None
+    history: list[SeriesPoint]
+    forecast: list[SeriesPoint]
+    next_month_forecast: float
+    next_month_range_low: float
+    next_month_range_high: float
+    model: str
+    backtest_accuracy_pct: float
+    on_hand: float
+    reorder_point: float
+    safety_stock: float
+    days_of_cover: float
+    aac_on_record: float | None
+    proposed_aac: float
+    aac_change_pct: float | None
+    aac_reasons: list[str]
+    open_order_qty: float | None
+    open_order_date: str | None
+    open_order_status: Literal["none", "on_time", "late"]
+    open_order_late_days: int | None
+    drivers: dict[str, float]
+
+
+class ReviewedRequest(BaseModel):
+    actor: str = Field(min_length=1)
+
+
 class HomeOut(BaseModel):
     week_of: str | None
     items_checked: int

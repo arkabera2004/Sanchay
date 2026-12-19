@@ -6,9 +6,10 @@ import statistics
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from core.api import list_runs
+from core.audit import write_audit
 from wayam_sanchay.decisions import decide_proposal
 from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
@@ -18,10 +19,13 @@ from wayam_sanchay.schemas import (
     ExceptionsOut,
     ExceptionsSummary,
     HomeOut,
+    ItemDetailOut,
     ItemRow,
     ItemsOut,
+    ReviewedRequest,
     RunCreateRequest,
     RunOut,
+    SeriesPoint,
     SnapshotOut,
     SourceFreshness,
     WhatChangedThisWeek,
@@ -409,3 +413,98 @@ def get_items(
     total = len(rows)
     start = (page - 1) * page_size
     return ItemsOut(total=total, page=page, page_size=page_size, rows=rows[start:start + page_size])
+
+
+@router.get("/items/{pl}/{depot}")
+def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR) -> ItemDetailOut:
+    """Header, 24 months of history, 12 months of forecast with range,
+    cover, AAC with reasons, and SHAP-derived drivers for Seasonal
+    pairs (Board 3 S6.06 · screen 04). The similar-item block for New
+    isn't built yet (forecast_new() doesn't expose its chosen analogs
+    - logged in CONTRACT-GAPS.md)."""
+    conn = get_connection()
+    try:
+        policy = conn.execute("SELECT * FROM sanchay_stock_policy WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone()
+        if policy is None:
+            raise HTTPException(status_code=404, detail=f"no stock policy for {pl}/{depot}")
+        policy = dict(policy)
+        item = dict(conn.execute("SELECT * FROM sanchay_items WHERE pl_number = ?", (pl,)).fetchone())
+        item_depot = dict(conn.execute("SELECT * FROM sanchay_item_depot WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone())
+        stats_row = conn.execute("SELECT * FROM sanchay_demand_stats WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone()
+        history_rows = conn.execute(
+            "SELECT month, qty_cleaned FROM sanchay_demand_monthly WHERE pl_number = ? AND depot_code = ? ORDER BY month DESC LIMIT 24",
+            (pl, depot),
+        ).fetchall()
+        forecast_rows = conn.execute(
+            "SELECT month, q10, q50, q90, model, confidence_band FROM sanchay_forecast WHERE pl_number = ? AND depot_code = ? ORDER BY month",
+            (pl, depot),
+        ).fetchall()
+        open_orders = sorted(
+            (dict(r) for r in conn.execute("SELECT promised_on, qty FROM sanchay_orders WHERE pl_number = ? AND depot_code = ? AND status = 'open'", (pl, depot))),
+            key=lambda o: o["promised_on"],
+        )
+        proposal = conn.execute("SELECT id FROM sanchay_proposal WHERE pl_number = ? AND depot_code = ? ORDER BY id DESC LIMIT 1", (pl, depot)).fetchone()
+        aac_reasons = []
+        if proposal is not None:
+            aac_reasons = [r["text"] for r in conn.execute("SELECT text FROM sanchay_proposal_reason WHERE proposal_id = ?", (proposal["id"],))]
+    finally:
+        conn.close()
+
+    as_of = _latest_run_as_of(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of) if as_of else None
+
+    open_order_qty, open_order_date, open_order_status, late_days = None, None, "none", None
+    if open_orders:
+        earliest = open_orders[0]
+        open_order_qty, open_order_date = earliest["qty"], earliest["promised_on"]
+        if as_of_date is not None:
+            promised = dt.date.fromisoformat(earliest["promised_on"])
+            if promised <= as_of_date:
+                open_order_status, late_days = "late", (as_of_date - promised).days
+            else:
+                open_order_status = "on_time"
+
+    history = [SeriesPoint(month=r["month"], actual=r["qty_cleaned"]) for r in reversed(history_rows)]
+    forecast = [SeriesPoint(month=r["month"], forecast=r["q50"], q10=r["q10"], q90=r["q90"]) for r in forecast_rows]
+    next_point = forecast_rows[0] if forecast_rows else None
+
+    aac_on_record = item_depot.get("aac_on_record")
+    aac_change_pct = (policy["aac_proposed"] - aac_on_record) / aac_on_record if aac_on_record else None
+    drivers = json.loads(stats_row["drivers_json"]) if stats_row and stats_row["drivers_json"] else {}
+    pair_accuracy = stats_row["pair_accuracy"] if stats_row else 1.0
+
+    return ItemDetailOut(
+        pl_number=pl, description=item.get("description", ""), depot_code=depot,
+        criticality=item.get("criticality", ""), pattern=item_depot.get("pattern", ""),
+        confidence_band=next_point["confidence_band"] if next_point else "High",
+        tags=[_TAG_LABELS.get(t, t) for t in (policy["exception_tags"] or "").split(",") if t],
+        aac_on_record_monthly=(aac_on_record / 12) if aac_on_record else None,
+        history=history, forecast=forecast,
+        next_month_forecast=next_point["q50"] if next_point else 0.0,
+        next_month_range_low=next_point["q10"] if next_point else 0.0,
+        next_month_range_high=next_point["q90"] if next_point else 0.0,
+        model=next_point["model"] if next_point else "",
+        backtest_accuracy_pct=pair_accuracy * 100,
+        on_hand=policy["on_hand"], reorder_point=policy["reorder_point"], safety_stock=policy["safety_stock"],
+        days_of_cover=policy["days_of_cover"],
+        aac_on_record=aac_on_record, proposed_aac=policy["aac_proposed"], aac_change_pct=aac_change_pct,
+        aac_reasons=aac_reasons,
+        open_order_qty=open_order_qty, open_order_date=open_order_date,
+        open_order_status=open_order_status, open_order_late_days=late_days,
+        drivers=drivers,
+    )
+
+
+@router.post("/items/{pl}/{depot}/reviewed")
+def mark_reviewed(pl: str, depot: str, body: ReviewedRequest) -> dict:
+    """Marks a low-confidence forecast as reviewed - the review itself
+    *is* the audit event (Board 3 S6.07 · state S06); no separate
+    "reviewed" flag is stored."""
+    conn = get_connection()
+    try:
+        exists = conn.execute("SELECT 1 FROM sanchay_stock_policy WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone()
+    finally:
+        conn.close()
+    if exists is None:
+        raise HTTPException(status_code=404, detail=f"no stock policy for {pl}/{depot}")
+    return write_audit(body.actor, "forecast_reviewed", "forecast", f"{pl}/{depot}", {})

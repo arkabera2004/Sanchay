@@ -95,3 +95,13 @@ once every proposal is resolved. `get_home()`'s `run_finished_at`
 reads `ended_at` as stored, so it's `null` for a currently-paused run.
 Not fixed here (a `core/` change); logged for whoever touches
 `Workflow.run()` next.
+
+## `GET /sanchay/items/{pl}/{depot}`'s similar-item block (New pattern) isn't built
+
+`forecast_new()` (`forecasters/new.py`) ranks and blends analog items
+by similarity internally, but never returns which analogs it picked -
+only the blended forecast. Board 3 S6.06 wants a "similar item" block
+on New-pattern items' detail page. Building it means changing
+`forecast_new()`'s own return shape to expose the chosen `(key,
+similarity)` pairs and persisting them somewhere `get_item_detail()`
+can read - deferred; `get_item_detail()` omits this block for now.
