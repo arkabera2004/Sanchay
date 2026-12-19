@@ -1,15 +1,13 @@
 # Progress / resume point
 
-**Stage 5 is done, not yet merged. All of S5.01-S5.17 complete on
-`sanchay/stage-05` (31 commits): every Board 3 number formula, Purti's
-lead-time join, Sankalp's 3 options, decide/undo/comment with a
-hash-chained audit trail, the `stock_policy` + `recoupment_planner`
-steps, both workflows, and a full 2,840-pair run proving pause ->
-approve -> resume -> done with `audit/verify` green throughout (373
-real exceptions, PR-0412 drafted for the hero). See STAGE-05.md and
-DECISIONS.md for every logged deviation. Current task: open a PR for
-`sanchay/stage-05` into `sanchay/integration`, merge it, then branch
-`sanchay/stage-06` for the API views.**
+**Stage 5 merged (PR #12). The real handoff board images then arrived
+and S5R (fixing Stage 5 against them) is underway on
+`sanchay/stage-05r`: S5R.00 (boards committed, SPEC.md repointed,
+differences logged) and S5R.01 (the generator's own true-parameter
+14-exception check, now enforced in generate.py) are done. Current
+task: S5R.02 - fix Purti to key by vendor (latest PO) + family with a
+3-tier fallback, explain 373 (Sanchay's modeled exception count) vs.
+14 (the true-parameter count) in STAGE-05.md.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -135,6 +133,43 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   transfer-plus-demand proposal) as the "done when" proof. Stage 6
   (API) remains entirely unstarted after that - per the scale note
   below, this is still a multi-session build.
+- 2026-12-19 (cont.): Stage 5 built and merged (PR #12) on the belief
+  that no board images existed - real images then arrived
+  (`docs/sanchay/handoff/board-0N-*.png`), superseding the earlier
+  text-reproduction SPEC.md was built from. Started S5R (fix Stage 5
+  against the real boards) on `sanchay/stage-05r`. S5R.00: committed
+  all six boards, repointed SPEC.md, logged every build-vs-board
+  difference in DECISIONS.md (cover_monitor is a real separate step,
+  Purti keyed by vendor not vendor_group, the generator needs its own
+  true-parameter exception check, the hero's planted donor is WD-D not
+  whatever the full run picked, transfer_qty rounds down/demand_qty up,
+  Sankalp's "demand only" must price the full net_need). S5R.01: built
+  `genlib/true_exceptions.py` - computes exceptions from the
+  generator's own TRUE demand rate and TRUE vendor lead time (never
+  through Sanchay), and calibrates `imms_stock_today.csv` so exactly
+  14 pairs trip it (3 under 30 days / 5 safety / 4 transfer possible /
+  2 low confidence), enforced as a hard failure in `generate.py`. Took
+  several iterations to get right - the real structural finding: many
+  long-lead-time/high-safety-stock items' own reorder point already
+  implies more than 120 days of cover, so "no real donor anywhere" and
+  "safety-only" categories aren't freely choosable from any item, only
+  ones whose reorder point stays under ~110 days everywhere they're
+  stocked. 1 commit (379 lines - logged as a deliberate exception to
+  the 150-line guideline, the calibration and its own verification
+  function are too tightly coupled to split), pushed; full suite ->
+  226 passed; `ruff check .` clean.
+- Next: S5R.02 - fix `purti.py` to key by the pair's latest-PO vendor
+  (not vendor_group) + family, with vendor_group+family then a fixed
+  figure as the fallback chain; explain the 373-vs-14 gap with a table
+  in STAGE-05.md; re-run the full pipeline and report the new exception
+  count. Then S5R.03 (why the full run's donor wasn't WD-D),
+  S5R.04 (transfer_qty rounds down, demand-only prices the full
+  net_need), S5R.05 (split `cover_monitor` back out as its own step),
+  S5R.06 (feed the detected level shift into the hero's forecast),
+  S5R.07 (fix Steady's range coverage), S5R.08 (delete var/, re-run,
+  open PR `sanchay/stage-05r` -> `sanchay/integration`). S5R.09 (switch
+  the generator to pure Poisson) is conditional on the user adding
+  "GENERATOR: POISSON APPROVED" and was not triggered this round.
 
 ## Known scale note
 

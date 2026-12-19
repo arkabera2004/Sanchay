@@ -89,6 +89,18 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run (226 passed)
 - [x] Done when: PR-0412 drafted for hero case (520 units from WD-G, not Board 1's 900 from WD-D - formula wins, logged), pause/approve/resume, audit/verify passes - see STAGE-05.md
 
+## Stage 5R — fix Stage 5 against the real handoff boards (`sanchay/stage-05r`)
+- [x] S5R.00 Six board images committed, SPEC.md repointed, build-vs-board differences logged in DECISIONS.md
+- [x] S5R.01 Generator's own true-parameter exception check - exactly 14 (3/5/4/2), enforced as a hard failure
+- [ ] S5R.02 Purti keyed by latest-PO vendor + family (3-tier fallback); explain 373 vs. 14 in STAGE-05.md; re-count
+- [ ] S5R.03 Verify/fix the hero's real donor (board plants WD-D)
+- [ ] S5R.04 transfer_qty rounds down / demand_qty rounds up to pack size; Sankalp's "demand only" prices the full net_need
+- [ ] S5R.05 Split cover_monitor back out as its own step (weekly_run = 6 steps)
+- [ ] S5R.06 Feed the detected level shift into the hero's forecast; report before/after
+- [ ] S5R.07 Fix Steady's split-conformal range coverage (51% -> target 78-84%)
+- [ ] S5R.08 Delete var/, full weekly_run, record exceptions/PR-0412/run time in STAGE-05.md; PR sanchay/stage-05r -> sanchay/integration
+- [ ] S5R.09 (conditional on "GENERATOR: POISSON APPROVED" - not triggered) switch genlib/demand.py to pure Poisson, re-measure Stage 4 accuracy
+
 ## Stage 6 — API views (Board 3 API)
 - [ ] S6.01 POST /sanchay/runs
 - [ ] S6.02 GET /sanchay/snapshot
