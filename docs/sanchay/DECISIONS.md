@@ -403,3 +403,64 @@ rows `stock_policy` already holds in memory for no functional gain.
 `recoupment_planner`, reusing the prior run's own `sanchay_forecast`
 (untouched by `data_intake`, which only refreshes stock/orders/
 reference tables). A deliberate merge, not a missing step.
+
+**Superseded by S5R.05**: the six real board images (not yet
+available when the above was written) confirm `cover_monitor` as its
+own, sixth step. Split back out - see the S5R entry below.
+
+## S5R.00: the real board images arrived - build vs. the actual boards
+
+Boards 1-6 (PNG/JPG) were added to `docs/sanchay/handoff/` 2026-12-19;
+`SPEC.md` now points to them as authoritative instead of the earlier
+text reproduction. Differences found between what was built and what
+the actual boards say:
+
+1. **`cover_monitor` is a real, separate step** (board 3's own step
+   table: `data_intake` -> `demand_profiler` -> `forecaster` ->
+   `stock_policy` -> `cover_monitor` -> `recoupment_planner`, 6 steps,
+   matching the weekly-run screen's 6 step cards). The earlier
+   "merged into stock_policy" decision was wrong - not a reasonable
+   simplification, a missed requirement. Fixed in S5R.05.
+2. **Purti's lead time is keyed by vendor and item family**, not
+   vendor group and family - "the mean and spread of real lead time
+   for the vendor and item family, from Purti. If Purti has no figure,
+   use the lead time on the purchase order and sd_L of 20% of it."
+   The earlier vendor_group-based index and flat 45-day fallback were
+   both approximations made without the real board text. Fixed in
+   S5R.02 (vendor of the pair's latest PO -> vendor_group+family ->
+   fixed figure, a 3-tier fallback, per explicit instruction).
+3. **The generator must check itself against the true-parameter
+   exception count.** Board 5's own "Checks the generator runs on
+   itself" list includes "Exactly 14 exceptions under the default
+   policy when computed with the true parameters" - this was never
+   built. The 373-exception figure measured in Stage 5 was Sanchay's
+   own *modeled* count (forecast + Purti's vendor-group estimate), not
+   a comparison against this true-parameter check, which didn't exist
+   yet. See S5R.01/S5R.02.
+4. **The hero's planted donor is Wagon depot D** (`genlib/planted.py`
+   already has this: `DONOR_PAIRS = [(HERO_PL, "WD-D", 140), ...]`),
+   but the full Stage-5 run picked WD-G instead. S5R.03 found this is
+   *not* a bug: `surplus_at_donor` requires both `cover > 120` days
+   **and** `on_hand > reorder_point + 30 days of rate`; WD-D clears
+   the first but fails the second (its own `sd_daily` is high enough
+   that its reorder point, 6,169.4, already exceeds its on_hand,
+   5,369), so `surplus_at_donor` = 0 for WD-D. Among the real donors
+   (WD-E, WD-G, WD-K), WD-G has the largest surplus (7,772.5) and wins
+   `recoupment_planner`'s `max(...)` tie-break. Logged in STAGE-05.md
+   per S5R.03's instruction; `DONOR_PAIRS`' WD-D planting is not
+   changed, since fixing it is a generator-planting change out of
+   S5R's scope.
+5. **`transfer_qty` rounds down to pack size; `demand_qty` rounds up**
+   (board 3 doesn't show the transfer rounding rule explicitly in the
+   formula box, but the instruction carrying this session's S5R tasks
+   is explicit and more specific than the board's own text - followed
+   as given). Fixed in S5R.04.
+6. **Sankalp's "demand only" option must size demand to cover the full
+   `net_need`**, not reuse whatever `demand_qty` a transfer already
+   reduced to zero - `cost_now` for that option must reflect buying the
+   whole shortfall, not nothing. Fixed in S5R.04.
+7. `genlib/demand.py`'s `_draw_count()` uses a Gaussian-jitter draw for
+   means >= 30 instead of "Poisson or negative binomial" (board 5's own
+   formula box). Logged, not changed - S5R.09 (the Poisson switch) is
+   conditional on the user adding "GENERATOR: POISSON APPROVED," which
+   was not present this round.

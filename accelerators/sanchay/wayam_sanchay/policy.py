@@ -156,10 +156,16 @@ def exception_tags(cover: float, criticality: str, dues: float, transfer_possibl
     return tags
 
 
-def transfer_qty(surplus: float, need_until_order_lands: float) -> float:
+def transfer_qty(surplus: float, need_until_order_lands: float, pack_size: int = 0) -> float:
     """min(surplus at the donor, what the receiving pair needs before
-    its own new order lands), floored at 0 (Board 3's "transfer_qty")."""
-    return max(0.0, min(surplus, need_until_order_lands))
+    its own new order lands), floored at 0 (Board 3's "transfer_qty"),
+    then rounded DOWN to a whole pack - a transfer can't move more
+    than the donor's own surplus just because the receiving pair's
+    need isn't a clean multiple of the pack size."""
+    qty = max(0.0, min(surplus, need_until_order_lands))
+    if pack_size <= 0:
+        return qty
+    return math.floor(qty / pack_size) * pack_size
 
 
 def demand_qty(need: float, pack_size: int, aac: float, min_pct_of_aac: float = 0.10) -> float:

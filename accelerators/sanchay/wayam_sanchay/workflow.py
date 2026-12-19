@@ -46,7 +46,14 @@ from wayam_sanchay.profiling import (
     week_start_dates,
     weekly_net_demand,
 )
-from wayam_sanchay.purti import build_lead_time_index, lead_time_for_pair, load_po_lead_times, load_vendor_groups
+from wayam_sanchay.purti import (
+    build_lead_time_index,
+    build_vendor_lead_time_index,
+    latest_po_vendor_by_pair,
+    lead_time_for_pair,
+    load_po_lead_times,
+    load_vendor_groups,
+)
 from wayam_sanchay.rules import safe_forecast
 from wayam_sanchay.store import get_connection
 
@@ -147,19 +154,29 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
     """Forecasts every pair by its own pattern_label (S4.01-S4.13,
     S4R.05-14 for Seasonal's global model), bands confidence from a
     full 12-origin backtest (the global model's own backtest
-    scores, for Seasonal), and persists to sanchay_forecast. Fails the
-    run if more than FORECASTER_MAX_FALLBACK_SHARE of pairs needed the
-    naive fallback - `pairs_limit` exists only so tests don't have to
-    forecast all 2,840 pairs; a real run never passes it."""
+    scores, for Seasonal), and persists to sanchay_forecast. A pair
+    whose profile (S5R.06) flagged a recent level shift has every
+    quantile scaled by (1 + level_shift_pct) - the UDM-issues signal
+    detects a rate change weeks before it shows up in a full month of
+    history, so the forecast's own level is nudged to the already-
+    detected new rate rather than waiting for the model to catch up.
+    Fails the run if more than FORECASTER_MAX_FALLBACK_SHARE of pairs
+    needed the naive fallback - `pairs_limit` exists only so tests
+    don't have to forecast all 2,840 pairs; a real run never passes it."""
     data_path = Path(data_dir)
     as_of_date = dt.date.fromisoformat(as_of)
     months = _history_months(as_of_date)
 
     conn = get_connection()
     try:
-        profiles = conn.execute("SELECT pl_number, depot_code, pattern_label FROM sanchay_profile").fetchall()
+        profiles = conn.execute(
+            "SELECT pl_number, depot_code, pattern_label, level_shift_detected, level_shift_pct FROM sanchay_profile"
+        ).fetchall()
         if pairs_limit is not None:
             profiles = profiles[:pairs_limit]
+        level_shift_factor_by_key = {
+            (r["pl_number"], r["depot_code"]): 1.0 + r["level_shift_pct"] for r in profiles if r["level_shift_detected"]
+        }
 
         items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
         monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
@@ -227,11 +244,12 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
             band = confidence_band(pair_accuracy, label)
             sd_daily = sd_daily_from_residuals(backtest_rows)
 
+            shift_factor = level_shift_factor_by_key.get(key, 1.0)
             for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):
                 conn.execute(
                     "INSERT OR REPLACE INTO sanchay_forecast (pl_number, depot_code, month, model, q10, q50, q90, confidence_band, is_fallback) "
                     "VALUES (?,?,?,?,?,?,?,?,?)",
-                    (key[0], key[1], month.isoformat(), result.model, q10, q50, q90, band, int(is_fallback)),
+                    (key[0], key[1], month.isoformat(), result.model, q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, band, int(is_fallback)),
                 )
             conn.execute(
                 "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily) VALUES (?,?,?)",
@@ -251,70 +269,115 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
 
 @step("stock_policy")
 def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
-    """Board 3's numbers (S5.01-S5.11) per pair - daily_rate,
-    days_of_cover, safety_stock, reorder_point, aac_proposed,
-    dues_on_time - and the exception flag/tags (S5.10), persisted to
-    sanchay_stock_policy. Reads the forecaster step's own output
-    (sanchay_forecast, sanchay_demand_stats), so it must run after it."""
+    """Board 3's own numbers (S5.01-S5.11) per pair - daily_rate,
+    safety_stock, reorder_point, aac_proposed - from the forecast,
+    Purti's lead time, and policy.json. Reads the forecaster step's own
+    output (sanchay_forecast, sanchay_demand_stats), so it must run
+    after it. Days of cover, exceptions and donor surplus are
+    `cover_monitor`'s own job, not this step's (Board 3 names them as
+    two separate steps)."""
     data_path = Path(data_dir)
-    as_of_date = dt.date.fromisoformat(as_of)
     with (data_path / "policy.json").open() as f:
         policy = json.load(f)
 
     po_rows = load_po_lead_times(data_path)
     vendor_groups = load_vendor_groups(data_path)
+    latest_po_vendor = latest_po_vendor_by_pair(data_path)
 
     conn = get_connection()
     try:
         items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        vendor_lead_time_index = build_vendor_lead_time_index(po_rows, items_by_pl)
         lead_time_index = build_lead_time_index(po_rows, vendor_groups, items_by_pl)
-
-        on_hand_by_key = {(r["pl_number"], r["depot_code"]): r["on_hand"] for r in conn.execute("SELECT pl_number, depot_code, on_hand FROM sanchay_stock_today")}
         sd_daily_by_key = {(r["pl_number"], r["depot_code"]): r["sd_daily"] for r in conn.execute("SELECT pl_number, depot_code, sd_daily FROM sanchay_demand_stats")}
-
-        open_orders_by_key: dict[tuple[str, str], list[dict]] = {}
-        for r in conn.execute("SELECT pl_number, depot_code, promised_on, qty FROM sanchay_orders WHERE status = 'open'"):
-            key = (r["pl_number"], r["depot_code"])
-            open_orders_by_key.setdefault(key, []).append({"promised_on": dt.date.fromisoformat(r["promised_on"]), "qty": r["qty"]})
 
         forecast_by_key: dict[tuple[str, str], list[tuple[dt.date, float, str]]] = {}
         for r in conn.execute("SELECT pl_number, depot_code, month, q50, confidence_band FROM sanchay_forecast ORDER BY month"):
             key = (r["pl_number"], r["depot_code"])
             forecast_by_key.setdefault(key, []).append((dt.date.fromisoformat(r["month"]), r["q50"], r["confidence_band"]))
 
-        # Pass 1: every per-pair number except transfer_possible, which
-        # needs every pair's own surplus known first.
-        base = {}
+        pairs = 0
         for key, horizon in forecast_by_key.items():
-            pl, depot = key
+            pl = key[0]
             item = items_by_pl.get(pl)
             if item is None or not horizon:
                 continue
             next_month_q50 = horizon[0][1]
             next_12_q50 = [v for _, v, _ in horizon[:12]]
-            confidence = horizon[0][2]
-            on_hand = on_hand_by_key.get(key, 0.0)
             sd_daily = sd_daily_by_key.get(key, 0.0)
 
             rate = daily_rate(next_month_q50)
-            lt = lead_time_for_pair(item["vendor_group"], item["family"], lead_time_index)
+            vendor_name = latest_po_vendor.get(key, "")
+            lt = lead_time_for_pair(vendor_name, item["vendor_group"], item["family"], vendor_lead_time_index, lead_time_index)
             z = z_for_criticality(item["criticality"], policy)
             stock_safety = safety_stock(z, lt["mean_days"], sd_daily, rate, lt["sd_days"])
             max_cover = max_cover_days_for_criticality(item["criticality"], policy)
             rop = reorder_point(rate, lt["mean_days"], stock_safety, max_cover)
             aac = aac_proposed(next_12_q50, item["pack_size"])
-            cover = days_of_cover(on_hand, rate)
-            window_days = lt["mean_days"] + review_days_for_criticality(item["criticality"], policy)
-            dues = dues_on_time(open_orders_by_key.get(key, []), as_of_date, window_days, lt["late_share"])
-            exc = is_exception(on_hand, dues, rop)
-            surplus = surplus_at_donor(on_hand, rop, rate, cover)
 
+            conn.execute(
+                "INSERT OR REPLACE INTO sanchay_stock_policy (pl_number, depot_code, daily_rate, days_of_cover, "
+                "lead_time_days, sd_lead_time_days, lead_time_source, late_share, sd_daily, safety_stock, reorder_point, "
+                "aac_proposed, on_hand, dues_on_time, is_exception, exception_tags, surplus_at_donor) "
+                "VALUES (?,?,?,0,?,?,?,?,?,?,?,?,0,0,0,'',0)",
+                (
+                    key[0], key[1], rate, lt["mean_days"], lt["sd_days"],
+                    lt["source"], lt["late_share"], sd_daily, stock_safety, rop, aac,
+                ),
+            )
+            pairs += 1
+        conn.commit()
+    finally:
+        conn.close()
+
+    ctx.log("stock policy computed", pairs=pairs)
+    return {"pairs": pairs}
+
+
+@step("cover_monitor")
+def cover_monitor(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
+    """Days of cover, exceptions and donor surplus (Board 3 S5.10) per
+    pair, from stock_policy's own output plus current stock and open
+    orders - must run after `stock_policy`."""
+    data_path = Path(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of)
+    with (data_path / "policy.json").open() as f:
+        policy = json.load(f)
+
+    conn = get_connection()
+    try:
+        policy_by_key = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")}
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        forecast_confidence_by_key = {
+            (r["pl_number"], r["depot_code"]): r["confidence_band"]
+            for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, confidence_band FROM sanchay_forecast GROUP BY pl_number, depot_code")
+        }
+        on_hand_by_key = {(r["pl_number"], r["depot_code"]): r["on_hand"] for r in conn.execute("SELECT pl_number, depot_code, on_hand FROM sanchay_stock_today")}
+
+        open_orders_by_key: dict[tuple[str, str], list[dict]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, promised_on, qty FROM sanchay_orders WHERE status = 'open'"):
+            key = (r["pl_number"], r["depot_code"])
+            open_orders_by_key.setdefault(key, []).append({"promised_on": dt.date.fromisoformat(r["promised_on"]), "qty": r["qty"]})
+
+        # Pass 1: every per-pair number except transfer_possible, which
+        # needs every pair's own surplus known first.
+        base = {}
+        for key, row in policy_by_key.items():
+            pl, depot = key
+            item = items_by_pl.get(pl)
+            if item is None:
+                continue
+            rate = row["daily_rate"]
+            on_hand = on_hand_by_key.get(key, 0.0)
+            cover = days_of_cover(on_hand, rate)
+            window_days = row["lead_time_days"] + review_days_for_criticality(item["criticality"], policy)
+            dues = dues_on_time(open_orders_by_key.get(key, []), as_of_date, window_days, row["late_share"])
+            exc = is_exception(on_hand, dues, row["reorder_point"])
+            surplus = surplus_at_donor(on_hand, row["reorder_point"], rate, cover)
             base[key] = {
-                "pl": pl, "depot": depot, "daily_rate": rate, "days_of_cover": cover, "lead_time_days": lt["mean_days"],
-                "sd_lead_time_days": lt["sd_days"], "lead_time_source": lt["source"], "sd_daily": sd_daily,
-                "safety_stock": stock_safety, "reorder_point": rop, "aac_proposed": aac, "on_hand": on_hand,
-                "dues_on_time": dues, "is_exception": exc, "surplus": surplus,
-                "criticality": item["criticality"], "confidence_band": confidence,
+                "pl": pl, "depot": depot, "on_hand": on_hand, "cover": cover, "dues": dues, "is_exception": exc,
+                "surplus": surplus, "criticality": item["criticality"],
+                "confidence_band": forecast_confidence_by_key.get(key, "High"),
             }
 
         surplus_by_pl: dict[str, list[tuple[str, float]]] = {}
@@ -325,23 +388,18 @@ def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
         exception_count = 0
         for key, row in base.items():
             transfer_possible = any(depot != row["depot"] for depot, _ in surplus_by_pl.get(row["pl"], []))
-            tags = exception_tags(row["days_of_cover"], row["criticality"], row["dues_on_time"], transfer_possible, row["confidence_band"]) if row["is_exception"] else []
+            tags = exception_tags(row["cover"], row["criticality"], row["dues"], transfer_possible, row["confidence_band"]) if row["is_exception"] else []
             exception_count += int(row["is_exception"])
             conn.execute(
-                "INSERT OR REPLACE INTO sanchay_stock_policy (pl_number, depot_code, daily_rate, days_of_cover, "
-                "lead_time_days, sd_lead_time_days, lead_time_source, sd_daily, safety_stock, reorder_point, "
-                "aac_proposed, on_hand, dues_on_time, is_exception, exception_tags, surplus_at_donor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    key[0], key[1], row["daily_rate"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"],
-                    row["lead_time_source"], row["sd_daily"], row["safety_stock"], row["reorder_point"], row["aac_proposed"],
-                    row["on_hand"], row["dues_on_time"], int(row["is_exception"]), ",".join(tags), row["surplus"],
-                ),
+                "UPDATE sanchay_stock_policy SET days_of_cover = ?, on_hand = ?, dues_on_time = ?, "
+                "is_exception = ?, exception_tags = ?, surplus_at_donor = ? WHERE pl_number = ? AND depot_code = ?",
+                (row["cover"], row["on_hand"], row["dues"], int(row["is_exception"]), ",".join(tags), row["surplus"], key[0], key[1]),
             )
         conn.commit()
     finally:
         conn.close()
 
-    ctx.log("stock policy computed", pairs=len(base), exceptions=exception_count)
+    ctx.log("cover monitored", pairs=len(base), exceptions=exception_count)
     return {"pairs": len(base), "exceptions": exception_count}
 
 
@@ -394,7 +452,7 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
             transfer, donor_depot = 0.0, None
             if donor_candidates:
                 donor_depot, donor_surplus = max(donor_candidates, key=lambda pair: pair[1])
-                transfer = transfer_qty(donor_surplus, max(need, 0.0))
+                transfer = transfer_qty(donor_surplus, max(need, 0.0), item["pack_size"])
 
             options = build_options(transfer, demand, item["unit_rate_rs"], item["pack_size"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"])
             reasons = build_reasons(pl, depot, row["on_hand"], row["daily_rate"], row["lead_time_days"], row["lead_time_source"], row["dues_on_time"])
@@ -427,15 +485,14 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
     return {"proposals": len(proposal_ids)}
 
 
-# S5.15's two workflows. Board 3 names `stock_policy`, `cover_monitor`,
-# `recoupment_planner` as three steps; this build's `stock_policy`
-# computes the numbers AND flags exceptions in the same per-pair pass
-# (a second pass over the same rows would just re-read what the first
-# one already has in memory) - logged as a deliberate merge in
-# DECISIONS.md, not a missing step.
-weekly_run = Workflow([data_intake, demand_profiler, forecaster, stock_policy, recoupment_planner], kind="weekly_run")
+# S5.15/S5R.05's two workflows, the real 6-step chain (board 3 names
+# stock_policy, cover_monitor, recoupment_planner as three separate
+# steps, matching the weekly-run screen's 6 step cards).
+weekly_run = Workflow(
+    [data_intake, demand_profiler, forecaster, stock_policy, cover_monitor, recoupment_planner], kind="weekly_run",
+)
 
-# Reuses the last weekly run's own forecast (sanchay_forecast isn't
-# touched here) - only stock/orders are refreshed before re-checking
-# cover and re-planning.
-nightly_cover_check = Workflow([data_intake, stock_policy, recoupment_planner], kind="nightly_cover_check")
+# Reuses the last weekly run's own forecast and stock_policy numbers
+# (neither is touched here) - only stock/orders are refreshed before
+# re-checking cover and re-planning.
+nightly_cover_check = Workflow([data_intake, cover_monitor, recoupment_planner], kind="nightly_cover_check")

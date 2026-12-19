@@ -1,15 +1,13 @@
 # Progress / resume point
 
-**Stage 5 is done, not yet merged. All of S5.01-S5.17 complete on
-`sanchay/stage-05` (31 commits): every Board 3 number formula, Purti's
-lead-time join, Sankalp's 3 options, decide/undo/comment with a
-hash-chained audit trail, the `stock_policy` + `recoupment_planner`
-steps, both workflows, and a full 2,840-pair run proving pause ->
-approve -> resume -> done with `audit/verify` green throughout (373
-real exceptions, PR-0412 drafted for the hero). See STAGE-05.md and
-DECISIONS.md for every logged deviation. Current task: open a PR for
-`sanchay/stage-05` into `sanchay/integration`, merge it, then branch
-`sanchay/stage-06` for the API views.**
+**Stage 5 merged (PR #12). The real handoff board images then arrived
+and S5R (fixing Stage 5 against them) is underway on
+`sanchay/stage-05r`: S5R.00 (boards committed, SPEC.md repointed,
+differences logged) and S5R.01 (the generator's own true-parameter
+14-exception check, now enforced in generate.py) are done. Current
+task: S5R.02 - fix Purti to key by vendor (latest PO) + family with a
+3-tier fallback, explain 373 (Sanchay's modeled exception count) vs.
+14 (the true-parameter count) in STAGE-05.md.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -135,6 +133,103 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   transfer-plus-demand proposal) as the "done when" proof. Stage 6
   (API) remains entirely unstarted after that - per the scale note
   below, this is still a multi-session build.
+- 2026-12-19 (cont.): Stage 5 built and merged (PR #12) on the belief
+  that no board images existed - real images then arrived
+  (`docs/sanchay/handoff/board-0N-*.png`), superseding the earlier
+  text-reproduction SPEC.md was built from. Started S5R (fix Stage 5
+  against the real boards) on `sanchay/stage-05r`. S5R.00: committed
+  all six boards, repointed SPEC.md, logged every build-vs-board
+  difference in DECISIONS.md (cover_monitor is a real separate step,
+  Purti keyed by vendor not vendor_group, the generator needs its own
+  true-parameter exception check, the hero's planted donor is WD-D not
+  whatever the full run picked, transfer_qty rounds down/demand_qty up,
+  Sankalp's "demand only" must price the full net_need). S5R.01: built
+  `genlib/true_exceptions.py` - computes exceptions from the
+  generator's own TRUE demand rate and TRUE vendor lead time (never
+  through Sanchay), and calibrates `imms_stock_today.csv` so exactly
+  14 pairs trip it (3 under 30 days / 5 safety / 4 transfer possible /
+  2 low confidence), enforced as a hard failure in `generate.py`. Took
+  several iterations to get right - the real structural finding: many
+  long-lead-time/high-safety-stock items' own reorder point already
+  implies more than 120 days of cover, so "no real donor anywhere" and
+  "safety-only" categories aren't freely choosable from any item, only
+  ones whose reorder point stays under ~110 days everywhere they're
+  stocked. 1 commit (379 lines - logged as a deliberate exception to
+  the 150-line guideline, the calibration and its own verification
+  function are too tightly coupled to split), pushed; full suite ->
+  226 passed; `ruff check .` clean.
+- S5R.02: fixed `purti.py` to key by the pair's latest-PO vendor +
+  family (tier 1), falling back to vendor_group+family (tier 2), then
+  a fixed figure (tier 3). Re-ran the full pipeline: 373 -> 295
+  exceptions. Explained the remaining 295-vs-14 gap with a hero-based
+  table in STAGE-05.md - the hero's own forecast rate is ~25% low
+  against the true rate, large enough on its own to flip `is_exception`
+  from True to False for that pair, foreshadowing S5R.06.
+- S5R.03: diagnosed why the full run's donor isn't the board-planted
+  WD-D. Not a bug - `surplus_at_donor` requires both `cover > 120`
+  days and `on_hand > reorder_point + 30 days of rate`; WD-D clears
+  the first but fails the second (its own high `sd_daily` pushes its
+  reorder point above its on_hand). Among the real donors (WD-E,
+  WD-G, WD-K), WD-G has the largest surplus and wins
+  `recoupment_planner`'s `max()` tie-break. Logged in STAGE-05.md and
+  DECISIONS.md; `DONOR_PAIRS`' WD-D planting left unchanged (fixing it
+  is a generator-planting change, out of S5R's scope).
+- S5R.04: `transfer_qty` now rounds down to pack size (`math.floor`);
+  Sankalp's "transfer + demand" `cost_now` now includes
+  `estimate_transfer_cost` (5% of transfer value) on top of the
+  remaining demand cost; confirmed "demand only" already sized to the
+  full `net_need`. Hand-worked hero test: transfer+demand = Rs
+  211,050, demand only = Rs 402,000.
+- S5R.05: split `cover_monitor` back out as its own step, per Board
+  3's 6-step chain. `stock_policy` now only persists the numbers
+  (daily_rate, lead time, `late_share`, safety_stock, reorder_point,
+  aac_proposed); the new `cover_monitor` step computes days_of_cover,
+  dues_on_time, is_exception, exception_tags, surplus_at_donor from
+  those plus stock_today/orders. `weekly_run` is now the full 6-step
+  chain; `nightly_cover_check` = `[data_intake, cover_monitor,
+  recoupment_planner]`. Full suite: 234 passed.
+- Next: S5R.06 - feed the detected level shift (+21% six weeks back)
+  into the hero's forecast; report forecast and days of cover before
+  vs. after. Then S5R.07 (fix Steady's split-conformal range coverage,
+  51% -> target 78-84%), S5R.08 (delete var/, full weekly_run, record
+  exceptions/PR-0412/run time in STAGE-05.md, open and merge PR
+  `sanchay/stage-05r` -> `sanchay/integration`, continue to Stage 6).
+  S5R.09 (switch the generator to pure Poisson) is conditional on the
+  user adding "GENERATOR: POISSON APPROVED" and was not triggered
+  this round.
+- S5R.06: `forecaster` now reads `sanchay_profile`'s
+  `level_shift_detected`/`level_shift_pct` per pair and scales that
+  pair's q10/q50/q90 by `(1 + level_shift_pct)` before persisting -
+  the detected shift feeds the forecast instead of sitting unused.
+  Hero: forecast 1,110/mo -> 1,338/mo (Board 1 wants ~1,450), days of
+  cover 22.2 -> 18.4, `is_exception` False -> True, now agreeing with
+  the true-parameter oracle. Full suite: 234 passed.
+- S5R.07: found and fixed two real bugs in `confidence.py`'s
+  split-conformal range, not a tuning change - (1) naive
+  linearly-interpolated percentiles instead of the finite-sample-
+  corrected rank `conformal_margin` (same file) already used, (2)
+  `SPLIT_CONFORMAL_MIN_TRAIN` (24) starving the earliest outer-backtest
+  origins' inner calibration call down to 0-11 residuals instead of
+  12, lowered to 12. Re-measured (160-pair sample): Steady 51.3% ->
+  77.0% (back to its pre-regression 76.7%), Lumpy 70.0% -> 88.7%,
+  Seasonal 55.1%/62.2% -> 72.7%, against Board 4's 78-84% target.
+  Steady now within 1 point of the band; Lumpy/Seasonal left as
+  honest side effects, not tuned further. Full suite: 234 passed.
+- S5R.08: deleted `var/`, ran the full 6-step `weekly_run` on all
+  2,840 pairs (17.0 minutes, mostly `forecaster`'s model fitting).
+  Ended `paused` (the correct, designed state - `recoupment_planner`
+  pauses for a stores officer's `needs_you` consent after drafting
+  every proposal, same gate the deleted 373 decisions had been
+  through). 345 exceptions (not comparable to the oracle's 14 - that
+  checks the generator against itself, not Sanchay's pipeline against
+  2,840 pairs of real noise); breakdown by tag in STAGE-05.md. Hero's
+  PR-0412: transfer 300 from WD-G, demand_qty 0 (net_need 316.6 is
+  below policy's 10%-of-AAC "worth raising" floor once the transfer
+  covers it - a different, legitimate case from S5R.04's own
+  hand-worked illustrative test, not a regression - explained in
+  STAGE-05.md). This closes S5R - next: open and merge PR
+  `sanchay/stage-05r` -> `sanchay/integration`, then continue to
+  Stage 6.
 
 ## Known scale note
 

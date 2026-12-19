@@ -1,4 +1,11 @@
-from wayam_sanchay.planner import build_options, build_reasons, days_without_stock, estimate_cost_now, estimate_wagons_held_up
+from wayam_sanchay.planner import (
+    build_options,
+    build_reasons,
+    days_without_stock,
+    estimate_cost_now,
+    estimate_transfer_cost,
+    estimate_wagons_held_up,
+)
 
 
 def test_estimate_cost_now_hand_worked():
@@ -66,3 +73,27 @@ def test_build_reasons_labels_the_fallback_lead_time_source():
     reasons = build_reasons("PL1", "D", on_hand=100.0, daily_rate_value=5.0, lead_time_days=45.0, lead_time_source="fallback", dues_on_time_value=0.0)
     purti_reason = next(r for r in reasons if r["source"].startswith("Purti"))
     assert purti_reason["source"] == "Purti (fallback)"
+
+
+def test_estimate_transfer_cost_hand_worked():
+    """500 units at Rs 402 (the hero's own unit rate), 5% logistics
+    share: 500*402*0.05 = 10,050."""
+    assert estimate_transfer_cost(transfer_qty=500.0, unit_rate_rs=402.0) == 10050.0
+
+
+def test_build_options_hero_hand_worked_costs():
+    """Hero item: unit_rate_rs=402, pack_size=25. transfer_qty=500,
+    demand_qty=1000 (the full net_need, not reduced by the transfer):
+    - "transfer + demand": remaining = 1000-500=500 -> cost =
+      transfer cost (500*402*0.05=10,050) + demand cost (500*402=
+      201,000) = 211,050.
+    - "demand only": the FULL 1000 units -> cost = 1000*402=402,000,
+      strictly greater than 0 and greater than the blended option."""
+    options = build_options(
+        transfer_qty=500.0, demand_qty=1000.0, unit_rate_rs=402.0, pack_size=25,
+        cover=10.0, lead_time_days=80.0, sd_lead_time_days=10.0,
+    )
+    by_label = {o.label: o for o in options}
+    assert by_label["transfer + demand"].cost_now == 211050.0
+    assert by_label["demand only"].cost_now == 402000.0
+    assert by_label["demand only"].cost_now > 0

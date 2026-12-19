@@ -7,7 +7,14 @@ import math
 from collections.abc import Callable
 
 SPLIT_CONFORMAL_ORIGINS = 12
-SPLIT_CONFORMAL_MIN_TRAIN = 24
+# 12, not 24 (S5R.07): the outer accuracy backtest's own MIN_TRAIN_MONTHS
+# (24) already guards the series length this calibration call ever
+# receives, so requiring another 24 months *inside* it only starved the
+# earliest outer-backtest origins of residuals (origin 24's inner call
+# got 0, origin 25 got 1, ... - never the full 12 until origin 36).
+# Those near-empty calibration sets produced near-zero-width bands,
+# driving measured coverage far below the 80% nominal target.
+SPLIT_CONFORMAL_MIN_TRAIN = 12
 
 CONFIDENCE_HIGH_ACCURACY = 0.80
 CONFIDENCE_MEDIUM_ACCURACY = 0.60
@@ -51,29 +58,35 @@ def backtest_residuals(
     return residuals
 
 
-def _percentile(sorted_values: list[float], fraction: float) -> float:
-    if not sorted_values:
+def _conformal_quantile(sorted_values: list[float], fraction: float) -> float:
+    """Split-conformal order-statistic quantile (the same rank formula
+    as `conformal_margin`: ceil(fraction * (n+1)) - 1, not naive
+    percentile interpolation). With only ~12 backtest residuals to
+    calibrate from, interpolated percentiles are a biased-narrow
+    estimate of the true 10th/90th percentile (S5R.07: measured
+    coverage of 51% against an 80% target) - the +1 in the rank
+    formula is exactly the finite-sample correction split-conformal
+    prediction needs for its coverage guarantee to hold at small n."""
+    n = len(sorted_values)
+    if n == 0:
         return 0.0
-    rank = fraction * (len(sorted_values) - 1)
-    lo, hi = math.floor(rank), math.ceil(rank)
-    if lo == hi:
-        return sorted_values[lo]
-    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (rank - lo)
+    rank = math.ceil(fraction * (n + 1)) - 1
+    return sorted_values[min(max(rank, 0), n - 1)]
 
 
 def split_conformal_range(residuals: list[float], point: float, months_ahead: int) -> tuple[float, float]:
-    """[q10, q90] = point + the 10th/90th percentile of backtest
-    residuals, scaled by sqrt(months_ahead) (Board 4: uncertainty grows
-    with the square root of the horizon, same as a random walk's
-    variance). Floored at 0 and ordered even if `point` itself is
-    outside the band (a model forecasting far from its own past
-    errors' range shouldn't produce q10 > q50 or q90 < q50)."""
+    """[q10, q90] = point + the 10th/90th split-conformal quantile of
+    backtest residuals, scaled by sqrt(months_ahead) (Board 4:
+    uncertainty grows with the square root of the horizon, same as a
+    random walk's variance). Floored at 0 and ordered even if `point`
+    itself is outside the band (a model forecasting far from its own
+    past errors' range shouldn't produce q10 > q50 or q90 < q50)."""
     if not residuals:
         return point, point
     ordered = sorted(residuals)
     scale = math.sqrt(max(months_ahead, 1))
-    lo = point + _percentile(ordered, 0.10) * scale
-    hi = point + _percentile(ordered, 0.90) * scale
+    lo = point + _conformal_quantile(ordered, 0.10) * scale
+    hi = point + _conformal_quantile(ordered, 0.90) * scale
     lo, hi = min(lo, point), max(hi, point)
     return max(0.0, lo), max(0.0, hi)
 
