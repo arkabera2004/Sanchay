@@ -59,6 +59,38 @@ class WhatChangedThisWeek(BaseModel):
     low_confidence_count: int
 
 
+class ExceptionRow(BaseModel):
+    proposal_id: int | None
+    pl_number: str
+    description: str
+    depot_code: str
+    days_left: float
+    on_hand: float
+    reorder_point: float
+    forecast_next_month: float
+    open_order_date: str | None
+    open_order_status: Literal["none", "on_time", "late"]
+    open_order_late_days: int | None
+    why: str
+    tags: list[str]
+
+
+class ExceptionsSummary(BaseModel):
+    under_30_days: int
+    safety: int
+    transfer_possible: int
+    waiting_on_order: int
+    low_confidence: int
+
+
+class ExceptionsOut(BaseModel):
+    total: int
+    summary: ExceptionsSummary
+    page: int
+    page_size: int
+    rows: list[ExceptionRow]
+
+
 class HomeOut(BaseModel):
     week_of: str | None
     items_checked: int

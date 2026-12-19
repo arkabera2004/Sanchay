@@ -464,3 +464,14 @@ the actual boards say:
    formula box). Logged, not changed - S5R.09 (the Poisson switch) is
    conditional on the user adding "GENERATOR: POISSON APPROVED," which
    was not present this round.
+8. **`GET /sanchay/exceptions`'s `why` column is a sourced reason
+   sentence, not the mock's pattern-specific narrative** (e.g. "Issues
+   up 22% in six weeks", "Overhaul schedule adds 40 wagons"). Those
+   sentences need per-pattern diagnostic rules (demand-spike detection,
+   fleet/overhaul correlation, lumpy-spike detection) that don't exist
+   anywhere in the codebase - building them would be new analysis
+   logic, not a view over existing tables. `get_exceptions()`
+   (`wayam_sanchay/api.py`) instead reuses the first sourced reason
+   already drafted for the pair's proposal (iMMS/UDM/Purti/IREPS, from
+   `build_reasons()`). Revisit if/when Bodham (S6.16) or a dedicated
+   diagnostics step is built to generate the richer narrative.

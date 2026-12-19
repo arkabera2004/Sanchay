@@ -14,6 +14,9 @@ from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
     DecideFirstItem,
     DepotCount,
+    ExceptionRow,
+    ExceptionsOut,
+    ExceptionsSummary,
     HomeOut,
     RunCreateRequest,
     RunOut,
@@ -240,3 +243,94 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR) -> HomeOut:
         ),
         exceptions_by_depot=[DepotCount(depot_code=d, count=c) for d, c in sorted(by_depot.items(), key=lambda kv: -kv[1])],
     )
+
+
+_TAB_FILTERS = {
+    "all": lambda tags: True,
+    "safety": lambda tags: "safety" in tags,
+    "transfer_possible": lambda tags: "transfer possible" in tags,
+    "waiting_on_order": lambda tags: "waiting on order" in tags,
+}
+
+
+@router.get("/exceptions")
+def get_exceptions(
+    workspace: str,
+    data_dir: str = DEFAULT_DATA_DIR,
+    tab: Literal["all", "safety", "transfer_possible", "waiting_on_order"] = "all",
+    depot: str | None = None,
+    page: int = 1,
+    page_size: int = 20,
+) -> ExceptionsOut:
+    """Summary chips + rows below reorder point, sorted by days left
+    (Board 3 S6.04 · screen 02). `why` is the first sourced reason
+    already drafted for this pair's proposal (iMMS/UDM/Purti/IREPS) -
+    not the richer pattern-specific narrative the mock screen shows,
+    which would need new diagnostic rules this stage doesn't build
+    (logged in DECISIONS.md)."""
+    as_of = _latest_run_as_of(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of) if as_of else None
+
+    conn = get_connection()
+    try:
+        exceptions = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy WHERE is_exception = 1")]
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        proposals_by_pair = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal")}
+        next_month_by_key: dict[tuple[str, str], float] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, q50 FROM sanchay_forecast GROUP BY pl_number, depot_code"):
+            next_month_by_key[(r["pl_number"], r["depot_code"])] = r["q50"]
+        orders_by_key: dict[tuple[str, str], list[dict]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, promised_on, qty FROM sanchay_orders WHERE status = 'open'"):
+            orders_by_key.setdefault((r["pl_number"], r["depot_code"]), []).append(dict(r))
+        reasons_by_proposal: dict[int, str] = {}
+        for r in conn.execute("SELECT proposal_id, MIN(rowid) AS rid, text FROM sanchay_proposal_reason GROUP BY proposal_id"):
+            reasons_by_proposal[r["proposal_id"]] = r["text"]
+    finally:
+        conn.close()
+
+    summary = ExceptionsSummary(
+        under_30_days=sum(1 for r in exceptions if "under 30 days" in (r["exception_tags"] or "")),
+        safety=sum(1 for r in exceptions if "safety" in (r["exception_tags"] or "")),
+        transfer_possible=sum(1 for r in exceptions if "transfer possible" in (r["exception_tags"] or "")),
+        waiting_on_order=sum(1 for r in exceptions if "waiting on order" in (r["exception_tags"] or "")),
+        low_confidence=sum(1 for r in exceptions if "low confidence" in (r["exception_tags"] or "")),
+    )
+
+    rows = []
+    tab_filter = _TAB_FILTERS[tab]
+    for row in exceptions:
+        tags = (row["exception_tags"] or "").split(",")
+        if not tab_filter(tags):
+            continue
+        if depot and row["depot_code"] != depot:
+            continue
+
+        key = (row["pl_number"], row["depot_code"])
+        item = items_by_pl.get(row["pl_number"], {})
+        proposal = proposals_by_pair.get(key)
+        open_orders = sorted(orders_by_key.get(key, []), key=lambda o: o["promised_on"])
+        open_order_date, open_order_status, late_days = None, "none", None
+        if open_orders:
+            earliest = open_orders[0]
+            open_order_date = earliest["promised_on"]
+            if as_of_date is not None:
+                promised = dt.date.fromisoformat(earliest["promised_on"])
+                if promised <= as_of_date:
+                    open_order_status, late_days = "late", (as_of_date - promised).days
+                else:
+                    open_order_status = "on_time"
+
+        rows.append(ExceptionRow(
+            proposal_id=proposal["id"] if proposal else None,
+            pl_number=row["pl_number"], description=item.get("description", ""), depot_code=row["depot_code"],
+            days_left=row["days_of_cover"], on_hand=row["on_hand"], reorder_point=row["reorder_point"],
+            forecast_next_month=next_month_by_key.get(key, 0.0),
+            open_order_date=open_order_date, open_order_status=open_order_status, open_order_late_days=late_days,
+            why=reasons_by_proposal.get(proposal["id"], "") if proposal else "",
+            tags=[_TAG_LABELS.get(t, t) for t in tags if t],
+        ))
+
+    rows.sort(key=lambda r: r.days_left)
+    total = len(rows)
+    start = (page - 1) * page_size
+    return ExceptionsOut(total=total, summary=summary, page=page, page_size=page_size, rows=rows[start:start + page_size])
