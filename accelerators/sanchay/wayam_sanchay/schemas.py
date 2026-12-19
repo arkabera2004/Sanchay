@@ -91,6 +91,29 @@ class ExceptionsOut(BaseModel):
     rows: list[ExceptionRow]
 
 
+class ItemRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    pattern: str
+    criticality: str
+    forecast_next_month: float
+    sparkline: list[float]
+    aac_on_record: float | None
+    proposed_aac: float
+    aac_change_pct: float | None
+    safety_stock: float
+    days_of_cover: float
+    confidence_band: str
+
+
+class ItemsOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[ItemRow]
+
+
 class HomeOut(BaseModel):
     week_of: str | None
     items_checked: int

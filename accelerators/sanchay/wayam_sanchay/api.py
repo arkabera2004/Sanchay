@@ -18,6 +18,8 @@ from wayam_sanchay.schemas import (
     ExceptionsOut,
     ExceptionsSummary,
     HomeOut,
+    ItemRow,
+    ItemsOut,
     RunCreateRequest,
     RunOut,
     SnapshotOut,
@@ -334,3 +336,76 @@ def get_exceptions(
     total = len(rows)
     start = (page - 1) * page_size
     return ExceptionsOut(total=total, summary=summary, page=page, page_size=page_size, rows=rows[start:start + page_size])
+
+
+@router.get("/items")
+def get_items(
+    workspace: str,
+    data_dir: str = DEFAULT_DATA_DIR,
+    q: str | None = None,
+    depot: str | None = None,
+    pattern: str | None = None,
+    criticality: str | None = None,
+    page: int = 1,
+    page_size: int = 10,
+    sort: str = "pl_number",
+) -> ItemsOut:
+    """Paged item/depot rows: forecast, AAC on record vs. proposed,
+    safety stock, cover, confidence, and a 12-month sparkline of
+    cleaned actuals (Board 3 S6.05 · screen 03). `q` matches a PL
+    number with or without its internal space."""
+    conn = get_connection()
+    try:
+        policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        item_depot_rows = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_item_depot")}
+        next_month_by_key: dict[tuple[str, str], float] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, q50 FROM sanchay_forecast GROUP BY pl_number, depot_code"):
+            next_month_by_key[(r["pl_number"], r["depot_code"])] = r["q50"]
+        confidence_by_key = {(r["pl_number"], r["depot_code"]): r["confidence_band"] for r in conn.execute(
+            "SELECT pl_number, depot_code, MIN(month) AS month, confidence_band FROM sanchay_forecast GROUP BY pl_number, depot_code"
+        )}
+        spark_by_key: dict[tuple[str, str], list[float]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month DESC"):
+            key = (r["pl_number"], r["depot_code"])
+            bucket = spark_by_key.setdefault(key, [])
+            if len(bucket) < 12:
+                bucket.append(r["qty_cleaned"])
+    finally:
+        conn.close()
+
+    needle = q.replace(" ", "").lower() if q else None
+    rows = []
+    for row in policy_rows:
+        pl, dep = row["pl_number"], row["depot_code"]
+        item = items_by_pl.get(pl, {})
+        item_depot = item_depot_rows.get((pl, dep), {})
+
+        if needle and needle not in pl.replace(" ", "").lower() and needle not in item.get("description", "").lower():
+            continue
+        if depot and dep != depot:
+            continue
+        if pattern and item_depot.get("pattern") != pattern:
+            continue
+        if criticality and item.get("criticality") != criticality:
+            continue
+
+        aac_on_record = item_depot.get("aac_on_record")
+        aac_change_pct = (row["aac_proposed"] - aac_on_record) / aac_on_record if aac_on_record else None
+        rows.append(ItemRow(
+            pl_number=pl, description=item.get("description", ""), depot_code=dep,
+            pattern=item_depot.get("pattern", ""), criticality=item.get("criticality", ""),
+            forecast_next_month=next_month_by_key.get((pl, dep), 0.0),
+            sparkline=list(reversed(spark_by_key.get((pl, dep), []))),
+            aac_on_record=aac_on_record, proposed_aac=row["aac_proposed"], aac_change_pct=aac_change_pct,
+            safety_stock=row["safety_stock"], days_of_cover=row["days_of_cover"],
+            confidence_band=confidence_by_key.get((pl, dep), "High"),
+        ))
+
+    reverse = sort.startswith("-")
+    sort_key = sort.lstrip("-")
+    rows.sort(key=lambda r: getattr(r, sort_key, r.pl_number), reverse=reverse)
+
+    total = len(rows)
+    start = (page - 1) * page_size
+    return ItemsOut(total=total, page=page, page_size=page_size, rows=rows[start:start + page_size])
