@@ -157,6 +157,93 @@ class ReviewedRequest(BaseModel):
     actor: str = Field(min_length=1)
 
 
+class ProposalOptionOut(BaseModel):
+    label: str
+    days_without_stock_low: float
+    days_without_stock_high: float
+    cost_now: float
+    wagons_held_up: int
+    risk: str
+    recommended: bool
+
+
+class ProposalReasonOut(BaseModel):
+    source: str
+    text: str
+    record_ref: str
+
+
+class ProposalCommentOut(BaseModel):
+    author: str
+    text: str
+    created_at: str
+
+
+class ProposalListRow(BaseModel):
+    id: int
+    pl_number: str
+    description: str
+    depot_code: str
+    status: str
+    transfer_qty: float
+    transfer_from_depot: str | None
+    demand_qty: float
+    created_at: str
+    decided_by: str | None
+    decided_at: str | None
+
+
+class ProposalsOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[ProposalListRow]
+
+
+class ProposalRightsOut(BaseModel):
+    can_decide: bool
+    can_comment: bool
+    reason: str
+
+
+class ProposalDetailOut(BaseModel):
+    id: int
+    pl_number: str
+    description: str
+    depot_code: str
+    status: str
+    created_at: str
+    decided_by: str | None
+    decided_at: str | None
+    decision_reason: str | None
+    transfer_qty: float
+    transfer_from_depot: str | None
+    demand_qty: float
+    options: list[ProposalOptionOut]
+    reasons: list[ProposalReasonOut]
+    comments: list[ProposalCommentOut]
+    rights: ProposalRightsOut
+
+
+class DecideRequest(BaseModel):
+    decision: Literal["approve", "change", "reject"]
+    transfer_qty: float | None = Field(default=None, ge=0)
+    demand_qty: float | None = Field(default=None, ge=0)
+    note: str = ""
+    reject_reason: str | None = None
+    checked: bool = False
+    actor: str = Field(min_length=1)
+
+
+class UndoRequest(BaseModel):
+    actor: str = Field(min_length=1)
+
+
+class CommentRequest(BaseModel):
+    author: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+
+
 class HomeOut(BaseModel):
     week_of: str | None
     items_checked: int

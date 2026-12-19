@@ -105,3 +105,12 @@ on New-pattern items' detail page. Building it means changing
 `forecast_new()`'s own return shape to expose the chosen `(key,
 similarity)` pairs and persisting them somewhere `get_item_detail()`
 can read - deferred; `get_item_detail()` omits this block for now.
+
+## Proposal endpoints don't enforce rights yet
+
+`GET /sanchay/proposals/{id}` reports a `rights` block, but
+`_proposal_rights()` (`wayam_sanchay/api.py`) is a placeholder that
+grants every caller `can_decide`/`can_comment` - S6.17 (rights via
+`X-Role`/`X-Depot`) comes after proposals in the task order. Revisit
+`decide()`/`comment()` to actually enforce the real dependency once
+S6.17 lands, not just report it.

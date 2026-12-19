@@ -10,10 +10,12 @@ from fastapi import APIRouter, HTTPException
 
 from core.api import list_runs
 from core.audit import write_audit
-from wayam_sanchay.decisions import decide_proposal
+from wayam_sanchay.decisions import add_comment, decide_proposal, undo_decision
 from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
+    CommentRequest,
     DecideFirstItem,
+    DecideRequest,
     DepotCount,
     ExceptionRow,
     ExceptionsOut,
@@ -22,12 +24,20 @@ from wayam_sanchay.schemas import (
     ItemDetailOut,
     ItemRow,
     ItemsOut,
+    ProposalCommentOut,
+    ProposalDetailOut,
+    ProposalListRow,
+    ProposalOptionOut,
+    ProposalReasonOut,
+    ProposalRightsOut,
+    ProposalsOut,
     ReviewedRequest,
     RunCreateRequest,
     RunOut,
     SeriesPoint,
     SnapshotOut,
     SourceFreshness,
+    UndoRequest,
     WhatChangedThisWeek,
 )
 from wayam_sanchay.store import get_connection
@@ -508,3 +518,117 @@ def mark_reviewed(pl: str, depot: str, body: ReviewedRequest) -> dict:
     if exists is None:
         raise HTTPException(status_code=404, detail=f"no stock policy for {pl}/{depot}")
     return write_audit(body.actor, "forecast_reviewed", "forecast", f"{pl}/{depot}", {})
+
+
+def _proposal_rights() -> ProposalRightsOut:
+    """Placeholder until S6.17 builds the real X-Role/X-Depot
+    dependency - every caller can decide/comment on every proposal for
+    now (logged in CONTRACT-GAPS.md)."""
+    return ProposalRightsOut(can_decide=True, can_comment=True, reason="rights not yet enforced (pending S6.17)")
+
+
+def _proposal_row(conn, proposal_id: int) -> dict:
+    row = conn.execute("SELECT * FROM sanchay_proposal WHERE id = ?", (proposal_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"no such proposal: {proposal_id}")
+    return dict(row)
+
+
+@router.get("/proposals")
+def list_proposals(workspace: str, status: str | None = None, page: int = 1, page_size: int = 20) -> ProposalsOut:
+    """List + detail (Board 3 S6.08 · screen 05/list)."""
+    conn = get_connection()
+    try:
+        items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
+        query = "SELECT * FROM sanchay_proposal"
+        params: tuple = ()
+        if status:
+            query += " WHERE status = ?"
+            params = (status,)
+        query += " ORDER BY id DESC"
+        rows = [dict(r) for r in conn.execute(query, params)]
+    finally:
+        conn.close()
+
+    total = len(rows)
+    start = (page - 1) * page_size
+    page_rows = rows[start:start + page_size]
+    return ProposalsOut(
+        total=total, page=page, page_size=page_size,
+        rows=[
+            ProposalListRow(
+                id=r["id"], pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], ""),
+                depot_code=r["depot_code"], status=r["status"], transfer_qty=r["transfer_qty"],
+                transfer_from_depot=r["transfer_from_depot"], demand_qty=r["demand_qty"], created_at=r["created_at"],
+                decided_by=r["decided_by"], decided_at=r["decided_at"],
+            )
+            for r in page_rows
+        ],
+    )
+
+
+@router.get("/proposals/{proposal_id}")
+def get_proposal(proposal_id: int) -> ProposalDetailOut:
+    conn = get_connection()
+    try:
+        row = _proposal_row(conn, proposal_id)
+        description = conn.execute("SELECT description FROM sanchay_items WHERE pl_number = ?", (row["pl_number"],)).fetchone()
+        options = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_option WHERE proposal_id = ?", (proposal_id,))]
+        reasons = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_reason WHERE proposal_id = ?", (proposal_id,))]
+        comments = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_comment WHERE proposal_id = ? ORDER BY created_at", (proposal_id,))]
+    finally:
+        conn.close()
+
+    return ProposalDetailOut(
+        id=row["id"], pl_number=row["pl_number"], description=description["description"] if description else "",
+        depot_code=row["depot_code"], status=row["status"], created_at=row["created_at"],
+        decided_by=row["decided_by"], decided_at=row["decided_at"], decision_reason=row["decision_reason"],
+        transfer_qty=row["transfer_qty"], transfer_from_depot=row["transfer_from_depot"], demand_qty=row["demand_qty"],
+        options=[ProposalOptionOut(label=o["label"], days_without_stock_low=o["days_without_stock_low"], days_without_stock_high=o["days_without_stock_high"], cost_now=o["cost_now"], wagons_held_up=o["wagons_held_up"], risk=o["risk"], recommended=bool(o["recommended"])) for o in options],
+        reasons=[ProposalReasonOut(source=r["source"], text=r["text"], record_ref=r["record_ref"]) for r in reasons],
+        comments=[ProposalCommentOut(author=c["author"], text=c["text"], created_at=c["created_at"]) for c in comments],
+        rights=_proposal_rights(),
+    )
+
+
+@router.post("/proposals/{proposal_id}/decide")
+def decide(proposal_id: int, body: DecideRequest) -> dict:
+    """approve/change/reject (Board 3 S6.09): a reject must carry a
+    reason; a quantity override ("change") must be a non-negative pack
+    multiple of the item's own pack_size."""
+    conn = get_connection()
+    try:
+        row = _proposal_row(conn, proposal_id)
+        item = conn.execute("SELECT pack_size FROM sanchay_items WHERE pl_number = ?", (row["pl_number"],)).fetchone()
+    finally:
+        conn.close()
+    pack_size = item["pack_size"] if item else 0
+
+    if body.decision == "reject" and not body.reject_reason:
+        raise HTTPException(status_code=422, detail="reject requires reject_reason")
+    for qty, name in ((body.transfer_qty, "transfer_qty"), (body.demand_qty, "demand_qty")):
+        if qty is not None and pack_size > 0 and qty % pack_size != 0:
+            raise HTTPException(status_code=422, detail=f"{name} must be a multiple of the item's pack size ({pack_size})")
+
+    reason = body.reject_reason if body.decision == "reject" else body.note
+    return decide_proposal(proposal_id, body.decision, reason, body.actor, transfer_qty=body.transfer_qty, demand_qty=body.demand_qty)
+
+
+@router.post("/proposals/{proposal_id}/undo")
+def undo(proposal_id: int, body: UndoRequest) -> dict:
+    """Only within 30 minutes, only by the same user (Board 3 S6.10)."""
+    try:
+        return undo_decision(proposal_id, body.actor)
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/proposals/{proposal_id}/comments")
+def comment(proposal_id: int, body: CommentRequest) -> dict:
+    """A view-only user may comment without deciding (Board 3 S6.11)."""
+    conn = get_connection()
+    try:
+        _proposal_row(conn, proposal_id)
+    finally:
+        conn.close()
+    return add_comment(proposal_id, body.author, body.text)
