@@ -131,6 +131,15 @@ def test_transfer_qty_floors_at_zero():
     assert transfer_qty(surplus=200.0, need_until_order_lands=-50.0) == 0.0
 
 
+def test_transfer_qty_rounds_down_to_pack_size():
+    """min(650, 420) = 420; floor(420/25)=16 packs -> 400."""
+    assert transfer_qty(surplus=650.0, need_until_order_lands=420.0, pack_size=25) == 400.0
+
+
+def test_transfer_qty_with_no_pack_size_is_unrounded():
+    assert transfer_qty(surplus=650.0, need_until_order_lands=420.0) == 420.0
+
+
 def test_expected_arrival_hand_worked():
     """promised Jan 1, late_share=0.5, buffer=14 -> +7 days -> Jan 8."""
     assert expected_arrival(dt.date(2026, 1, 1), late_share=0.5) == dt.date(2026, 1, 8)

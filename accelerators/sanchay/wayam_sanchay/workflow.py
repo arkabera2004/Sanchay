@@ -404,7 +404,7 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
             transfer, donor_depot = 0.0, None
             if donor_candidates:
                 donor_depot, donor_surplus = max(donor_candidates, key=lambda pair: pair[1])
-                transfer = transfer_qty(donor_surplus, max(need, 0.0))
+                transfer = transfer_qty(donor_surplus, max(need, 0.0), item["pack_size"])
 
             options = build_options(transfer, demand, item["unit_rate_rs"], item["pack_size"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"])
             reasons = build_reasons(pl, depot, row["on_hand"], row["daily_rate"], row["lead_time_days"], row["lead_time_source"], row["dues_on_time"])
