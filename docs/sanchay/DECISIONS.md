@@ -388,3 +388,18 @@ target to fix toward. `stock_policy` (S5.14) implements the formula
 (`on_hand + dues_on_time <= reorder_point`) and the five tags
 faithfully from Board 3's own text; whatever count a full run produces
 will be reported as a measured fact, not forced to 14.
+
+## S5.14-15: `stock_policy` does `cover_monitor`'s job too
+
+Board 3 names three steps - `stock_policy`, `cover_monitor`,
+`recoupment_planner` - implying `weekly_run` has 6 steps. This build's
+`stock_policy` computes every per-pair number (daily_rate through
+aac_proposed) *and* flags exceptions/tags/donor surplus in the same
+per-pair loop, since a second `cover_monitor` pass would just re-read
+rows `stock_policy` already holds in memory for no functional gain.
+`weekly_run` is therefore 5 steps (`data_intake`, `demand_profiler`,
+`forecaster`, `stock_policy`, `recoupment_planner`), not 6;
+`nightly_cover_check` is `data_intake` + `stock_policy` +
+`recoupment_planner`, reusing the prior run's own `sanchay_forecast`
+(untouched by `data_intake`, which only refreshes stock/orders/
+reference tables). A deliberate merge, not a missing step.

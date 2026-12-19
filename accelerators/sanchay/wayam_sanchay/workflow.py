@@ -9,7 +9,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
-from core import Ctx, step
+from core import Ctx, Workflow, step
 from wayam_sanchay.analysis import DataIntakeError, check_freshness, store_reference_tables
 from wayam_sanchay.backtest import accuracy as backtest_accuracy_score
 from wayam_sanchay.backtest import rolling_origin_forecasts
@@ -416,3 +416,17 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
     if proposal_ids:
         ctx.needs_you(type="consent", required_role="stores_officer", payload={"proposal_ids": proposal_ids})
     return {"proposals": len(proposal_ids)}
+
+
+# S5.15's two workflows. Board 3 names `stock_policy`, `cover_monitor`,
+# `recoupment_planner` as three steps; this build's `stock_policy`
+# computes the numbers AND flags exceptions in the same per-pair pass
+# (a second pass over the same rows would just re-read what the first
+# one already has in memory) - logged as a deliberate merge in
+# DECISIONS.md, not a missing step.
+weekly_run = Workflow([data_intake, demand_profiler, forecaster, stock_policy, recoupment_planner], kind="weekly_run")
+
+# Reuses the last weekly run's own forecast (sanchay_forecast isn't
+# touched here) - only stock/orders are refreshed before re-checking
+# cover and re-planning.
+nightly_cover_check = Workflow([data_intake, stock_policy, recoupment_planner], kind="nightly_cover_check")
