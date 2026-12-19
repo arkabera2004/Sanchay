@@ -11,6 +11,12 @@ import math
 
 DAYS_PER_MONTH = 30
 
+# Standard normal inverse CDF at each criticality's own service level
+# (policy.json: safety 99%, vital 97%, essential 95%, desirable 90%) -
+# a static table rather than adding scipy as a dependency for four
+# fixed lookups (Section 0.5's allowed stack doesn't list it).
+Z_BY_SERVICE_LEVEL = {0.99: 2.326, 0.97: 1.881, 0.95: 1.645, 0.90: 1.282}
+
 
 def daily_rate(next_month_forecast: float) -> float:
     """The next 30 days' expected issues, as a daily rate - the next
@@ -26,3 +32,16 @@ def days_of_cover(on_hand: float, rate: float) -> float:
     if rate <= 0:
         return math.inf
     return on_hand / rate
+
+
+def z_for_criticality(criticality: str, policy: dict) -> float:
+    """The service-level z-score policy.json's own service level maps
+    to for this criticality class."""
+    service_level = policy["service_level_by_criticality"][criticality]["value"]
+    return Z_BY_SERVICE_LEVEL[service_level]
+
+
+def safety_stock(z: float, lead_time_days: float, sd_daily: float, rate: float, sd_lead_time_days: float) -> float:
+    """z x sqrt(L x sd_daily^2 + daily_rate^2 x sd_L^2) - the standard
+    safety-stock formula under both demand and lead-time variability."""
+    return z * math.sqrt(lead_time_days * sd_daily**2 + rate**2 * sd_lead_time_days**2)
