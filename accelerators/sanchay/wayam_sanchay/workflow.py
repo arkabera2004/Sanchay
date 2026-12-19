@@ -19,19 +19,23 @@ from wayam_sanchay.forecasters.seasonal_categories import load_item_categories
 from wayam_sanchay.forecasters.seasonal_challenger import safe_forecast_with_challenger
 from wayam_sanchay.forecasters.seasonal_exog import load_fleet_holdings, load_overhaul_schedule
 from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, save_models, train_global_models
+from wayam_sanchay.planner import build_options, build_reasons
 from wayam_sanchay.policy import (
     aac_proposed,
     daily_rate,
     days_of_cover,
+    demand_qty,
     dues_on_time,
     exception_tags,
     is_exception,
     max_cover_days_for_criticality,
+    net_need,
     reorder_point,
     review_days_for_criticality,
     safety_stock,
     sd_daily_from_residuals,
     surplus_at_donor,
+    transfer_qty,
     z_for_criticality,
 )
 from wayam_sanchay.profiling import (
@@ -339,3 +343,76 @@ def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
     ctx.log("stock policy computed", pairs=len(base), exceptions=exception_count)
     return {"pairs": len(base), "exceptions": exception_count}
+
+
+@step("recoupment_planner")
+def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
+    """Drafts a recoupment proposal for every exception the stock_policy
+    step flagged (Board 3 S5.12-S5.13): net_need -> demand_qty, the
+    best real donor's surplus -> transfer_qty, Sankalp's 3 priced
+    options, and sourced reasons - then pauses the run for a stores
+    officer's decision (S5.14)."""
+    data_path = Path(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of)
+    with (data_path / "policy.json").open() as f:
+        policy = json.load(f)
+
+    conn = get_connection()
+    try:
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        policy_rows = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")}
+        exceptions = [row for row in policy_rows.values() if row["is_exception"]]
+
+        donors_by_pl: dict[str, list[tuple[str, float]]] = {}
+        for row in policy_rows.values():
+            if row["surplus_at_donor"] > 0:
+                donors_by_pl.setdefault(row["pl_number"], []).append((row["depot_code"], row["surplus_at_donor"]))
+
+        proposal_ids = []
+        for row in exceptions:
+            pl, depot = row["pl_number"], row["depot_code"]
+            item = items_by_pl.get(pl)
+            if item is None:
+                continue
+
+            review_days = review_days_for_criticality(item["criticality"], policy)
+            window_days = row["lead_time_days"] + review_days
+            forecast_over_window = row["daily_rate"] * window_days
+            need = net_need(forecast_over_window, row["safety_stock"], row["on_hand"], row["dues_on_time"])
+            demand = demand_qty(need, item["pack_size"], row["aac_proposed"])
+
+            donor_candidates = [(d, s) for d, s in donors_by_pl.get(pl, []) if d != depot]
+            transfer, donor_depot = 0.0, None
+            if donor_candidates:
+                donor_depot, donor_surplus = max(donor_candidates, key=lambda pair: pair[1])
+                transfer = transfer_qty(donor_surplus, max(need, 0.0))
+
+            options = build_options(transfer, demand, item["unit_rate_rs"], item["pack_size"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"])
+            reasons = build_reasons(pl, depot, row["on_hand"], row["daily_rate"], row["lead_time_days"], row["lead_time_source"], row["dues_on_time"])
+
+            cur = conn.execute(
+                "INSERT INTO sanchay_proposal (pl_number, depot_code, transfer_qty, transfer_from_depot, demand_qty, status, created_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (pl, depot, transfer, donor_depot, demand, "pending", as_of_date.isoformat()),
+            )
+            proposal_id = cur.lastrowid
+            proposal_ids.append(proposal_id)
+            for opt in options:
+                conn.execute(
+                    "INSERT INTO sanchay_proposal_option (proposal_id, label, days_without_stock_low, days_without_stock_high, "
+                    "cost_now, wagons_held_up, risk, recommended) VALUES (?,?,?,?,?,?,?,?)",
+                    (proposal_id, opt.label, opt.days_without_stock_low, opt.days_without_stock_high, opt.cost_now, opt.wagons_held_up, opt.risk, int(opt.recommended)),
+                )
+            for reason in reasons:
+                conn.execute(
+                    "INSERT INTO sanchay_proposal_reason (proposal_id, source, text, record_ref) VALUES (?,?,?,?)",
+                    (proposal_id, reason["source"], reason["text"], reason["record_ref"]),
+                )
+        conn.commit()
+    finally:
+        conn.close()
+
+    ctx.log("recoupment proposals drafted", proposals=len(proposal_ids))
+    if proposal_ids:
+        ctx.needs_you(type="consent", required_role="stores_officer", payload={"proposal_ids": proposal_ids})
+    return {"proposals": len(proposal_ids)}
