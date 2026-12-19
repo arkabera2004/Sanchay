@@ -76,6 +76,16 @@ def net_need(forecast_over_window: float, stock_safety: float, on_hand: float, d
     return forecast_over_window + stock_safety - on_hand - dues_on_time
 
 
+def surplus_at_donor(on_hand: float, rop: float, rate: float, cover: float) -> float:
+    """on_hand - (reorder_point + 30 days of its own forecast), only
+    when this pair's own cover exceeds 120 days - a donor transfer
+    should never be considered from a pair that isn't genuinely
+    overstocked (Board 3: "only when cover > 120 days")."""
+    if cover <= 120:
+        return 0.0
+    return max(0.0, on_hand - (rop + DAYS_PER_MONTH * rate))
+
+
 def demand_qty(need: float, pack_size: int, aac: float, min_pct_of_aac: float = 0.10) -> float:
     """net_need rounded UP to a whole pack, or 0 if there's no real
     shortfall or it's too small to be worth raising (Board 3: skip

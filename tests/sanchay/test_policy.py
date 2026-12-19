@@ -9,6 +9,7 @@ from wayam_sanchay.policy import (
     net_need,
     reorder_point,
     safety_stock,
+    surplus_at_donor,
     z_for_criticality,
 )
 
@@ -95,3 +96,16 @@ def test_demand_qty_skips_a_change_too_small_to_raise():
 
 def test_demand_qty_skips_a_non_positive_need():
     assert demand_qty(need=-10.0, pack_size=30, aac=500.0) == 0.0
+
+
+def test_surplus_at_donor_hand_worked():
+    """on_hand=1000, rop=200, rate=5 -> 200 + 30*5 = 350; 1000-350=650."""
+    assert surplus_at_donor(on_hand=1000.0, rop=200.0, rate=5.0, cover=130.0) == 650.0
+
+
+def test_surplus_at_donor_is_zero_below_the_120_day_cover_gate():
+    assert surplus_at_donor(on_hand=1000.0, rop=200.0, rate=5.0, cover=100.0) == 0.0
+
+
+def test_surplus_at_donor_floors_at_zero():
+    assert surplus_at_donor(on_hand=100.0, rop=200.0, rate=5.0, cover=130.0) == 0.0
