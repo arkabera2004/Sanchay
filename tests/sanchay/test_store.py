@@ -14,6 +14,7 @@ def test_schema_creates_every_sanchay_table():
         "sanchay_depots", "sanchay_vendors", "sanchay_items", "sanchay_item_depot",
         "sanchay_stock_today", "sanchay_orders", "sanchay_demand_monthly", "sanchay_profile",
         "sanchay_forecast", "sanchay_demand_stats", "sanchay_stock_policy",
+        "sanchay_proposal", "sanchay_proposal_option", "sanchay_proposal_reason", "sanchay_proposal_comment",
     }
     assert expected <= tables
 

@@ -137,6 +137,48 @@ CREATE TABLE IF NOT EXISTS sanchay_stock_policy (
     exception_tags TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (pl_number, depot_code)
 );
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    transfer_qty REAL NOT NULL DEFAULT 0,
+    transfer_from_depot TEXT,
+    demand_qty REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL,
+    decided_by TEXT,
+    decided_at TEXT,
+    decision_reason TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal_option (
+    proposal_id INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    days_without_stock_low REAL NOT NULL,
+    days_without_stock_high REAL NOT NULL,
+    cost_now REAL NOT NULL,
+    wagons_held_up INTEGER NOT NULL,
+    risk TEXT NOT NULL,
+    recommended INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal_reason (
+    proposal_id INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    text TEXT NOT NULL,
+    record_ref TEXT NOT NULL,
+    FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal_comment (
+    proposal_id INTEGER NOT NULL,
+    author TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
+);
 """
 
 
