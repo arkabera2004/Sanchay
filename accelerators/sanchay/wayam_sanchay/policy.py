@@ -89,6 +89,21 @@ def surplus_at_donor(on_hand: float, rop: float, rate: float, cover: float) -> f
     return max(0.0, on_hand - (rop + DAYS_PER_MONTH * rate))
 
 
+def sd_daily_from_residuals(rows: list[dict], days_per_row: float = DAYS_PER_MONTH) -> float:
+    """The backtest's own actual-minus-forecast spread, converted to a
+    daily figure (Board 3: "sd_daily = backtest-error spread as a daily
+    figure, not raw history") - each row is one month's error, so its
+    variance is divided by `days_per_row` rather than taking its
+    square root directly, since daily errors are assumed independent
+    within the month."""
+    if len(rows) < 2:
+        return 0.0
+    residuals = [r["actual"] - r["forecast"] for r in rows]
+    mean = sum(residuals) / len(residuals)
+    variance = sum((r - mean) ** 2 for r in residuals) / (len(residuals) - 1)
+    return math.sqrt(variance / days_per_row)
+
+
 def expected_arrival(promised_on: dt.date, late_share: float, late_buffer_days: int = LATE_BUFFER_DAYS) -> dt.date:
     """promised_on, pushed later in proportion to how often this
     vendor/family combination runs late (Purti's own late_share) -

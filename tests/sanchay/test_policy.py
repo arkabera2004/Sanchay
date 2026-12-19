@@ -14,6 +14,7 @@ from wayam_sanchay.policy import (
     net_need,
     reorder_point,
     safety_stock,
+    sd_daily_from_residuals,
     surplus_at_donor,
     transfer_qty,
     z_for_criticality,
@@ -163,3 +164,14 @@ def test_exception_tags_can_be_several_at_once():
 
 def test_exception_tags_empty_when_nothing_applies():
     assert exception_tags(cover=100.0, criticality="desirable", dues=0.0, transfer_possible=False, confidence_band="High") == []
+
+
+def test_sd_daily_from_residuals_hand_worked():
+    """Residuals [10, -10, 10, -10]: mean 0, variance = sum(100*4)/3 =
+    133.33; /30 days = 4.444; sqrt = 2.1082..."""
+    rows = [{"actual": 10.0, "forecast": 0.0}, {"actual": -10.0, "forecast": 0.0}, {"actual": 10.0, "forecast": 0.0}, {"actual": -10.0, "forecast": 0.0}]
+    assert abs(sd_daily_from_residuals(rows) - 2.108185106778919) < 1e-9
+
+
+def test_sd_daily_from_residuals_needs_at_least_two_rows():
+    assert sd_daily_from_residuals([{"actual": 10.0, "forecast": 0.0}]) == 0.0
