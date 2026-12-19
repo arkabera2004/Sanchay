@@ -67,3 +67,10 @@ def aac_proposed(forecast_next_12_months: list[float], pack_size: int) -> float:
     if pack_size <= 0:
         return total
     return round(total / pack_size) * pack_size
+
+
+def net_need(forecast_over_window: float, stock_safety: float, on_hand: float, dues_on_time: float) -> float:
+    """forecast over (L + review_days) + safety_stock - on_hand -
+    dues_on_time - the true shortfall an order needs to cover, net of
+    what's already coming (Board 3's "net_need")."""
+    return forecast_over_window + stock_safety - on_hand - dues_on_time

@@ -5,6 +5,7 @@ from wayam_sanchay.policy import (
     daily_rate,
     days_of_cover,
     max_cover_days_for_criticality,
+    net_need,
     reorder_point,
     safety_stock,
     z_for_criticality,
@@ -69,3 +70,12 @@ def test_aac_proposed_hand_worked():
 
 def test_aac_proposed_with_no_pack_size_is_the_raw_sum():
     assert aac_proposed([10.0, 20.0], pack_size=0) == 30.0
+
+
+def test_net_need_hand_worked():
+    """200 forecast + 30 safety - 150 on hand - 20 due = 60."""
+    assert net_need(forecast_over_window=200.0, stock_safety=30.0, on_hand=150.0, dues_on_time=20.0) == 60.0
+
+
+def test_net_need_is_negative_when_well_stocked():
+    assert net_need(forecast_over_window=50.0, stock_safety=10.0, on_hand=200.0, dues_on_time=0.0) == -140.0
