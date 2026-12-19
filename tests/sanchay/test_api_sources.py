@@ -6,6 +6,7 @@ from api.main import app
 
 client = TestClient(app)
 DATA_DIR = str(Path(__file__).parent.parent.parent / "data" / "sanchay")
+ADMIN = {"X-Role": "admin"}
 
 
 def test_sources_lists_imms_udm_ireps_and_linked_tools():
@@ -22,7 +23,7 @@ def test_sources_lists_imms_udm_ireps_and_linked_tools():
 
 
 def test_test_connection_reports_ok_for_a_real_source():
-    res = client.post("/sanchay/sources/imms/test", params={"data_dir": DATA_DIR})
+    res = client.post("/sanchay/sources/imms/test", params={"data_dir": DATA_DIR}, headers=ADMIN)
     assert res.status_code == 200
     body = res.json()
     assert body["ok"] is True
@@ -30,12 +31,20 @@ def test_test_connection_reports_ok_for_a_real_source():
 
 
 def test_test_connection_404_for_an_unknown_source():
-    res = client.post("/sanchay/sources/not-a-source/test", params={"data_dir": DATA_DIR})
+    res = client.post("/sanchay/sources/not-a-source/test", params={"data_dir": DATA_DIR}, headers=ADMIN)
     assert res.status_code == 404
 
 
+def test_source_actions_require_admin():
+    """Rights (Board 3 S6.17): admin = sources, runs, audit."""
+    res = client.post("/sanchay/sources/imms/test", params={"data_dir": DATA_DIR})
+    assert res.status_code == 403
+    res = client.post("/sanchay/sources/extract", params={"data_dir": DATA_DIR}, json={"actor": "officer1"}, headers={"X-Role": "view_only"})
+    assert res.status_code == 403
+
+
 def test_extract_now_appears_in_history():
-    res = client.post("/sanchay/sources/extract", params={"data_dir": DATA_DIR}, json={"actor": "officer1"})
+    res = client.post("/sanchay/sources/extract", params={"data_dir": DATA_DIR}, json={"actor": "officer1"}, headers=ADMIN)
     assert res.status_code == 200
     assert len(res.json()) == 3
 

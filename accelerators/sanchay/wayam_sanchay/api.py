@@ -5,21 +5,27 @@ import datetime as dt
 import json
 import statistics
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from core.api import list_runs
 from core.audit import list_audit, write_audit
+from core.llm import call_llm
 from wayam_sanchay.backtest import accuracy as backtest_accuracy
 from wayam_sanchay.decisions import add_comment, decide_proposal, undo_decision
+from wayam_sanchay.planner import days_without_stock
 from wayam_sanchay.policy import Z_BY_SERVICE_LEVEL, max_cover_days_for_criticality, reorder_point, safety_stock, z_for_criticality
 from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
     AccuracyMiss,
     AccuracyOut,
     AccuracyWeekPoint,
+    AskOut,
+    AskRequest,
+    AskSource,
     CommentRequest,
     DecideFirstItem,
     DecideRequest,
@@ -81,6 +87,31 @@ DEFAULT_DATA_DIR = "data/sanchay"
 #: matches analysis.py's check_freshness() own threshold (S2.19).
 STALE_AFTER_HOURS = 26
 
+ROLES = ("stores_officer", "controlling_officer", "admin", "view_only")
+
+
+@dataclass
+class Identity:
+    """Resolved from X-Role/X-Depot (Board 3 S6.17) - the one function
+    every endpoint that needs rights reads its caller's identity
+    through. No real auth exists in this build (no login, no tokens);
+    the headers are trusted as given, same as every other field a
+    caller sends."""
+    role: str
+    depot: str | None
+
+
+def current_identity(x_role: str | None = Header(default=None), x_depot: str | None = Header(default=None)) -> Identity:
+    role = x_role if x_role in ROLES else "view_only"
+    return Identity(role=role, depot=x_depot)
+
+
+def require_admin(identity: Identity = Depends(current_identity)) -> Identity:
+    """admin = sources, runs, audit (Board 3 S6.17)."""
+    if identity.role != "admin":
+        raise HTTPException(status_code=403, detail="only admin may do this")
+    return identity
+
 
 def _auto_approve_pending_proposals() -> None:
     conn = get_connection()
@@ -93,7 +124,7 @@ def _auto_approve_pending_proposals() -> None:
 
 
 @router.post("/runs")
-def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "weekly", sync: bool = True) -> RunOut:
+def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "weekly", sync: bool = True, _: Identity = Depends(require_admin)) -> RunOut:
     """Starts a weekly or nightly run (Board 3 S7.01). `workspace` is
     accepted and validated for forward-compatibility with multi-tenant
     deployments, but this build is single-tenant (see CORE_SHIM.md) so
@@ -541,11 +572,14 @@ def mark_reviewed(pl: str, depot: str, body: ReviewedRequest) -> dict:
     return write_audit(body.actor, "forecast_reviewed", "forecast", f"{pl}/{depot}", {})
 
 
-def _proposal_rights() -> ProposalRightsOut:
-    """Placeholder until S6.17 builds the real X-Role/X-Depot
-    dependency - every caller can decide/comment on every proposal for
-    now (logged in CONTRACT-GAPS.md)."""
-    return ProposalRightsOut(can_decide=True, can_comment=True, reason="rights not yet enforced (pending S6.17)")
+def _proposal_rights(identity: Identity, proposal_depot: str) -> ProposalRightsOut:
+    """Only the stores officer for the proposal's own depot may decide
+    on it; anyone else (another depot's officer, admin, controlling
+    officer, view-only) can view and comment but not decide (Board 3
+    S6.17 · state S12)."""
+    if identity.role == "stores_officer" and identity.depot == proposal_depot:
+        return ProposalRightsOut(can_decide=True, can_comment=True, reason="you are the stores officer for this depot")
+    return ProposalRightsOut(can_decide=False, can_comment=True, reason=f"only the stores officer for {proposal_depot} can decide on this")
 
 
 def _proposal_row(conn, proposal_id: int) -> dict:
@@ -589,7 +623,7 @@ def list_proposals(workspace: str, status: str | None = None, page: int = 1, pag
 
 
 @router.get("/proposals/{proposal_id}")
-def get_proposal(proposal_id: int) -> ProposalDetailOut:
+def get_proposal(proposal_id: int, identity: Identity = Depends(current_identity)) -> ProposalDetailOut:
     conn = get_connection()
     try:
         row = _proposal_row(conn, proposal_id)
@@ -608,15 +642,16 @@ def get_proposal(proposal_id: int) -> ProposalDetailOut:
         options=[ProposalOptionOut(label=o["label"], days_without_stock_low=o["days_without_stock_low"], days_without_stock_high=o["days_without_stock_high"], cost_now=o["cost_now"], wagons_held_up=o["wagons_held_up"], risk=o["risk"], recommended=bool(o["recommended"])) for o in options],
         reasons=[ProposalReasonOut(source=r["source"], text=r["text"], record_ref=r["record_ref"]) for r in reasons],
         comments=[ProposalCommentOut(author=c["author"], text=c["text"], created_at=c["created_at"]) for c in comments],
-        rights=_proposal_rights(),
+        rights=_proposal_rights(identity, row["depot_code"]),
     )
 
 
 @router.post("/proposals/{proposal_id}/decide")
-def decide(proposal_id: int, body: DecideRequest) -> dict:
+def decide(proposal_id: int, body: DecideRequest, identity: Identity = Depends(current_identity)) -> dict:
     """approve/change/reject (Board 3 S6.09): a reject must carry a
     reason; a quantity override ("change") must be a non-negative pack
-    multiple of the item's own pack_size."""
+    multiple of the item's own pack_size. Only the stores officer for
+    the proposal's own depot may decide (Board 3 S6.17)."""
     conn = get_connection()
     try:
         row = _proposal_row(conn, proposal_id)
@@ -625,6 +660,8 @@ def decide(proposal_id: int, body: DecideRequest) -> dict:
         conn.close()
     pack_size = item["pack_size"] if item else 0
 
+    if not _proposal_rights(identity, row["depot_code"]).can_decide:
+        raise HTTPException(status_code=403, detail=f"only the stores officer for {row['depot_code']} can decide on this proposal")
     if body.decision == "reject" and not body.reject_reason:
         raise HTTPException(status_code=422, detail="reject requires reject_reason")
     for qty, name in ((body.transfer_qty, "transfer_qty"), (body.demand_qty, "demand_qty")):
@@ -951,7 +988,7 @@ def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
 
 
 @router.post("/sources/{name}/test")
-def test_source_connection(name: str, data_dir: str = DEFAULT_DATA_DIR) -> TestConnectionOut:
+def test_source_connection(name: str, data_dir: str = DEFAULT_DATA_DIR, _: Identity = Depends(require_admin)) -> TestConnectionOut:
     """Only a local-file existence/readability check - there's no real
     external connection to test against in this build (database view/
     file drop/API are all simulated by local CSVs)."""
@@ -968,7 +1005,7 @@ def test_source_connection(name: str, data_dir: str = DEFAULT_DATA_DIR) -> TestC
 
 
 @router.post("/sources/extract")
-def extract_now(body: ExtractNowRequest, data_dir: str = DEFAULT_DATA_DIR) -> list[dict]:
+def extract_now(body: ExtractNowRequest, data_dir: str = DEFAULT_DATA_DIR, _: Identity = Depends(require_admin)) -> list[dict]:
     """Re-reads every source file and writes one audit event per
     source (Board 3 S6.15's "Run extract now") - no new history
     table; the audit log is the extract history `get_sources()` reads
@@ -991,3 +1028,58 @@ def extract_now(body: ExtractNowRequest, data_dir: str = DEFAULT_DATA_DIR) -> li
         results.append({"source": key, "rows": rows, "result": result})
 
     return results
+
+
+FOLLOW_UP_QUESTIONS = [
+    "Which depots can spare this item?",
+    "How often has this vendor been late?",
+    "What if issues stay at this level?",
+]
+
+
+@router.post("/ask")
+def ask_bodham(body: AskRequest) -> AskOut:
+    """Gathers figures/sources in code, then has the LLM phrase them -
+    never the other way round (Board 3 S6.16 · S08). No answer without
+    source records: a pair with no stock policy gets a 404, not a
+    guess. Figures computed in code; the LLM prompt tells it to use
+    only the given numbers, and `core.llm.call_llm`'s own deterministic
+    fallback (no API key) echoes the same figures back plainly, so the
+    product answers either way."""
+    conn = get_connection()
+    try:
+        policy = conn.execute(
+            "SELECT * FROM sanchay_stock_policy WHERE pl_number = ? AND depot_code = ?", (body.pl_number, body.depot_code)
+        ).fetchone()
+        if policy is None:
+            raise HTTPException(status_code=404, detail=f"no records for {body.pl_number}/{body.depot_code}")
+        policy = dict(policy)
+        proposal = conn.execute(
+            "SELECT id FROM sanchay_proposal WHERE pl_number = ? AND depot_code = ? ORDER BY id DESC LIMIT 1", (body.pl_number, body.depot_code)
+        ).fetchone()
+        reasons = []
+        if proposal is not None:
+            reasons = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_reason WHERE proposal_id = ?", (proposal["id"],))]
+    finally:
+        conn.close()
+
+    low, high = days_without_stock(policy["days_of_cover"], policy["lead_time_days"], policy["sd_lead_time_days"])
+    figures = {
+        "on_hand": policy["on_hand"], "days_of_cover": policy["days_of_cover"],
+        "days_without_stock_low": low, "days_without_stock_high": high, "reorder_point": policy["reorder_point"],
+    }
+    sources = [AskSource(source=r["source"], text=r["text"]) for r in reasons] or [
+        AskSource(source="iMMS", text=f"On-hand stock is {policy['on_hand']:.0f} units today, against a reorder point of {policy['reorder_point']:.0f}."),
+    ]
+
+    summary = (
+        f"On hand is {figures['on_hand']:.0f} units, giving {figures['days_of_cover']:.0f} days of cover; "
+        f"without any change, stock runs out in {low:.0f} to {high:.0f} days."
+    )
+    prompt = f"{summary}\nQuestion: {body.question}\nPhrase this plainly for a stores officer, using only the figures given - don't invent numbers."
+    answer, used_llm = call_llm(prompt)
+
+    return AskOut(
+        answer=answer, used_llm=used_llm, figures=figures, sources=sources,
+        follow_ups=FOLLOW_UP_QUESTIONS, proposal_id=proposal["id"] if proposal else None,
+    )

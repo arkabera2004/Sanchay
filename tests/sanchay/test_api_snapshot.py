@@ -29,7 +29,11 @@ def test_snapshot_before_any_run_falls_back_to_as_of_json(fresh_db):
 
 
 def test_snapshot_after_a_run_uses_the_runs_own_as_of(fresh_db):
-    client.post("/sanchay/runs", json={"workspace": "default", "params": {"data_dir": DATA_DIR, "as_of": "2026-12-07", "pairs_limit": 5}})
+    client.post(
+        "/sanchay/runs",
+        json={"workspace": "default", "params": {"data_dir": DATA_DIR, "as_of": "2026-12-07", "pairs_limit": 5}},
+        headers={"X-Role": "admin"},
+    )
     res = client.get("/sanchay/snapshot", params={"data_dir": DATA_DIR})
     assert res.status_code == 200
     assert res.json()["as_of"] == "2026-12-07"

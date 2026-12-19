@@ -17,6 +17,7 @@ def seeded_run():
     res = client.post(
         "/sanchay/runs",
         json={"workspace": "default", "params": {"data_dir": DATA_DIR, "as_of": "2026-12-07", "pairs_limit": 60}},
+        headers={"X-Role": "admin"},
     )
     assert res.json()["status"] in ("done", "paused")
     yield

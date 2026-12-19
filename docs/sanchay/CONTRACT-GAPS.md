@@ -106,14 +106,16 @@ on New-pattern items' detail page. Building it means changing
 similarity)` pairs and persisting them somewhere `get_item_detail()`
 can read - deferred; `get_item_detail()` omits this block for now.
 
-## Proposal endpoints don't enforce rights yet
+## Rights have no real auth underneath (resolved by S6.17, with this caveat)
 
-`GET /sanchay/proposals/{id}` reports a `rights` block, but
-`_proposal_rights()` (`wayam_sanchay/api.py`) is a placeholder that
-grants every caller `can_decide`/`can_comment` - S6.17 (rights via
-`X-Role`/`X-Depot`) comes after proposals in the task order. Revisit
-`decide()`/`comment()` to actually enforce the real dependency once
-S6.17 lands, not just report it.
+`current_identity()` (`wayam_sanchay/api.py`) trusts `X-Role`/
+`X-Depot` headers as given - there's no login, token or session
+anywhere in this build, so a caller can claim any role/depot. This
+matches every other field a caller sends (nothing in this build is
+authenticated), but it means S6.17's rights are only as real as
+whatever sits in front of this API in a real deployment (a gateway or
+the real wayam_core would need to set these headers from a verified
+session, not let the client set them directly).
 
 ## `POST /sanchay/policy/draft/send` doesn't post to core's `inbox`
 

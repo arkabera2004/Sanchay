@@ -369,6 +369,26 @@ class ExtractNowRequest(BaseModel):
     actor: str = Field(min_length=1)
 
 
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1)
+    pl_number: str = Field(min_length=1)
+    depot_code: str = Field(min_length=1)
+
+
+class AskSource(BaseModel):
+    source: str
+    text: str
+
+
+class AskOut(BaseModel):
+    answer: str
+    used_llm: bool
+    figures: dict
+    sources: list[AskSource]
+    follow_ups: list[str]
+    proposal_id: int | None
+
+
 class HomeOut(BaseModel):
     week_of: str | None
     items_checked: int
