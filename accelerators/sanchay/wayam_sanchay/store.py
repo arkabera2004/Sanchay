@@ -111,6 +111,25 @@ CREATE TABLE IF NOT EXISTS sanchay_forecast (
     is_fallback INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (pl_number, depot_code, month)
 );
+
+CREATE TABLE IF NOT EXISTS sanchay_stock_policy (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    daily_rate REAL NOT NULL,
+    days_of_cover REAL NOT NULL,
+    lead_time_days REAL NOT NULL,
+    sd_lead_time_days REAL NOT NULL,
+    lead_time_source TEXT NOT NULL,
+    sd_daily REAL NOT NULL,
+    safety_stock REAL NOT NULL,
+    reorder_point REAL NOT NULL,
+    aac_proposed REAL NOT NULL,
+    on_hand REAL NOT NULL,
+    dues_on_time REAL NOT NULL,
+    is_exception INTEGER NOT NULL DEFAULT 0,
+    exception_tags TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (pl_number, depot_code)
+);
 """
 
 

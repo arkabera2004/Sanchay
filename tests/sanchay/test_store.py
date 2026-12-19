@@ -13,6 +13,7 @@ def test_schema_creates_every_sanchay_table():
     expected = {
         "sanchay_depots", "sanchay_vendors", "sanchay_items", "sanchay_item_depot",
         "sanchay_stock_today", "sanchay_orders", "sanchay_demand_monthly", "sanchay_profile",
+        "sanchay_forecast", "sanchay_stock_policy",
     }
     assert expected <= tables
 
