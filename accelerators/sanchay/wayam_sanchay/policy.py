@@ -57,3 +57,13 @@ def reorder_point(rate: float, lead_time_days: float, stock_safety: float, max_c
     "the reorder point never exceeds max cover for the class")."""
     uncapped = rate * lead_time_days + stock_safety
     return min(uncapped, max_cover_days * rate)
+
+
+def aac_proposed(forecast_next_12_months: list[float], pack_size: int) -> float:
+    """Sum of the next 12 months' forecast, rounded to the nearest
+    whole pack (Board 3: "sum of next 12 months of forecast, rounded
+    to pack size")."""
+    total = sum(forecast_next_12_months)
+    if pack_size <= 0:
+        return total
+    return round(total / pack_size) * pack_size

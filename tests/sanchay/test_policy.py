@@ -1,6 +1,7 @@
 import math
 
 from wayam_sanchay.policy import (
+    aac_proposed,
     daily_rate,
     days_of_cover,
     max_cover_days_for_criticality,
@@ -57,3 +58,14 @@ def test_reorder_point_hand_worked_uncapped():
 def test_reorder_point_hand_worked_capped():
     """rate=10, L=5, safety=2000 -> uncapped 2050; cap = 50*10 = 500 wins."""
     assert reorder_point(rate=10.0, lead_time_days=5.0, stock_safety=2000.0, max_cover_days=50.0) == 500.0
+
+
+def test_aac_proposed_hand_worked():
+    """12 months summing to 1000, pack size 30 -> 1000/30 = 33.33 ->
+    round to 33 -> 990."""
+    forecast = [100.0] * 9 + [25.0, 25.0, 50.0]  # sums to 1000
+    assert aac_proposed(forecast, pack_size=30) == 990
+
+
+def test_aac_proposed_with_no_pack_size_is_the_raw_sum():
+    assert aac_proposed([10.0, 20.0], pack_size=0) == 30.0
