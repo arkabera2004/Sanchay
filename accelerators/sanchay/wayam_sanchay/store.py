@@ -98,6 +98,89 @@ CREATE TABLE IF NOT EXISTS sanchay_profile (
     level_shift_note TEXT,
     PRIMARY KEY (pl_number, depot_code)
 );
+
+CREATE TABLE IF NOT EXISTS sanchay_forecast (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    model TEXT NOT NULL,
+    q10 REAL NOT NULL,
+    q50 REAL NOT NULL,
+    q90 REAL NOT NULL,
+    confidence_band TEXT NOT NULL,
+    is_fallback INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (pl_number, depot_code, month)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_demand_stats (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    sd_daily REAL NOT NULL,
+    PRIMARY KEY (pl_number, depot_code)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_stock_policy (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    daily_rate REAL NOT NULL,
+    days_of_cover REAL NOT NULL,
+    lead_time_days REAL NOT NULL,
+    sd_lead_time_days REAL NOT NULL,
+    lead_time_source TEXT NOT NULL,
+    late_share REAL NOT NULL DEFAULT 0,
+    sd_daily REAL NOT NULL,
+    safety_stock REAL NOT NULL,
+    reorder_point REAL NOT NULL,
+    aac_proposed REAL NOT NULL,
+    on_hand REAL NOT NULL,
+    dues_on_time REAL NOT NULL,
+    is_exception INTEGER NOT NULL DEFAULT 0,
+    exception_tags TEXT NOT NULL DEFAULT '',
+    surplus_at_donor REAL NOT NULL DEFAULT 0,
+    PRIMARY KEY (pl_number, depot_code)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    transfer_qty REAL NOT NULL DEFAULT 0,
+    transfer_from_depot TEXT,
+    demand_qty REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL,
+    decided_by TEXT,
+    decided_at TEXT,
+    decision_reason TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal_option (
+    proposal_id INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    days_without_stock_low REAL NOT NULL,
+    days_without_stock_high REAL NOT NULL,
+    cost_now REAL NOT NULL,
+    wagons_held_up INTEGER NOT NULL,
+    risk TEXT NOT NULL,
+    recommended INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal_reason (
+    proposal_id INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    text TEXT NOT NULL,
+    record_ref TEXT NOT NULL,
+    FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_proposal_comment (
+    proposal_id INTEGER NOT NULL,
+    author TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
+);
 """
 
 

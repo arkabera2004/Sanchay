@@ -51,6 +51,8 @@ def _hero_weekly_shift_ratio(udm_rows: list[dict], hero_key: tuple[str, str], mo
 
 def run_self_checks(
     depots, vendors, items, pairs, sim, series: dict, months: list[dt.date], issue_rows: list[dict], udm_rows: list[dict],
+    params: dict | None = None, fleet_ratio: dict | None = None, overhaul_ratio: dict | None = None,
+    true_exception_targets: list[tuple[str, str, str]] | None = None,
 ) -> list[str]:
     """Returns a list of pass/fail lines; raises SelfCheckError on the first
     hard failure (counts, negative stock, receipts > ordered)."""
@@ -101,6 +103,14 @@ def run_self_checks(
     pair_months = len(pairs) * len(months)
     gt_share = len(sim.groundtruth_events) / pair_months
     check("groundtruth events are a minority of pair-months", gt_share < 0.10, f"{gt_share:.3f}")
+
+    if params is not None and true_exception_targets is not None:
+        from genlib.true_exceptions import count_true_exceptions
+
+        count, breakdown = count_true_exceptions(sim, pairs, items, vendors, params, fleet_ratio, overhaul_ratio, months, len(months) - 12)
+        check("exactly 14 true-parameter exceptions", count == 14, f"got {count}, breakdown {breakdown}")
+        expected = {"under 30 days": 3, "safety": 5, "transfer possible": 4, "low confidence": 2}
+        check("true-exception breakdown is 3 under 30 / 5 safety / 4 transfer / 2 low confidence", breakdown == expected, str(breakdown))
 
     return lines
 

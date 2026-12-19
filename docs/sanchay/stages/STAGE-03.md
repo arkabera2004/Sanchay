@@ -176,13 +176,41 @@ simply short, noisy Steady series with high incidental variance (several
 have a visible drift too). Thresholds aren't changed further per S3.H2 -
 this is the honest remainder once the significance gate is in.
 
+## Monsoon OR-gate reaches the target (S3.I1)
+
+S3.H1's 12-group ANOVA has too little power for a shape concentrated in
+only 3 of those 12 groups (3 observations each): it missed 165/360 true
+Seasonal pairs. S3.I1 keeps F_s > 0.30 and the ANOVA gate, and ORs in a
+second, equally fixed (p < 0.01, not tuned) test: a Welch t-test of the
+detrended series' July-September values against the rest of the year -
+Board 5's own Seasonal pairs are a monsoon-peak shape, so a two-group
+test over exactly those months has more power than the 12-group one.
+Calibrated and scored on the same seed-73 split as every prior pattern-
+label measurement in this stage:
+
+- Calibration half: 91.4%
+- **Held-out half: 92.2%** (1,309/1,420) - meets the handoff's 92% target.
+
+| true \ pred | Steady | Seasonal | Lumpy | New |
+|---|---|---|---|---|
+| Steady | 718 | 30 | 0 | 0 |
+| Seasonal | 80 | 280 | 0 | 0 |
+| Lumpy | 0 | 0 | 251 | 0 |
+| New | 1 | 0 | 0 | 60 |
+
+Seasonal recall recovers from 54% (S3.H1) to 78% (280/360), at the cost
+of a few more Steady false positives (12 -> 30) - a reasonable trade
+given the net accuracy gain. Per S3.I1's own instruction, labels are not
+iterated on further regardless of this result.
+
 ## Deviations from the literal spec (all logged in DECISIONS.md)
 
-- **Pattern-label held-out accuracy is 87.5%, not 92%** - see above.
 - **Stockout "repaired" recall is 72.4%, not 85%** ("found" recall, the
   other Board 6 definition, is 100%) - see above.
 - **"Exactly 14 exceptions" still can't be validated at Stage 3** -
   that's Stage 5's policy logic acting on this raw data.
 
-The hero's level shift is no longer a deviation - S3.G1/S3.G3 fixed the
-two real bugs behind the earlier ~30%-at-21-weeks figure.
+Neither the hero's level shift nor pattern-label accuracy is a deviation
+any more: S3.G1/S3.G3 fixed the two real bugs behind the level shift
+(now +21% at 6 weeks back, in-band), and S3.I1's monsoon OR-gate brought
+held-out pattern-label accuracy to 92.2%, meeting the handoff's target.

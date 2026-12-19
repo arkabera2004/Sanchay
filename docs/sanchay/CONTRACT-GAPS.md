@@ -18,3 +18,57 @@ real per-month count rather than the generator's own answer key). Every
 `groundtruth_events.csv` lost-demand month has `days_at_zero > 0` (S3.F2's
 test). `demand_profiler` (accelerators/sanchay/wayam_sanchay/workflow.py)
 reads it and passes it to `repair_stockout_months()` as of S3.F3.
+
+## No `rakes_examined` column for the Seasonal model's fleet features
+
+Board 4's Seasonal feature set asks for `wagons_based` *and*
+`rakes_examined` per depot/month. The generator's `fleet_holdings.csv`
+only carries `wagons_based` - there's no rake-examination signal
+anywhere in the data contract (`genlib/fleet.py` never generates one).
+`seasonal_exog.py` (S4R.06) uses `wagons_based` plus the overhaul
+schedule (this month, +1, +2) and leaves `rakes_examined` out rather
+than inventing a column or tuning the generator to add one. If a real
+signal is ever added upstream, wire it in here.
+
+## `ireps_orders.csv`'s `due_on` is the generator's own actual-arrival answer key
+
+`genlib/stock.py` sets `due_on = promised_on + overrun` where `overrun`
+is the *real, already-drawn* lateness for that specific PO - it's not
+a planning input, it's literally when the order will actually arrive
+in the simulation (used by `stock.py` itself to post the receipt). A
+real planner at `as_of` can only ever know `promised_on`; using
+`due_on` to decide whether an order will land inside a window would be
+reading the answer key. `policy.py`'s `dues_on_time()`/
+`expected_arrival()` (S5.10) read only `promised_on`, adjusted by
+Purti's own observed `late_share` for that vendor-group/family, not
+`due_on`.
+
+## `core/api.py` has no `/runs/{id}/resume`, `/inbox`, `/inbox/{id}/decide`, or `/cost`
+
+Stage 6's S6.19 (board-03) asks to "confirm" these core passthrough
+endpoints already work. Only `GET /runs`, `GET /runs/{run_id}`,
+`GET /audit`, and `GET /audit/verify` actually exist in
+`core/api.py`. `core.Workflow.run()` already supports resuming (pass
+the same `run_id` with `start_from=`) and `core/db.py` already has an
+`inbox` table (written by `ctx.needs_you`), so the underlying
+mechanics exist - there just isn't an HTTP route for them yet, and
+there is no "cost" concept anywhere in the core shim (no token/dollar
+tracking exists to expose). S6.01/S6.09 build the sanchay-side routes
+that wrap these directly (`POST /sanchay/runs` wraps `Workflow.run()`,
+`POST /sanchay/proposals/{id}/decide` wraps `decide_proposal()` and
+writes its own audit event), so Stage 6 does not block on this gap.
+Logged for whoever eventually wires a `/cost` concept into `core/`,
+and whoever wants `/runs/{id}/resume`/`/inbox...` exposed at the core
+level rather than only through sanchay's own routes.
+
+## `POST /sanchay/runs`'s `sync=false` and `run_cap_usd` aren't backed by real mechanics
+
+Board 3's API table asks for `?sync=true` to wait and `sync=false` to
+return immediately, plus a `run_cap_usd` budget field. There is no
+background task runner in `core/` (`Workflow.run()` blocks until
+done/paused/failed) and no cost-tracking concept anywhere in the shim
+(see the `/cost` gap above). `create_run()` (`wayam_sanchay/api.py`)
+accepts and validates both fields so the request shape matches the
+board, but `sync=false` behaves identically to `sync=true` and
+`run_cap_usd` is accepted without being enforced. Revisit once core
+gains a real async runner and a cost-tracking concept.

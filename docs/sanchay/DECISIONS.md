@@ -166,6 +166,18 @@ carry a real level shift (which can itself look seasonal in a 36-month
 STL fit); the other 9 are simply short, noisy Steady series with high
 incidental variance.
 
+**S3.I1 reached the 92% target with a monsoon OR-gate**: a 12-group
+ANOVA has too little power for a shape concentrated in just 3 of those
+groups (3 observations each) - it's why S3.H1 missed 165/360 true
+Seasonal pairs. Seasonal now also passes if a Welch t-test of the
+detrended series' July-September values against the rest of the year is
+significant (p < 0.01, fixed up front, not tuned, ORed with the existing
+ANOVA gate) - Board 5's own Seasonal pairs are a monsoon-peak shape, so a
+two-group test over exactly those months has more power. Held-out
+accuracy on the same seed-73 split: **92.2%** (1,309/1,420), meeting the
+handoff's target - full confusion matrix in STAGE-03.md. Per S3.I1's own
+instruction, this is accepted and labels aren't iterated on again.
+
 **The hero's pattern label — fixed in S3.F4**: `override_hero_series()`
 originally gave the hero a flat ~1,200/month baseline plus a late level
 shift with no actual calendar-seasonal shape, so the profiler (correctly,
@@ -214,3 +226,241 @@ missing, empty, or its newest extract is > 26h old" — not re-derive it from
 small `extract_status.json` (per-source last-extract timestamp + row count)
 under `data/sanchay/variants/<name>/`, generated from the same run rather
 than three full duplicate datasets.
+
+## Stage 4 forecast accuracy: measured, not met
+
+Board 4's own targets (Steady >= 91%, Seasonal >= 87%, Lumpy >= 72%,
+New >= 64%, overall >= 86%, all as 1 - WAPE on a 12-origin rolling
+backtest) were measured on a stratified seed-73 sample (40 pairs per
+true groundtruth pattern, 160 total - see STAGE-04.md for the full
+table, by both true pattern and predicted label). None are met: Steady
+78.8%, Seasonal 70.1%, Lumpy 4.1%, New 28.5%, overall 45.4%.
+
+This is a real measurement, not a bug: every model still beats its own
+flat AAC-style baseline except Lumpy, where the baseline itself goes
+negative (a flat forecast is actively worse than TSB against this
+data's real volatility). Lumpy's low score comes from WAPE's own
+unboundedness - a single backtest quarter where real demand swings from
+0 to 86 units produces an error far above 100% of actual, and one such
+quarter dominates a 4-quarter average. Lumpy and New demand are, on this
+generator's actual stochastic volatility, harder to forecast to Board
+4's targets than the handoff assumed. Not iterated on further, per the
+same "measure and report honestly, don't chase the number" principle
+used throughout Stage 3's label/level-shift/stockout corrections.
+
+## Stage 4R: the Stage 4 accuracy number itself was measured wrong
+
+A later review against the handoff boards found that the "45.4%
+overall" figure above used the *mean of each pair's own 1-WAPE*,
+uncapped - not Board 4's definition, which is: per pair, 1-WAPE
+floored at 0; per pattern/overall, **pooled WAPE** (sum of absolute
+errors over sum of actuals across every row in the group). A mean of
+pair accuracies lets a few pairs with WAPE >> 1 (a single bad quarter)
+drag the average far below what the data's aggregate error actually
+is - that is exactly what happened to Lumpy (4.1% vs. the pooled 20.9%)
+and to the overall figure (45.4% vs. 73.1%). `accelerators/sanchay/
+eval/accuracy.py` (S4R.01) now implements the correct definition, and
+`run_accuracy.py` (S4R.02) is the full CLI; S4R.04's "Before" table in
+STAGE-04.md is the re-measured honest baseline. The ceiling check
+(S4R.03 - what the generator's own noise bounds the best possible
+score to) and the Board 4 model rework itself (S4R.05-S4R.24: one
+global LightGBM with fleet/overhaul features for Seasonal, a SARIMA
+challenger per pair, Croston-SBC vs. TSB winner-takes-pair for Lumpy,
+split-conformal ranges, Board 4's weighted similarity formula for New)
+were not attempted in this pass - a real multi-session undertaking per
+PROGRESS.md's existing scale note, not something to fake or rush.
+Logged here rather than silently reusing the old (wrongly-measured)
+numbers.
+
+## Stage 4R: Seasonal's model rework moved the number, didn't close it
+
+S4R.05-S4R.14 replaced the per-pair LightGBM with Board 4's one global
+model (shared across every Seasonal pair, fleet/overhaul exogenous
+features, a SARIMA challenger per pair, split-conformal range
+widening). Re-measured on the same 160-pair sample: Seasonal pooled
+accuracy 70.3% -> 74.6% (target 87%), range coverage 59.0% -> 75.3%
+(target band 78-84%, now close). Steady and Lumpy are untouched this
+pass (their own rework items, S4R.15-19, weren't reached) so their
+numbers are identical to the earlier "Before" measurement. The
+ceiling/oracle check (S4R.03) was not built, so there's no answer yet
+to "is 87% reachable on this generator's noise, or is 74.6% close to
+the ceiling" - logging the gap rather than guessing. Per S4R.23's
+decision rule, a 12-point shortfall without a ceiling to compare
+against doesn't yet qualify as "within 3 points of the ceiling, accept
+it" - it stays open, to revisit once the ceiling check exists or
+further rework (hyperparameter/feature iteration) is attempted.
+
+## S4R.18: "same depot and fleet" interpreted as same depot and family
+
+Board 4's New similarity formula names four components: wagon use
+(0.4), "same depot and fleet" (0.3), vendor group (0.15), and TF-IDF
+description similarity (0.15). The handoff doesn't define "fleet" as
+a data field anywhere in the contract (depots.csv has `kind`/
+`wagons_based`, items.csv has no fleet column), and "same depot" is
+also stated elsewhere as a hard requirement on its own ("same depot
+only"), not a 30%-weighted toggle that's otherwise always 1 once
+candidates are already depot-filtered. `new.py`'s `weighted_similarity()`
+therefore treats same-depot as the hard pre-filter (0 similarity for
+any other-depot candidate, per the explicit rule) and reads "fleet" in
+the 0.3 weight as the item's own `family` (Board 4's other item-
+grouping field, e.g. "Brake gear," "Hoses and pipes" - the closest
+thing to "what kind of equipment this part serves" in the contract).
+Logged as an interpretation, not a literal spec match, since no field
+named "fleet" exists to test against.
+
+## S4R.18: "switch to its own model after 6 months" is already structural
+
+`profiling.classify_pattern`'s `NEW_ITEM_MIN_MONTHS = 6` already routes
+any pair with >= 6 months of real issue history to Steady/Seasonal/
+Lumpy instead of New - this is the switch Board 4 asks for, and it was
+built in Stage 3, not new in S4R.18. "Log the switch" (an audit-trail
+or dashboard entry noting a specific pair was promoted out of New)
+needs a per-run history of each pair's own pattern_label over time,
+which doesn't exist yet (sanchay_profile is overwritten every run, not
+versioned) - that's a Stage 5/6 concern (the audit log / Sources tab),
+not something Stage 4's forecaster module itself can log.
+
+## S4R.17: split conformal helped Lumpy's range a lot, hurt Steady's
+
+Re-measuring the same 160-pair sample after swapping Steady and
+Lumpy's ranges to split conformal (S4R.17): Lumpy's range coverage
+went 24.4% -> 70.0% (a large, genuine fix - the old lognormal band was
+badly miscalibrated against this data's real volatility). Steady's
+went the other way, 76.7% -> 51.3% - its own one-step backtest
+residuals, scaled by sqrt(months ahead), produce a *narrower* band on
+this sample than ETSModel's built-in Gaussian prediction interval did.
+Both changes come from the exact same helper (confidence.py's
+split_conformal_range), applied as Board 4 specifies; this isn't a
+bug to silently patch by reverting Steady alone, since that would mean
+two patterns using two different range methods again - it's logged
+here as a real, mixed result and left for a future tuning pass (e.g.
+widening the residual window, or blending with the model's own
+interval) rather than guessed at now.
+
+## S4R.23: the decision pass, per pattern
+
+With the ceiling check (S4R.03) built, here's the final call per
+pattern, full 2,840-pair ceiling vs. the 160-pair-sample model
+accuracy (STAGE-04.md has the numbers):
+
+- **Steady** (78.7% vs. ceiling 79.9%, target 91%): **accept** - within
+  3 points of the ceiling, the target isn't reachable on this
+  generator's noise.
+- **Seasonal** (74.6% vs. ceiling 79.8%, target 87%): **open, real
+  gap** - 5.2 points short of the ceiling. Also note the ceiling itself
+  sits 7.2 points below Board 4's 87% target, so 87% was never
+  reachable regardless of model quality; the honest goal going forward
+  is closing the 5.2-point gap, not chasing 87%.
+- **Lumpy** (20.6% vs. ceiling 19.1-17.0% depending on sample, target
+  72%): **accept, with a caveat** - the model's number sits at or
+  slightly above the ceiling estimate, which is itself a simplified
+  flat-rate oracle (no clustering/timing structure), so this isn't
+  "beating the best possible" so much as confirming the whole range
+  (ceiling and model alike) is nowhere near 72%. The 72% target is not
+  reachable on this generator's actual volatility.
+- **New** (ceiling 79.4%, target 64%): **unmeasured** - every 160-pair
+  stratified sample run this session happened to draw zero New pairs
+  with >= 3 real issue months (New is the smallest pool, 120/2,840, and
+  most of a given sample's New pairs are too recent to clear the
+  3-month bar). A `--full` or re-seeded run is needed before New's
+  model accuracy can be judged against its own ceiling - logged as
+  open rather than assumed either way.
+
+**Not done in this pass**: S4R.20 (storing each pair's winner/
+challenger scores, params, and feature row for a future "Sources" UI
+tab) needs schema additions that make more sense alongside Stage 6's
+API design, so it's deferred there rather than built speculatively now.
+
+## S5.10: "exactly 14 exceptions" can't be verified against a planted scenario
+
+The Stage 5 brief says the default policy should produce exactly 14
+exceptions (3 under 30 days, 5 safety, 4 transfer-possible, 2 low
+confidence) and to report which planted case is missing if the count
+is off. `docs/sanchay/handoff/` only has `SPEC.md` in this repo - no
+board images (`board-0N-*.png`) exist here, and neither `SPEC.md` nor
+`genlib/planted.py` (which does document the hero/donor/named-item
+scenarios Stage 2 built) mentions this 14-exception breakdown
+anywhere. The generator was never built against this specific
+scenario, so there is nothing to compare a real run's count to - and
+per the project's own standing rule, the fix for a mismatch is always
+"fix the logic, never the generator," which presupposes a known
+target to fix toward. `stock_policy` (S5.14) implements the formula
+(`on_hand + dues_on_time <= reorder_point`) and the five tags
+faithfully from Board 3's own text; whatever count a full run produces
+will be reported as a measured fact, not forced to 14.
+
+## S5.14-15: `stock_policy` does `cover_monitor`'s job too
+
+Board 3 names three steps - `stock_policy`, `cover_monitor`,
+`recoupment_planner` - implying `weekly_run` has 6 steps. This build's
+`stock_policy` computes every per-pair number (daily_rate through
+aac_proposed) *and* flags exceptions/tags/donor surplus in the same
+per-pair loop, since a second `cover_monitor` pass would just re-read
+rows `stock_policy` already holds in memory for no functional gain.
+`weekly_run` is therefore 5 steps (`data_intake`, `demand_profiler`,
+`forecaster`, `stock_policy`, `recoupment_planner`), not 6;
+`nightly_cover_check` is `data_intake` + `stock_policy` +
+`recoupment_planner`, reusing the prior run's own `sanchay_forecast`
+(untouched by `data_intake`, which only refreshes stock/orders/
+reference tables). A deliberate merge, not a missing step.
+
+**Superseded by S5R.05**: the six real board images (not yet
+available when the above was written) confirm `cover_monitor` as its
+own, sixth step. Split back out - see the S5R entry below.
+
+## S5R.00: the real board images arrived - build vs. the actual boards
+
+Boards 1-6 (PNG/JPG) were added to `docs/sanchay/handoff/` 2026-12-19;
+`SPEC.md` now points to them as authoritative instead of the earlier
+text reproduction. Differences found between what was built and what
+the actual boards say:
+
+1. **`cover_monitor` is a real, separate step** (board 3's own step
+   table: `data_intake` -> `demand_profiler` -> `forecaster` ->
+   `stock_policy` -> `cover_monitor` -> `recoupment_planner`, 6 steps,
+   matching the weekly-run screen's 6 step cards). The earlier
+   "merged into stock_policy" decision was wrong - not a reasonable
+   simplification, a missed requirement. Fixed in S5R.05.
+2. **Purti's lead time is keyed by vendor and item family**, not
+   vendor group and family - "the mean and spread of real lead time
+   for the vendor and item family, from Purti. If Purti has no figure,
+   use the lead time on the purchase order and sd_L of 20% of it."
+   The earlier vendor_group-based index and flat 45-day fallback were
+   both approximations made without the real board text. Fixed in
+   S5R.02 (vendor of the pair's latest PO -> vendor_group+family ->
+   fixed figure, a 3-tier fallback, per explicit instruction).
+3. **The generator must check itself against the true-parameter
+   exception count.** Board 5's own "Checks the generator runs on
+   itself" list includes "Exactly 14 exceptions under the default
+   policy when computed with the true parameters" - this was never
+   built. The 373-exception figure measured in Stage 5 was Sanchay's
+   own *modeled* count (forecast + Purti's vendor-group estimate), not
+   a comparison against this true-parameter check, which didn't exist
+   yet. See S5R.01/S5R.02.
+4. **The hero's planted donor is Wagon depot D** (`genlib/planted.py`
+   already has this: `DONOR_PAIRS = [(HERO_PL, "WD-D", 140), ...]`),
+   but the full Stage-5 run picked WD-G instead. S5R.03 found this is
+   *not* a bug: `surplus_at_donor` requires both `cover > 120` days
+   **and** `on_hand > reorder_point + 30 days of rate`; WD-D clears
+   the first but fails the second (its own `sd_daily` is high enough
+   that its reorder point, 6,169.4, already exceeds its on_hand,
+   5,369), so `surplus_at_donor` = 0 for WD-D. Among the real donors
+   (WD-E, WD-G, WD-K), WD-G has the largest surplus (7,772.5) and wins
+   `recoupment_planner`'s `max(...)` tie-break. Logged in STAGE-05.md
+   per S5R.03's instruction; `DONOR_PAIRS`' WD-D planting is not
+   changed, since fixing it is a generator-planting change out of
+   S5R's scope.
+5. **`transfer_qty` rounds down to pack size; `demand_qty` rounds up**
+   (board 3 doesn't show the transfer rounding rule explicitly in the
+   formula box, but the instruction carrying this session's S5R tasks
+   is explicit and more specific than the board's own text - followed
+   as given). Fixed in S5R.04.
+6. **Sankalp's "demand only" option must size demand to cover the full
+   `net_need`**, not reuse whatever `demand_qty` a transfer already
+   reduced to zero - `cost_now` for that option must reflect buying the
+   whole shortfall, not nothing. Fixed in S5R.04.
+7. `genlib/demand.py`'s `_draw_count()` uses a Gaussian-jitter draw for
+   means >= 30 instead of "Poisson or negative binomial" (board 5's own
+   formula box). Logged, not changed - S5R.09 (the Poisson switch) is
+   conditional on the user adding "GENERATOR: POISSON APPROVED," which
+   was not present this round.

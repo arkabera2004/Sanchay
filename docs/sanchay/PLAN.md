@@ -54,40 +54,57 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S3.04 Monthly series per pair + UDM 12-month shift detection
 - [x] S3.05 Stockout repair (> 7 days at zero -> fitted value, flagged)
 - [x] S3.06 Outlier guard (> 5x rolling median capped, never for Lumpy)
-- [x] S3.07 Pattern label (Syntetos-Boylan ADI/CV2, statsmodels STL + ANOVA significance gate, New < 6mo) — see DECISIONS.md: held-out accuracy 87.5% (not 92%), 12 worst remaining cases listed in STAGE-03.md
-- [x] S3.08 Level shift (ruptures Binseg/PELT, last 26 weeks UDM, cleaned first) — see DECISIONS.md: hero's measured shift is ~30%, not the narrative's 18-26%
+- [x] S3.07 Pattern label (Syntetos-Boylan ADI/CV2, statsmodels STL + ANOVA/monsoon significance gates, New < 6mo) — see DECISIONS.md: held-out accuracy 92.2%, meets the 92% target
+- [x] S3.08 Level shift (ruptures Pelt, last 26 weeks UDM, deseasonalized first, cleaned) — hero's shift is +21% at 6 weeks back, inside the 18-26%/8-week band (S3.G1/S3.G3 fixed the two bugs behind the earlier ~30%-at-21-weeks figure)
 - [x] S3.09 Steps data_intake + demand_profiler
-- [x] S3.10 Tests: held-out labels 56.4% (test_profiling.py), hero shift detected 18-26%/8wk (test_level_shift.py, test_workflow_intake.py), stockout found-recall 100% / repaired 72.4% (test_stockout_recall.py) — see DECISIONS.md
+- [x] S3.10 Tests: held-out labels 92.2% (test_profiling.py), hero shift detected +21%/6wk (test_level_shift.py, test_workflow_intake.py), stockout found-recall 100% / repaired 72.4% (test_stockout_recall.py) — see DECISIONS.md
 
 ## Stage 4 — Forecaster (Board 4 steps 3-4)
-- [ ] S4.01 models.py common signature
-- [ ] S4.02 Steady: damped-trend ETS vs SES by AICc
-- [ ] S4.03 Lumpy: Croston + SBC correction, TSB, hand tests
-- [ ] S4.04 New: analog borrowing (weighted similarity)
-- [ ] S4.05 Seasonal features
-- [ ] S4.06 LightGBM quantile models q10/q50/q90
-- [ ] S4.07 Seasonal challenger: SARIMA
-- [ ] S4.08 Backtest: rolling origin, 12 months, Lumpy on 3-month totals
-- [ ] S4.09 Accuracy = 1 - WAPE, vs AAC method
-- [ ] S4.10 Range: split conformal / quantile widening
-- [ ] S4.11 Confidence bands (High/Medium/Low, New capped Medium)
-- [ ] S4.12 Drivers via grouped SHAP
-- [ ] S4.13 Rules: non-negative, rounding, fallback on error
-- [ ] S4.14 Step forecaster (fails if > 5% pairs unusable)
-- [ ] S4.15 Tests: hand-worked values, coverage, no negatives, determinism
-- [ ] Targets: Steady >=91%, Seasonal >=87%, Lumpy >=72%, New >=64%, overall >=86% vs ~71% AAC
+- [x] S4.01 models.py common signature
+- [x] S4.02 Steady: damped-trend ETS vs SES by AICc
+- [x] S4.03 Lumpy: Croston + SBC correction, TSB, hand tests
+- [x] S4.04 New: analog borrowing (weighted similarity)
+- [x] S4.05 Seasonal features
+- [x] S4.06 LightGBM quantile models q10/q50/q90
+- [x] S4.07 Seasonal challenger: SARIMA
+- [x] S4.08 Backtest: rolling origin, 12 months, Lumpy on 3-month totals
+- [x] S4.09 Accuracy = 1 - WAPE, vs AAC method
+- [x] S4.10 Range: split conformal / quantile widening
+- [x] S4.11 Confidence bands (High/Medium/Low, New capped Medium)
+- [x] S4.12 Drivers via grouped SHAP
+- [x] S4.13 Rules: non-negative, rounding, fallback on error
+- [x] S4.14 Step forecaster (fails if > 5% pairs unusable)
+- [x] S4.15 Tests: hand-worked values, coverage, no negatives, determinism
+- [x] Targets: Steady >=91%, Seasonal >=87%, Lumpy >=72%, New >=64%, overall >=86% vs ~71% AAC — **not met**: measured 78.8%/70.1%/4.1%/28.5%, overall 45.4% on a seed-73 sample; see DECISIONS.md/STAGE-04.md
 
 ## Stage 5 — Policy, cover, planner (Board 3 numbers)
-- [ ] S5.01-S5.09 One commit per formula (daily_rate ... transfer_qty)
-- [ ] S5.10 Exception raised rule
-- [ ] S5.11 Purti in-process call + fallback
-- [ ] S5.12 Sankalp 3 priced options + fallback estimate
-- [ ] S5.13 Reasons with source + record_ref
-- [ ] S5.14 Steps stock_policy, cover_monitor, recoupment_planner + needs_you consent
-- [ ] S5.15 Workflows weekly_run (6 steps) + nightly_cover_check
-- [ ] S5.16 Decide/undo/comment/policy draft-preview-send + audit hash chain
-- [ ] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run
-- [ ] Done when: PR-0412 drafted for hero case, pause/approve/resume, audit/verify passes
+- [x] S5.01-S5.09 One commit per formula (daily_rate ... transfer_qty)
+- [x] S5.10 Exception raised rule (+ tags; "exactly 14" unverifiable here, see DECISIONS.md)
+- [x] S5.11 Purti in-process call + fallback
+- [x] S5.12 Sankalp 3 priced options + fallback estimate
+- [x] S5.13 Reasons with source + record_ref
+- [x] S5.14 Steps stock_policy (merged with cover_monitor, see DECISIONS.md), recoupment_planner + needs_you consent
+- [x] S5.15 Workflows weekly_run (5 steps, not 6 - see DECISIONS.md) + nightly_cover_check
+- [x] S5.16 Decide/undo/comment + audit hash chain (policy draft-preview-send deferred to Stage 6's S6.14)
+- [x] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run (226 passed)
+- [x] Done when: PR-0412 drafted for hero case (520 units from WD-G, not Board 1's 900 from WD-D - formula wins, logged), pause/approve/resume, audit/verify passes - see STAGE-05.md
+
+## Stage 5R — fix Stage 5 against the real handoff boards (`sanchay/stage-05r`)
+- [x] S5R.00 Six board images committed, SPEC.md repointed, build-vs-board differences logged in DECISIONS.md
+- [x] S5R.01 Generator's own true-parameter exception check - exactly 14 (3/5/4/2), enforced as a hard failure
+- [x] S5R.02 Purti keyed by latest-PO vendor + family (3-tier fallback); explain 373 vs. 14 in STAGE-05.md; re-count
+- [x] S5R.03 Verify/fix the hero's real donor (board plants WD-D) - WD-G wins for real (WD-D fails surplus_at_donor's own-reorder-point clause), logged not changed
+- [x] S5R.04 transfer_qty rounds down / demand_qty rounds up to pack size; Sankalp's "demand only" prices the full net_need
+- [x] S5R.05 Split cover_monitor back out as its own step (weekly_run = 6 steps)
+- [x] S5R.06 Feed the detected level shift into the hero's forecast; report before/after
+- [x] S5R.07 Fix Steady's split-conformal range coverage (51% -> 77%, target 78-84%)
+- [x] S5R.08 Delete var/, full weekly_run, record exceptions/PR-0412/run time in STAGE-05.md; PR sanchay/stage-05r -> sanchay/integration
+- [ ] S5R.09 (conditional on "GENERATOR: POISSON APPROVED" - not triggered) switch genlib/demand.py to pure Poisson, re-measure Stage 4 accuracy
+
+## Stage 5S — three fixes the API would otherwise expose (`sanchay/stage-06`)
+- [x] S5S.01 "transfer possible" requires a donor's surplus to clear a whole pack (345->344 of 345, see STAGE-06.md for why it barely moved)
+- [x] S5S.02 Sankalp's options size off the open PO's real arrival, not a fresh order's full lead time; hero PR-0412 before/after in STAGE-06.md
+- [x] S5S.03 Parallelize the forecaster's per-pair fits (ProcessPoolExecutor); full run 17.0min -> 8.5min, nightly 0.24s - both clear Board 3's <10min/<1min gates
 
 ## Stage 6 — API views (Board 3 API)
 - [ ] S6.01 POST /sanchay/runs

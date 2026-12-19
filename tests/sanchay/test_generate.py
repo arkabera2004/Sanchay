@@ -40,6 +40,17 @@ def test_item_depot_counts_per_depot_within_range(generated_data_dir):
         assert 190 <= count <= 252, f"{depot} has {count} pairs"
 
 
+def test_groundtruth_pattern_params_has_one_row_per_pair(generated_data_dir):
+    rows = _read_csv(generated_data_dir / "groundtruth_pattern_params.csv")
+    assert len(rows) == 2840
+    seasonal = [r for r in rows if r["pattern"] == "Seasonal"]
+    lumpy = [r for r in rows if r["pattern"] == "Lumpy"]
+    new = [r for r in rows if r["pattern"] == "New"]
+    assert all(float(r["season_amp"]) != 0 or float(r["fleet_coef"]) != 0 for r in seasonal[:5])
+    assert all(float(r["lumpy_p"]) > 0 for r in lumpy)
+    assert all(r["analog_pl"] for r in new)
+
+
 def test_determinism_two_runs_produce_identical_output(tmp_path):
     # The one test that genuinely needs two independent runs.
     out1, out2 = tmp_path / "run1", tmp_path / "run2"
