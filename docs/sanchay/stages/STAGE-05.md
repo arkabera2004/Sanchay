@@ -219,3 +219,51 @@ exception status on its own, independent of lead time or safety stock.
 | Original Stage 5 (vendor-group Purti, no true-parameter check existed) | 373 | - |
 | After S5R.02 (3-tier Purti) | 295 | -78 |
 | True-parameter count (the oracle, S5R.01) | 14 | the floor every real-pipeline count should be compared against, not equal to |
+
+### S5R.03: the hero's real donor is WD-G, not the planted WD-D
+
+Board 5 plants Depot D (~140 days of cover) as the hero's donor. A
+full-pipeline run (`[data_intake, demand_profiler, forecaster,
+stock_policy]`, old pre-S5R.05 step split, 1,600 pairs covering the
+hero plus every depot holding PL 3010 2217) shows a different depot
+wins under `surplus_at_donor`'s actual formula:
+
+`surplus_at_donor(on_hand, rop, rate, cover) = on_hand - (rop + 30 * rate)`
+**only when `cover > 120` days** (Board 3's own threshold) - a
+second condition past the cover check, not just "cover > 120".
+
+| depot | days of cover | on_hand | reorder_point | surplus_at_donor |
+|---|---|---|---|---|
+| WD-D (board-planted donor) | 133.6 | 5,369 | 6,169.4 | **0.0** - on_hand is already below its *own* reorder point |
+| WD-E | 296.1 | 7,905 | 4,153.5 | 2,950.5 |
+| WD-K | 303.6 | 10,131 | 5,604.2 | 3,525.8 |
+| **WD-G** | 353.3 | 16,851 | 7,647.5 | **7,772.5 - largest, wins** |
+
+WD-D clears the `cover > 120` gate (133.6 days) but fails the
+second clause: its own `reorder_point` is 6,169.4, driven by a high
+`sd_daily` (53.3 - this depot's own demand is volatile), which pushes
+its safety stock up enough that `on_hand` (5,369) no longer exceeds
+`reorder_point + 30 days of its own rate`. Board 3's formula asks
+"would this depot itself need reordering soon if it gave stock away,"
+not just "does it have a lot of days of cover" - WD-D has a lot of
+on-hand stock, but almost all of it is already spoken for by its own
+reorder point, not because of the hero's lead-time story but because
+WD-D's own `sd_daily` happens to be high in this generated dataset.
+
+`recoupment_planner`'s donor selection (`workflow.py`, `recoupment_planner`)
+picks `max(donor_candidates, key=lambda pair: pair[1])` - the single
+largest real surplus among every depot flagged `surplus_at_donor > 0`,
+not the board-planted one. With WD-D disqualified, WD-G's surplus
+(7,772.5) is the largest of the three real donors, so WD-G wins.
+
+This is a deviation from Board 5's planted narrative, not a bug: the
+donor-eligibility formula is Board 3's own spec, applied uniformly to
+every pair, and DONOR_PAIRS' planted WD-D cover figure (~140 days)
+was never checked against the *second* clause of that formula when it
+was planted in Stage 5. Fixing the planting to make WD-D pass (giving
+it a lower `sd_daily`/reorder point) would be in scope for a future
+generator fix, but is out of scope for S5R (S5R.08 doesn't call for
+touching `DONOR_PAIRS`' hero entry, and the real-donor behavior here
+is Board 3's formula working correctly, not Board 5's planted case
+being honored) - logged here per S5R.03's own instruction to "explain
+if a different donor wins," not changed.

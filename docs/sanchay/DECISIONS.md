@@ -439,10 +439,17 @@ the actual boards say:
    yet. See S5R.01/S5R.02.
 4. **The hero's planted donor is Wagon depot D** (`genlib/planted.py`
    already has this: `DONOR_PAIRS = [(HERO_PL, "WD-D", 140), ...]`),
-   but the full Stage-5 run picked WD-G instead - the real board
-   confirms D is the intended donor, so this is a bug to find (S5R.03),
-   not a case of "the formula legitimately prefers a different real
-   donor."
+   but the full Stage-5 run picked WD-G instead. S5R.03 found this is
+   *not* a bug: `surplus_at_donor` requires both `cover > 120` days
+   **and** `on_hand > reorder_point + 30 days of rate`; WD-D clears
+   the first but fails the second (its own `sd_daily` is high enough
+   that its reorder point, 6,169.4, already exceeds its on_hand,
+   5,369), so `surplus_at_donor` = 0 for WD-D. Among the real donors
+   (WD-E, WD-G, WD-K), WD-G has the largest surplus (7,772.5) and wins
+   `recoupment_planner`'s `max(...)` tie-break. Logged in STAGE-05.md
+   per S5R.03's instruction; `DONOR_PAIRS`' WD-D planting is not
+   changed, since fixing it is a generator-planting change out of
+   S5R's scope.
 5. **`transfer_qty` rounds down to pack size; `demand_qty` rounds up**
    (board 3 doesn't show the transfer rounding rule explicitly in the
    formula box, but the instruction carrying this session's S5R tasks
