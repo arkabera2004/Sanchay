@@ -112,6 +112,13 @@ CREATE TABLE IF NOT EXISTS sanchay_forecast (
     PRIMARY KEY (pl_number, depot_code, month)
 );
 
+CREATE TABLE IF NOT EXISTS sanchay_demand_stats (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    sd_daily REAL NOT NULL,
+    PRIMARY KEY (pl_number, depot_code)
+);
+
 CREATE TABLE IF NOT EXISTS sanchay_stock_policy (
     pl_number TEXT NOT NULL,
     depot_code TEXT NOT NULL,
