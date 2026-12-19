@@ -475,3 +475,11 @@ the actual boards say:
    already drafted for the pair's proposal (iMMS/UDM/Purti/IREPS, from
    `build_reasons()`). Revisit if/when Bodham (S6.16) or a dedicated
    diagnostics step is built to generate the richer narrative.
+9. **`GET /sanchay/accuracy`'s `weeks` parameter selects months, not
+   literal weeks.** The backtest history it reads
+   (`sanchay_backtest`, persisted from `forecaster()`'s own
+   `rolling_origin_forecasts()`) is monthly - this build has no
+   weekly-cadence actuals anywhere. `weeks=12` returns the 12 most
+   recent months of backtest rows, not 12 weeks. Kept the board's own
+   parameter name rather than renaming it, since the frontend contract
+   (S6.13) already specifies `?weeks=12`.

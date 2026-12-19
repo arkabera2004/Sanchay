@@ -10,13 +10,19 @@ from fastapi import APIRouter, HTTPException
 
 from core.api import list_runs
 from core.audit import write_audit
+from wayam_sanchay.backtest import accuracy as backtest_accuracy
 from wayam_sanchay.decisions import add_comment, decide_proposal, undo_decision
 from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
+    AccuracyMiss,
+    AccuracyOut,
+    AccuracyWeekPoint,
     CommentRequest,
     DecideFirstItem,
     DecideRequest,
+    DepotCard,
     DepotCount,
+    DepotsOut,
     ExceptionRow,
     ExceptionsOut,
     ExceptionsSummary,
@@ -24,6 +30,7 @@ from wayam_sanchay.schemas import (
     ItemDetailOut,
     ItemRow,
     ItemsOut,
+    PatternAccuracy,
     ProposalCommentOut,
     ProposalDetailOut,
     ProposalListRow,
@@ -37,6 +44,7 @@ from wayam_sanchay.schemas import (
     SeriesPoint,
     SnapshotOut,
     SourceFreshness,
+    TransferOpportunity,
     UndoRequest,
     WhatChangedThisWeek,
 )
@@ -632,3 +640,119 @@ def comment(proposal_id: int, body: CommentRequest) -> dict:
     finally:
         conn.close()
     return add_comment(proposal_id, body.author, body.text)
+
+
+@router.get("/depots")
+def get_depots(workspace: str) -> DepotsOut:
+    """12 cards (items held, median cover, below-reorder/surplus
+    counts) + transfer opportunities from pending transfer proposals
+    (Board 3 S6.12 · screen 06)."""
+    conn = get_connection()
+    try:
+        depots = [dict(r) for r in conn.execute("SELECT code, name FROM sanchay_depots ORDER BY code")]
+        policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
+        items_held_by_depot: dict[str, int] = {}
+        for r in conn.execute("SELECT depot_code, COUNT(*) AS n FROM sanchay_item_depot GROUP BY depot_code"):
+            items_held_by_depot[r["depot_code"]] = r["n"]
+        items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
+        pending_transfers = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM sanchay_proposal WHERE status = 'pending' AND transfer_qty > 0 AND transfer_from_depot IS NOT NULL"
+            )
+        ]
+    finally:
+        conn.close()
+
+    covers_by_depot: dict[str, list[float]] = {}
+    below_reorder_by_depot: dict[str, int] = {}
+    surplus_by_depot: dict[str, int] = {}
+    for row in policy_rows:
+        covers_by_depot.setdefault(row["depot_code"], []).append(row["days_of_cover"])
+        if row["is_exception"]:
+            below_reorder_by_depot[row["depot_code"]] = below_reorder_by_depot.get(row["depot_code"], 0) + 1
+        if row["surplus_at_donor"] > 0:
+            surplus_by_depot[row["depot_code"]] = surplus_by_depot.get(row["depot_code"], 0) + 1
+
+    cards = [
+        DepotCard(
+            depot_code=d["code"], name=d["name"], items_held=items_held_by_depot.get(d["code"], 0),
+            median_days_of_cover=statistics.median(covers_by_depot[d["code"]]) if covers_by_depot.get(d["code"]) else 0.0,
+            below_reorder_count=below_reorder_by_depot.get(d["code"], 0), surplus_count=surplus_by_depot.get(d["code"], 0),
+        )
+        for d in depots
+    ]
+
+    rate_by_pair = {(r["pl_number"], r["depot_code"]): r["daily_rate"] for r in policy_rows}
+    opportunities = []
+    for p in pending_transfers:
+        rate = rate_by_pair.get((p["pl_number"], p["depot_code"]))
+        gained = p["transfer_qty"] / rate if rate else 0.0
+        opportunities.append(TransferOpportunity(
+            proposal_id=p["id"], pl_number=p["pl_number"], description=items_by_pl.get(p["pl_number"], ""),
+            from_depot=p["transfer_from_depot"], to_depot=p["depot_code"], quantity=p["transfer_qty"],
+            days_of_cover_gained=gained,
+        ))
+
+    return DepotsOut(cards=cards, transfer_opportunities=opportunities)
+
+
+@router.get("/accuracy")
+def get_accuracy(weeks: int = 12) -> AccuracyOut:
+    """Four figures, a weekly* series for Sanchay vs. the AAC method,
+    largest misses, and accuracy by pattern (Board 3 S6.13 · screen
+    08). *Reads from `sanchay_backtest`'s monthly rolling-origin
+    backtest rows (persisted in `forecaster()` alongside pair_accuracy/
+    drivers) - this build's native cadence is monthly, not weekly, so
+    `weeks` selects the most recent N *months* of backtest history,
+    not literal weeks (logged in DECISIONS.md)."""
+    conn = get_connection()
+    try:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_backtest ORDER BY month")]
+        items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
+        pattern_by_key = {(r["pl_number"], r["depot_code"]): r["pattern"] for r in conn.execute("SELECT pl_number, depot_code, pattern FROM sanchay_item_depot")}
+    finally:
+        conn.close()
+
+    months_present = sorted({r["month"] for r in rows})
+    recent_months = set(months_present[-weeks:]) if weeks > 0 else set(months_present)
+    rows = [r for r in rows if r["month"] in recent_months]
+
+    pairs_scored = len({(r["pl_number"], r["depot_code"]) for r in rows})
+    sanchay_acc = backtest_accuracy([r["actual"] for r in rows], [r["forecast"] for r in rows]) * 100 if rows else 0.0
+    aac_acc = backtest_accuracy([r["actual"] for r in rows], [r["aac_baseline"] for r in rows]) * 100 if rows else 0.0
+
+    by_month: dict[str, list[dict]] = {}
+    for r in rows:
+        by_month.setdefault(r["month"], []).append(r)
+    series = [
+        AccuracyWeekPoint(
+            month=m,
+            sanchay_accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["forecast"] for r in g]) * 100,
+            aac_accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["aac_baseline"] for r in g]) * 100,
+        )
+        for m, g in sorted(by_month.items())
+    ]
+
+    misses = [
+        AccuracyMiss(
+            pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], ""), depot_code=r["depot_code"],
+            month=r["month"], actual=r["actual"], forecast=r["forecast"],
+            abs_error_pct=abs(r["actual"] - r["forecast"]) / r["actual"] * 100,
+        )
+        for r in rows if r["actual"] > 0
+    ]
+    misses.sort(key=lambda m: -m.abs_error_pct)
+
+    by_pattern_rows: dict[str, list[dict]] = {}
+    for r in rows:
+        pattern = pattern_by_key.get((r["pl_number"], r["depot_code"]), "")
+        by_pattern_rows.setdefault(pattern, []).append(r)
+    by_pattern = [
+        PatternAccuracy(pattern=p, accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["forecast"] for r in g]) * 100)
+        for p, g in sorted(by_pattern_rows.items())
+    ]
+
+    return AccuracyOut(
+        weeks=weeks, sanchay_accuracy_pct=sanchay_acc, aac_accuracy_pct=aac_acc, pairs_scored=pairs_scored,
+        series=series, largest_misses=misses[:10], by_pattern=by_pattern,
+    )

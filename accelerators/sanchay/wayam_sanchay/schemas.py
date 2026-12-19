@@ -244,6 +244,61 @@ class CommentRequest(BaseModel):
     text: str = Field(min_length=1)
 
 
+class DepotCard(BaseModel):
+    depot_code: str
+    name: str
+    items_held: int
+    median_days_of_cover: float
+    below_reorder_count: int
+    surplus_count: int
+
+
+class TransferOpportunity(BaseModel):
+    proposal_id: int
+    pl_number: str
+    description: str
+    from_depot: str
+    to_depot: str
+    quantity: float
+    days_of_cover_gained: float
+
+
+class DepotsOut(BaseModel):
+    cards: list[DepotCard]
+    transfer_opportunities: list[TransferOpportunity]
+
+
+class AccuracyWeekPoint(BaseModel):
+    month: str
+    sanchay_accuracy_pct: float
+    aac_accuracy_pct: float
+
+
+class AccuracyMiss(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    month: str
+    actual: float
+    forecast: float
+    abs_error_pct: float
+
+
+class PatternAccuracy(BaseModel):
+    pattern: str
+    accuracy_pct: float
+
+
+class AccuracyOut(BaseModel):
+    weeks: int
+    sanchay_accuracy_pct: float
+    aac_accuracy_pct: float
+    pairs_scored: int
+    series: list[AccuracyWeekPoint]
+    largest_misses: list[AccuracyMiss]
+    by_pattern: list[PatternAccuracy]
+
+
 class HomeOut(BaseModel):
     week_of: str | None
     items_checked: int

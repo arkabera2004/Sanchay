@@ -121,6 +121,16 @@ CREATE TABLE IF NOT EXISTS sanchay_demand_stats (
     PRIMARY KEY (pl_number, depot_code)
 );
 
+CREATE TABLE IF NOT EXISTS sanchay_backtest (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    actual REAL NOT NULL,
+    forecast REAL NOT NULL,
+    aac_baseline REAL NOT NULL,
+    PRIMARY KEY (pl_number, depot_code, month)
+);
+
 CREATE TABLE IF NOT EXISTS sanchay_stock_policy (
     pl_number TEXT NOT NULL,
     depot_code TEXT NOT NULL,

@@ -208,10 +208,23 @@ def _forecast_one_pair(key: tuple[str, str], label: str, series: list[float]) ->
 
     band = confidence_band(pair_accuracy, label)
     sd_daily = sd_daily_from_residuals(backtest_rows)
+
+    aac_baseline = sum(series[-24:]) / min(24, len(series)) if series else 0.0
+    if label == "Seasonal" and ctx["seasonal_models"] is not None:
+        pair_months = ctx["seasonal_pairs_by_key"][key].months
+        months_for_backtest = pair_months[len(pair_months) - len(backtest_rows):]
+    else:
+        months_for_backtest = [r["month"] for r in backtest_rows]
+    backtest_out = [
+        {"month": m.isoformat() if hasattr(m, "isoformat") else m, "actual": r["actual"], "forecast": r["forecast"], "aac_baseline": r.get("aac_baseline", aac_baseline)}
+        for m, r in zip(months_for_backtest, backtest_rows, strict=True)
+    ]
+
     return {
         "key": key, "model": result.model, "is_fallback": is_fallback,
         "horizon_months": result.horizon_months, "q10": result.q10, "q50": result.q50, "q90": result.q90,
         "band": band, "sd_daily": sd_daily, "pair_accuracy": pair_accuracy, "drivers": result.drivers,
+        "backtest": backtest_out,
     }
 
 
@@ -312,6 +325,11 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
                 "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily, pair_accuracy, drivers_json) VALUES (?,?,?,?,?)",
                 (key[0], key[1], res["sd_daily"], res["pair_accuracy"], json.dumps(res["drivers"])),
             )
+            for b in res["backtest"]:
+                conn.execute(
+                    "INSERT OR REPLACE INTO sanchay_backtest (pl_number, depot_code, month, actual, forecast, aac_baseline) VALUES (?,?,?,?,?,?)",
+                    (key[0], key[1], b["month"], b["actual"], b["forecast"], b["aac_baseline"]),
+                )
         conn.commit()
     finally:
         conn.close()
