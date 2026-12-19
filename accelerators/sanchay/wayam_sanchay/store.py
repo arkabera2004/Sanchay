@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS sanchay_stock_policy (
     dues_on_time REAL NOT NULL,
     is_exception INTEGER NOT NULL DEFAULT 0,
     exception_tags TEXT NOT NULL DEFAULT '',
+    surplus_at_donor REAL NOT NULL DEFAULT 0,
     PRIMARY KEY (pl_number, depot_code)
 );
 

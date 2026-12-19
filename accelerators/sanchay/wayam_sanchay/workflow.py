@@ -326,11 +326,11 @@ def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
             conn.execute(
                 "INSERT OR REPLACE INTO sanchay_stock_policy (pl_number, depot_code, daily_rate, days_of_cover, "
                 "lead_time_days, sd_lead_time_days, lead_time_source, sd_daily, safety_stock, reorder_point, "
-                "aac_proposed, on_hand, dues_on_time, is_exception, exception_tags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "aac_proposed, on_hand, dues_on_time, is_exception, exception_tags, surplus_at_donor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     key[0], key[1], row["daily_rate"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"],
                     row["lead_time_source"], row["sd_daily"], row["safety_stock"], row["reorder_point"], row["aac_proposed"],
-                    row["on_hand"], row["dues_on_time"], int(row["is_exception"]), ",".join(tags),
+                    row["on_hand"], row["dues_on_time"], int(row["is_exception"]), ",".join(tags), row["surplus"],
                 ),
             )
         conn.commit()
