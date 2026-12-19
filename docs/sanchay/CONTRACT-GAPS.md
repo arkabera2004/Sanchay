@@ -29,3 +29,16 @@ anywhere in the data contract (`genlib/fleet.py` never generates one).
 schedule (this month, +1, +2) and leaves `rakes_examined` out rather
 than inventing a column or tuning the generator to add one. If a real
 signal is ever added upstream, wire it in here.
+
+## `ireps_orders.csv`'s `due_on` is the generator's own actual-arrival answer key
+
+`genlib/stock.py` sets `due_on = promised_on + overrun` where `overrun`
+is the *real, already-drawn* lateness for that specific PO - it's not
+a planning input, it's literally when the order will actually arrive
+in the simulation (used by `stock.py` itself to post the receipt). A
+real planner at `as_of` can only ever know `promised_on`; using
+`due_on` to decide whether an order will land inside a window would be
+reading the answer key. `policy.py`'s `dues_on_time()`/
+`expected_arrival()` (S5.10) read only `promised_on`, adjusted by
+Purti's own observed `late_share` for that vendor-group/family, not
+`due_on`.

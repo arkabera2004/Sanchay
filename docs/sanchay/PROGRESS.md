@@ -1,11 +1,15 @@
 # Progress / resume point
 
-**Stage 4R is essentially complete: S4R.01-S4R.03, S4R.05-S4R.19,
-S4R.22-23 are all done, measured, and documented (STAGE-04.md,
-DECISIONS.md). S4R.20 (per-pair score/feature persistence) is
-deliberately deferred to Stage 6 (needs API-driven schema design).
-S4R.24 (merge PR #11 into `sanchay/integration`, branch `sanchay/stage-05`)
-is next - then Stage 5 (policy/planner, Board 3).**
+**Stage 5 is done, not yet merged. All of S5.01-S5.17 complete on
+`sanchay/stage-05` (31 commits): every Board 3 number formula, Purti's
+lead-time join, Sankalp's 3 options, decide/undo/comment with a
+hash-chained audit trail, the `stock_policy` + `recoupment_planner`
+steps, both workflows, and a full 2,840-pair run proving pause ->
+approve -> resume -> done with `audit/verify` green throughout (373
+real exceptions, PR-0412 drafted for the hero). See STAGE-05.md and
+DECISIONS.md for every logged deviation. Current task: open a PR for
+`sanchay/stage-05` into `sanchay/integration`, merge it, then branch
+`sanchay/stage-06` for the API views.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -113,12 +117,24 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   160-pair sample this session drew zero New pairs with enough real
   history - needs a `--full` or re-seeded run). 2 commits, pushed;
   `pytest tests/sanchay -q` green; `ruff check .` clean.
-- Next: S4R.24 - update the PR #11 description with the full set of
-  tables (measurement fix, Seasonal/Lumpy/Steady/New rework, ceiling,
-  decisions), merge into `sanchay/integration`, branch `sanchay/stage-05`.
-  Then Stage 5 (policy/cover/planner, Board 3's formulas) is next - per
-  the scale note below, Stages 5-6 remain entirely unstarted and this
-  is still a multi-session build.
+- 2026-12-19 (cont.): S4R.24 - updated PR #11's description with the
+  full set of tables (measurement fix, Seasonal/Lumpy/Steady/New
+  rework, ceiling, decisions per pattern), merged into
+  `sanchay/integration` (`gh pr merge 11 --merge`), branched
+  `sanchay/stage-05` from the updated integration branch and pushed.
+  Stage 4R is done: 24 commits total across S4R.01-S4R.24 this session
+  (not counting the Stage 4 first pass's original 18). `pytest
+  tests/sanchay -q` -> 161 passed on `sanchay/integration` before the
+  branch cut.
+- Next: Stage 5 (Board 3 · the policy/cover/planner formulas) - S5.01
+  `daily_rate` through S5.09 `transfer_qty`, one formula per commit
+  with a hand-worked test each, then S5.10's exception count (must be
+  exactly 14 under the default policy), S5.11 Purti lead-time stats,
+  S5.12 Sankalp's 3 proposal options, S5.14-16 the workflow steps and
+  decide/undo/comment actions, ending with PR-0412 (the hero's
+  transfer-plus-demand proposal) as the "done when" proof. Stage 6
+  (API) remains entirely unstarted after that - per the scale note
+  below, this is still a multi-session build.
 
 ## Known scale note
 

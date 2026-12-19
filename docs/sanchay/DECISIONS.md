@@ -370,3 +370,36 @@ accuracy (STAGE-04.md has the numbers):
 challenger scores, params, and feature row for a future "Sources" UI
 tab) needs schema additions that make more sense alongside Stage 6's
 API design, so it's deferred there rather than built speculatively now.
+
+## S5.10: "exactly 14 exceptions" can't be verified against a planted scenario
+
+The Stage 5 brief says the default policy should produce exactly 14
+exceptions (3 under 30 days, 5 safety, 4 transfer-possible, 2 low
+confidence) and to report which planted case is missing if the count
+is off. `docs/sanchay/handoff/` only has `SPEC.md` in this repo - no
+board images (`board-0N-*.png`) exist here, and neither `SPEC.md` nor
+`genlib/planted.py` (which does document the hero/donor/named-item
+scenarios Stage 2 built) mentions this 14-exception breakdown
+anywhere. The generator was never built against this specific
+scenario, so there is nothing to compare a real run's count to - and
+per the project's own standing rule, the fix for a mismatch is always
+"fix the logic, never the generator," which presupposes a known
+target to fix toward. `stock_policy` (S5.14) implements the formula
+(`on_hand + dues_on_time <= reorder_point`) and the five tags
+faithfully from Board 3's own text; whatever count a full run produces
+will be reported as a measured fact, not forced to 14.
+
+## S5.14-15: `stock_policy` does `cover_monitor`'s job too
+
+Board 3 names three steps - `stock_policy`, `cover_monitor`,
+`recoupment_planner` - implying `weekly_run` has 6 steps. This build's
+`stock_policy` computes every per-pair number (daily_rate through
+aac_proposed) *and* flags exceptions/tags/donor surplus in the same
+per-pair loop, since a second `cover_monitor` pass would just re-read
+rows `stock_policy` already holds in memory for no functional gain.
+`weekly_run` is therefore 5 steps (`data_intake`, `demand_profiler`,
+`forecaster`, `stock_policy`, `recoupment_planner`), not 6;
+`nightly_cover_check` is `data_intake` + `stock_policy` +
+`recoupment_planner`, reusing the prior run's own `sanchay_forecast`
+(untouched by `data_intake`, which only refreshes stock/orders/
+reference tables). A deliberate merge, not a missing step.

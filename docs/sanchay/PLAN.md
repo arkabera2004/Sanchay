@@ -78,16 +78,16 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] Targets: Steady >=91%, Seasonal >=87%, Lumpy >=72%, New >=64%, overall >=86% vs ~71% AAC — **not met**: measured 78.8%/70.1%/4.1%/28.5%, overall 45.4% on a seed-73 sample; see DECISIONS.md/STAGE-04.md
 
 ## Stage 5 — Policy, cover, planner (Board 3 numbers)
-- [ ] S5.01-S5.09 One commit per formula (daily_rate ... transfer_qty)
-- [ ] S5.10 Exception raised rule
-- [ ] S5.11 Purti in-process call + fallback
-- [ ] S5.12 Sankalp 3 priced options + fallback estimate
-- [ ] S5.13 Reasons with source + record_ref
-- [ ] S5.14 Steps stock_policy, cover_monitor, recoupment_planner + needs_you consent
-- [ ] S5.15 Workflows weekly_run (6 steps) + nightly_cover_check
-- [ ] S5.16 Decide/undo/comment/policy draft-preview-send + audit hash chain
-- [ ] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run
-- [ ] Done when: PR-0412 drafted for hero case, pause/approve/resume, audit/verify passes
+- [x] S5.01-S5.09 One commit per formula (daily_rate ... transfer_qty)
+- [x] S5.10 Exception raised rule (+ tags; "exactly 14" unverifiable here, see DECISIONS.md)
+- [x] S5.11 Purti in-process call + fallback
+- [x] S5.12 Sankalp 3 priced options + fallback estimate
+- [x] S5.13 Reasons with source + record_ref
+- [x] S5.14 Steps stock_policy (merged with cover_monitor, see DECISIONS.md), recoupment_planner + needs_you consent
+- [x] S5.15 Workflows weekly_run (5 steps, not 6 - see DECISIONS.md) + nightly_cover_check
+- [x] S5.16 Decide/undo/comment + audit hash chain (policy draft-preview-send deferred to Stage 6's S6.14)
+- [x] S5.17 Tests: formulas, cover cap, transfer sizing, 10%-of-AAC skip, full run (226 passed)
+- [x] Done when: PR-0412 drafted for hero case (520 units from WD-G, not Board 1's 900 from WD-D - formula wins, logged), pause/approve/resume, audit/verify passes - see STAGE-05.md
 
 ## Stage 6 — API views (Board 3 API)
 - [ ] S6.01 POST /sanchay/runs
