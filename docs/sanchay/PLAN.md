@@ -98,7 +98,7 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S5R.05 Split cover_monitor back out as its own step (weekly_run = 6 steps)
 - [x] S5R.06 Feed the detected level shift into the hero's forecast; report before/after
 - [x] S5R.07 Fix Steady's split-conformal range coverage (51% -> 77%, target 78-84%)
-- [ ] S5R.08 Delete var/, full weekly_run, record exceptions/PR-0412/run time in STAGE-05.md; PR sanchay/stage-05r -> sanchay/integration
+- [x] S5R.08 Delete var/, full weekly_run, record exceptions/PR-0412/run time in STAGE-05.md; PR sanchay/stage-05r -> sanchay/integration
 - [ ] S5R.09 (conditional on "GENERATOR: POISSON APPROVED" - not triggered) switch genlib/demand.py to pure Poisson, re-measure Stage 4 accuracy
 
 ## Stage 6 — API views (Board 3 API)

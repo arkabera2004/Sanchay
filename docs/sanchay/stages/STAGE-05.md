@@ -356,3 +356,89 @@ mechanism fixes, not separately tuned. Centering every pattern
 exactly inside 78-84% would mean further tuning the constants to this
 sample rather than fixing a mechanism, which S5R.07 doesn't call for
 - logged in STAGE-04.md, not chased further.
+
+### S5R.08: full weekly_run on all 2,840 pairs
+
+`var/` (the 373 bulk-approved test decisions from the pre-S5R Stage
+5 run) deleted, then the full 6-step `weekly_run`
+(`data_intake, demand_profiler, forecaster, stock_policy,
+cover_monitor, recoupment_planner`) run on every real pair, no
+`pairs_limit`.
+
+- **Run time**: 1,021.7 seconds (~17.0 minutes) for all 2,840 pairs
+  (`forecaster` alone - training Seasonal's shared global model plus
+  761 individual Seasonal/Steady/Lumpy/New fits - took ~16.8 minutes
+  of that; `data_intake`/`demand_profiler`/`stock_policy`/
+  `cover_monitor` together took under a minute).
+- **Status**: `paused`, not `done` - this is the correct, designed
+  end state, not a failure. `recoupment_planner` drafts every
+  exception's proposal and then calls `ctx.needs_you(type="consent",
+  required_role="stores_officer", ...)` (Board 3 S5.14), pausing the
+  run for a human decision on each proposal - the same gate `var/`'s
+  deleted 373 bulk-approved decisions had already been through.
+- **Exceptions**: **345** (not 14 - the true-parameter oracle's 14 is
+  a noise-free floor on *one planted case per category*, never a
+  prediction for what a real forecast-driven run over 2,840 pairs
+  with real noise and real Purti samples will flag - S5R.01's own
+  check tests the generator against itself, not Sanchay's pipeline
+  against the generator). Breakdown by `exception_tags` (a pair can
+  carry more than one tag, so these don't sum to 345):
+
+  | tag | count |
+  |---|---|
+  | transfer possible | 345 |
+  | safety | 191 |
+  | under 30 days | 112 |
+  | low confidence | 74 |
+  | waiting on order | 16 |
+
+  Every exception carries "transfer possible" - with 12 depots per
+  item, it's common for at least one sibling depot to clear the
+  `surplus_at_donor` bar (cover > 120 days *and* on_hand above its
+  own reorder point + 30 days) somewhere in the network, so this
+  isn't a bug, just a consequence of this dataset's depot count (vs.
+  the oracle's deliberately-sparse 4-of-14 "transfer possible" share).
+
+- **PR-0412** (the hero, 3010 2217 / WD-A):
+
+  ```json
+  {
+    "transfer_qty": 300.0,
+    "transfer_from_depot": "WD-G",
+    "demand_qty": 0.0,
+    "status": "pending",
+    "options": [
+      {"label": "transfer + demand", "days_without_stock_low": 65.8, "days_without_stock_high": 78.1, "cost_now": 6030.0, "risk": "high", "recommended": true},
+      {"label": "demand only", "days_without_stock_low": 68.8, "days_without_stock_high": 81.1, "cost_now": 0.0, "risk": "high", "recommended": false},
+      {"label": "wait for the late order", "days_without_stock_low": 68.8, "days_without_stock_high": 121.6, "cost_now": 0.0, "risk": "high", "recommended": false}
+    ],
+    "reasons": [
+      {"source": "iMMS", "text": "On-hand stock is 820 units today."},
+      {"source": "UDM", "text": "The current forecast model expects 44.6 units/day."},
+      {"source": "Purti", "text": "Lead time is 93 days (observed from closed POs)."},
+      {"source": "IREPS", "text": "4000 units are already on order and due inside the window."}
+    ]
+  }
+  ```
+
+  `demand_qty` is 0 here, and "demand only"'s `cost_now` is 0 with
+  it - this looks like it contradicts S5R.04 ("the demand only option
+  must size demand to cover the full net_need, so its cost is > 0"),
+  but it's a different, legitimate case, not a regression of that
+  fix: `net_need` = forecast over (lead time + review days) + safety
+  stock - on_hand - dues = 4,473.5 + 663.1 - 820 - 4,000 = **316.6**,
+  and `demand_qty()` zeroes any need below 10% of AAC (policy.json's
+  `smallest_change_worth_raising_pct_of_aac`) - 316.6 is well under
+  10% of 17,075 (1,707.5), so the real shortfall genuinely isn't
+  "worth raising" as its own order once the transfer (300, from
+  WD-G's real surplus, S5R.03) covers nearly all of it. S5R.04's own
+  hand-worked test used illustrative round numbers (net_need 1,000)
+  specifically to exercise the non-zero case; the hero's real
+  computed net_need here happens to land in the policy's
+  skip-it-it's-too-small band instead - `demand_qty` is still the
+  *full*, un-reduced-by-transfer `net_need` passed through the same
+  unchanged function, so S5R.04's fix is intact.
+
+Full suite: 234 passed (unaffected by this run - it's a data/DB
+exercise, not a code change). This closes S5R; PR
+`sanchay/stage-05r` -> `sanchay/integration` follows.

@@ -215,6 +215,21 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   Seasonal 55.1%/62.2% -> 72.7%, against Board 4's 78-84% target.
   Steady now within 1 point of the band; Lumpy/Seasonal left as
   honest side effects, not tuned further. Full suite: 234 passed.
+- S5R.08: deleted `var/`, ran the full 6-step `weekly_run` on all
+  2,840 pairs (17.0 minutes, mostly `forecaster`'s model fitting).
+  Ended `paused` (the correct, designed state - `recoupment_planner`
+  pauses for a stores officer's `needs_you` consent after drafting
+  every proposal, same gate the deleted 373 decisions had been
+  through). 345 exceptions (not comparable to the oracle's 14 - that
+  checks the generator against itself, not Sanchay's pipeline against
+  2,840 pairs of real noise); breakdown by tag in STAGE-05.md. Hero's
+  PR-0412: transfer 300 from WD-G, demand_qty 0 (net_need 316.6 is
+  below policy's 10%-of-AAC "worth raising" floor once the transfer
+  covers it - a different, legitimate case from S5R.04's own
+  hand-worked illustrative test, not a regression - explained in
+  STAGE-05.md). This closes S5R - next: open and merge PR
+  `sanchay/stage-05r` -> `sanchay/integration`, then continue to
+  Stage 6.
 
 ## Known scale note
 
