@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from wayam_sanchay.purti import load_po_lead_times
+from wayam_sanchay.purti import build_lead_time_index, lead_time_for_pair, load_po_lead_times, load_vendor_groups
 
 DATA_DIR = Path(__file__).parent.parent.parent / "data" / "sanchay"
 
@@ -64,3 +64,37 @@ def test_load_po_lead_times_against_the_real_generated_data():
     assert len(rows) > 1000
     assert all(r["lead_days"] >= 0 for r in rows)
     assert all(isinstance(r["late"], bool) for r in rows)
+
+
+def test_load_vendor_groups_against_the_real_generated_data():
+    groups = load_vendor_groups(DATA_DIR)
+    assert groups["Vendor 1001"] == "VG1"
+
+
+def test_build_lead_time_index_hand_worked_mean_and_late_share():
+    rows = [
+        {"vendor_name": "V1", "pl_number": "PL1", "lead_days": 10, "late": False},
+        {"vendor_name": "V1", "pl_number": "PL1", "lead_days": 20, "late": True},
+    ]
+    vendor_groups = {"V1": "VG1"}
+    items_by_pl = {"PL1": {"family": "Hoses and pipes"}}
+    index = build_lead_time_index(rows, vendor_groups, items_by_pl)
+    stats = index[("VG1", "Hoses and pipes")]
+    assert stats["mean_days"] == 15.0
+    assert stats["late_share"] == 0.5
+    assert stats["n"] == 2
+
+
+def test_lead_time_for_pair_uses_the_index_when_available():
+    index = {("VG1", "Hoses and pipes"): {"mean_days": 15.0, "sd_days": 5.0, "late_share": 0.5, "n": 2}}
+    result = lead_time_for_pair("VG1", "Hoses and pipes", index)
+    assert result["source"] == "purti"
+    assert result["mean_days"] == 15.0
+
+
+def test_lead_time_for_pair_falls_back_with_a_warning_when_absent():
+    result = lead_time_for_pair("VG9", "Nothing", {})
+    assert result["source"] == "fallback"
+    assert result["mean_days"] == 45.0
+    assert result["sd_days"] == 9.0  # 20% of 45
+    assert "warning" in result
