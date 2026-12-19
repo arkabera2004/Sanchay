@@ -10,6 +10,7 @@ from wayam_sanchay.policy import (
     reorder_point,
     safety_stock,
     surplus_at_donor,
+    transfer_qty,
     z_for_criticality,
 )
 
@@ -109,3 +110,15 @@ def test_surplus_at_donor_is_zero_below_the_120_day_cover_gate():
 
 def test_surplus_at_donor_floors_at_zero():
     assert surplus_at_donor(on_hand=100.0, rop=200.0, rate=5.0, cover=130.0) == 0.0
+
+
+def test_transfer_qty_capped_by_need():
+    assert transfer_qty(surplus=650.0, need_until_order_lands=400.0) == 400.0
+
+
+def test_transfer_qty_capped_by_surplus():
+    assert transfer_qty(surplus=200.0, need_until_order_lands=400.0) == 200.0
+
+
+def test_transfer_qty_floors_at_zero():
+    assert transfer_qty(surplus=200.0, need_until_order_lands=-50.0) == 0.0

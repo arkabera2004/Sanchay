@@ -86,6 +86,12 @@ def surplus_at_donor(on_hand: float, rop: float, rate: float, cover: float) -> f
     return max(0.0, on_hand - (rop + DAYS_PER_MONTH * rate))
 
 
+def transfer_qty(surplus: float, need_until_order_lands: float) -> float:
+    """min(surplus at the donor, what the receiving pair needs before
+    its own new order lands), floored at 0 (Board 3's "transfer_qty")."""
+    return max(0.0, min(surplus, need_until_order_lands))
+
+
 def demand_qty(need: float, pack_size: int, aac: float, min_pct_of_aac: float = 0.10) -> float:
     """net_need rounded UP to a whole pack, or 0 if there's no real
     shortfall or it's too small to be worth raising (Board 3: skip
