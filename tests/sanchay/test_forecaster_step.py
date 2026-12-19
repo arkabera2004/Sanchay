@@ -45,5 +45,8 @@ def test_forecaster_step_persists_forecasts_for_every_pair(fresh_db):
             assert row["q10"] <= row["q50"] <= row["q90"]
             assert row["q10"] >= 0
             assert row["confidence_band"] in ("High", "Medium", "Low")
+
+        sd_daily_pairs = {(r["pl_number"], r["depot_code"]) for r in conn.execute("SELECT * FROM sanchay_demand_stats")}
+        assert sd_daily_pairs == pairs
     finally:
         conn.close()

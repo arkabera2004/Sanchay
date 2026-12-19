@@ -18,6 +18,7 @@ from wayam_sanchay.forecasters.seasonal_categories import load_item_categories
 from wayam_sanchay.forecasters.seasonal_challenger import safe_forecast_with_challenger
 from wayam_sanchay.forecasters.seasonal_exog import load_fleet_holdings, load_overhaul_schedule
 from wayam_sanchay.forecasters.seasonal_global import SeasonalPairInput, build_training_frame, save_models, train_global_models
+from wayam_sanchay.policy import sd_daily_from_residuals
 from wayam_sanchay.profiling import (
     classify_pattern,
     detect_level_shift,
@@ -182,6 +183,7 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
                 is_fallback = result.model.startswith("fallback")
                 winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
                 pair_accuracy = max(0.0, 1 - winner_wape)
+                backtest_rows = [] if scores is None else scores["backtest_rows"]
             else:
                 kwargs = {}
                 if label == "New":
@@ -203,6 +205,7 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
 
             fallback_count += int(is_fallback)
             band = confidence_band(pair_accuracy, label)
+            sd_daily = sd_daily_from_residuals(backtest_rows)
 
             for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):
                 conn.execute(
@@ -210,6 +213,10 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
                     "VALUES (?,?,?,?,?,?,?,?,?)",
                     (key[0], key[1], month.isoformat(), result.model, q10, q50, q90, band, int(is_fallback)),
                 )
+            conn.execute(
+                "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily) VALUES (?,?,?)",
+                (key[0], key[1], sd_daily),
+            )
         conn.commit()
     finally:
         conn.close()
