@@ -7,7 +7,10 @@ hand-worked value.
 
 from __future__ import annotations
 
+import datetime as dt
 import math
+
+LATE_BUFFER_DAYS = 14
 
 DAYS_PER_MONTH = 30
 
@@ -84,6 +87,28 @@ def surplus_at_donor(on_hand: float, rop: float, rate: float, cover: float) -> f
     if cover <= 120:
         return 0.0
     return max(0.0, on_hand - (rop + DAYS_PER_MONTH * rate))
+
+
+def expected_arrival(promised_on: dt.date, late_share: float, late_buffer_days: int = LATE_BUFFER_DAYS) -> dt.date:
+    """promised_on, pushed later in proportion to how often this
+    vendor/family combination runs late (Purti's own late_share) -
+    `ireps_orders.csv`'s own `due_on` column is the generator's actual-
+    arrival answer key (see CONTRACT-GAPS.md), not something a real
+    planner knows in advance, so only `promised_on` is read here."""
+    return promised_on + dt.timedelta(days=round(late_share * late_buffer_days))
+
+
+def dues_on_time(open_orders: list[dict], as_of: dt.date, window_days: float, late_share: float) -> float:
+    """Total qty of open orders whose Purti-adjusted expected arrival
+    falls inside [as_of, as_of + window_days] (Board 3: "counts an
+    open order only if its expected arrival... is inside the window")."""
+    window_end = as_of + dt.timedelta(days=window_days)
+    total = 0.0
+    for order in open_orders:
+        arrival = expected_arrival(order["promised_on"], late_share)
+        if as_of <= arrival <= window_end:
+            total += order["qty"]
+    return total
 
 
 def transfer_qty(surplus: float, need_until_order_lands: float) -> float:

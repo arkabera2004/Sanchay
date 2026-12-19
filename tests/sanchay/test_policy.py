@@ -1,3 +1,4 @@
+import datetime as dt
 import math
 
 from wayam_sanchay.policy import (
@@ -5,6 +6,8 @@ from wayam_sanchay.policy import (
     daily_rate,
     days_of_cover,
     demand_qty,
+    dues_on_time,
+    expected_arrival,
     max_cover_days_for_criticality,
     net_need,
     reorder_point,
@@ -122,3 +125,25 @@ def test_transfer_qty_capped_by_surplus():
 
 def test_transfer_qty_floors_at_zero():
     assert transfer_qty(surplus=200.0, need_until_order_lands=-50.0) == 0.0
+
+
+def test_expected_arrival_hand_worked():
+    """promised Jan 1, late_share=0.5, buffer=14 -> +7 days -> Jan 8."""
+    assert expected_arrival(dt.date(2026, 1, 1), late_share=0.5) == dt.date(2026, 1, 8)
+
+
+def test_expected_arrival_is_unchanged_for_a_reliable_vendor():
+    assert expected_arrival(dt.date(2026, 1, 1), late_share=0.0) == dt.date(2026, 1, 1)
+
+
+def test_dues_on_time_hand_worked():
+    as_of = dt.date(2026, 1, 1)
+    orders = [
+        {"promised_on": dt.date(2026, 1, 10), "qty": 100.0},  # arrival Jan 17 (late_share 0.5 -> +7) - inside
+        {"promised_on": dt.date(2026, 2, 20), "qty": 50.0},  # arrival Feb 27 - outside a 20-day window
+    ]
+    assert dues_on_time(orders, as_of, window_days=20, late_share=0.5) == 100.0
+
+
+def test_dues_on_time_is_zero_with_no_open_orders():
+    assert dues_on_time([], dt.date(2026, 1, 1), window_days=20, late_share=0.1) == 0.0
