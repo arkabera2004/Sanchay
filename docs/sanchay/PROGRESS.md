@@ -158,18 +158,45 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   the 150-line guideline, the calibration and its own verification
   function are too tightly coupled to split), pushed; full suite ->
   226 passed; `ruff check .` clean.
-- Next: S5R.02 - fix `purti.py` to key by the pair's latest-PO vendor
-  (not vendor_group) + family, with vendor_group+family then a fixed
-  figure as the fallback chain; explain the 373-vs-14 gap with a table
-  in STAGE-05.md; re-run the full pipeline and report the new exception
-  count. Then S5R.03 (why the full run's donor wasn't WD-D),
-  S5R.04 (transfer_qty rounds down, demand-only prices the full
-  net_need), S5R.05 (split `cover_monitor` back out as its own step),
-  S5R.06 (feed the detected level shift into the hero's forecast),
-  S5R.07 (fix Steady's range coverage), S5R.08 (delete var/, re-run,
-  open PR `sanchay/stage-05r` -> `sanchay/integration`). S5R.09 (switch
-  the generator to pure Poisson) is conditional on the user adding
-  "GENERATOR: POISSON APPROVED" and was not triggered this round.
+- S5R.02: fixed `purti.py` to key by the pair's latest-PO vendor +
+  family (tier 1), falling back to vendor_group+family (tier 2), then
+  a fixed figure (tier 3). Re-ran the full pipeline: 373 -> 295
+  exceptions. Explained the remaining 295-vs-14 gap with a hero-based
+  table in STAGE-05.md - the hero's own forecast rate is ~25% low
+  against the true rate, large enough on its own to flip `is_exception`
+  from True to False for that pair, foreshadowing S5R.06.
+- S5R.03: diagnosed why the full run's donor isn't the board-planted
+  WD-D. Not a bug - `surplus_at_donor` requires both `cover > 120`
+  days and `on_hand > reorder_point + 30 days of rate`; WD-D clears
+  the first but fails the second (its own high `sd_daily` pushes its
+  reorder point above its on_hand). Among the real donors (WD-E,
+  WD-G, WD-K), WD-G has the largest surplus and wins
+  `recoupment_planner`'s `max()` tie-break. Logged in STAGE-05.md and
+  DECISIONS.md; `DONOR_PAIRS`' WD-D planting left unchanged (fixing it
+  is a generator-planting change, out of S5R's scope).
+- S5R.04: `transfer_qty` now rounds down to pack size (`math.floor`);
+  Sankalp's "transfer + demand" `cost_now` now includes
+  `estimate_transfer_cost` (5% of transfer value) on top of the
+  remaining demand cost; confirmed "demand only" already sized to the
+  full `net_need`. Hand-worked hero test: transfer+demand = Rs
+  211,050, demand only = Rs 402,000.
+- S5R.05: split `cover_monitor` back out as its own step, per Board
+  3's 6-step chain. `stock_policy` now only persists the numbers
+  (daily_rate, lead time, `late_share`, safety_stock, reorder_point,
+  aac_proposed); the new `cover_monitor` step computes days_of_cover,
+  dues_on_time, is_exception, exception_tags, surplus_at_donor from
+  those plus stock_today/orders. `weekly_run` is now the full 6-step
+  chain; `nightly_cover_check` = `[data_intake, cover_monitor,
+  recoupment_planner]`. Full suite: 234 passed.
+- Next: S5R.06 - feed the detected level shift (+21% six weeks back)
+  into the hero's forecast; report forecast and days of cover before
+  vs. after. Then S5R.07 (fix Steady's split-conformal range coverage,
+  51% -> target 78-84%), S5R.08 (delete var/, full weekly_run, record
+  exceptions/PR-0412/run time in STAGE-05.md, open and merge PR
+  `sanchay/stage-05r` -> `sanchay/integration`, continue to Stage 6).
+  S5R.09 (switch the generator to pure Poisson) is conditional on the
+  user adding "GENERATOR: POISSON APPROVED" and was not triggered
+  this round.
 
 ## Known scale note
 
