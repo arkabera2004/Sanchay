@@ -4,6 +4,7 @@ from wayam_sanchay.policy import (
     aac_proposed,
     daily_rate,
     days_of_cover,
+    demand_qty,
     max_cover_days_for_criticality,
     net_need,
     reorder_point,
@@ -79,3 +80,18 @@ def test_net_need_hand_worked():
 
 def test_net_need_is_negative_when_well_stocked():
     assert net_need(forecast_over_window=50.0, stock_safety=10.0, on_hand=200.0, dues_on_time=0.0) == -140.0
+
+
+def test_demand_qty_hand_worked_rounds_up_to_pack_size():
+    """need=100, pack=30, aac=500 (10% floor = 50, 100 clears it) ->
+    ceil(100/30) = 4 packs -> 120."""
+    assert demand_qty(need=100.0, pack_size=30, aac=500.0) == 120
+
+
+def test_demand_qty_skips_a_change_too_small_to_raise():
+    """need=40 < 10% of aac=500 (50) -> skipped."""
+    assert demand_qty(need=40.0, pack_size=30, aac=500.0) == 0.0
+
+
+def test_demand_qty_skips_a_non_positive_need():
+    assert demand_qty(need=-10.0, pack_size=30, aac=500.0) == 0.0

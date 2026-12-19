@@ -74,3 +74,15 @@ def net_need(forecast_over_window: float, stock_safety: float, on_hand: float, d
     dues_on_time - the true shortfall an order needs to cover, net of
     what's already coming (Board 3's "net_need")."""
     return forecast_over_window + stock_safety - on_hand - dues_on_time
+
+
+def demand_qty(need: float, pack_size: int, aac: float, min_pct_of_aac: float = 0.10) -> float:
+    """net_need rounded UP to a whole pack, or 0 if there's no real
+    shortfall or it's too small to be worth raising (Board 3: skip
+    below `smallest_change_worth_raising_pct_of_aac` of AAC, 10% by
+    policy.json's default)."""
+    if need <= 0 or need < min_pct_of_aac * aac:
+        return 0.0
+    if pack_size <= 0:
+        return need
+    return math.ceil(need / pack_size) * pack_size
