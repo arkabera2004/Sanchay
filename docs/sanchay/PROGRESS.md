@@ -1,12 +1,13 @@
 # Progress / resume point
 
-**Stage 5R is done and merged. PR #13 merged into `sanchay/integration`:
-6-step `weekly_run`/`nightly_cover_check`, Purti's 3-tier lead-time
-lookup, the Sankalp 3-option planner, audited decide/undo/comment, and
-the generator's 14-true-exception self-check. `sanchay/stage-06` has
-been brought current with integration (merge, 2026-12-19). Current
-task: S5S.01 - fix the "transfer possible" tag before starting Stage 6
-API views.**
+**Stage 5R is done and merged (PR #13). `sanchay/stage-06` has been
+brought current with integration (merge, 2026-12-19) and all three
+S5S fixes are done: S5S.01 ("transfer possible" now requires a
+donor's surplus to clear a whole pack), S5S.02 (Sankalp's options
+size off the open PO's real arrival), S5S.03 (forecaster parallelized
+- full run 17.0min -> 8.5min, nightly 0.24s). See STAGE-06.md for
+full evidence. Current task: S6.01 - `POST /sanchay/runs`, starting
+Stage 6's API views.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step

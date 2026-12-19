@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import json
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from core import Ctx, Workflow, step
@@ -150,6 +151,69 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
     return {"profiled_pairs": len(pairs)}
 
 
+_forecast_worker_ctx: dict = {}
+
+
+def _init_forecast_worker(
+    months: list[dt.date], seasonal_models: object, seasonal_frame: object, fleet: object, overhaul: object,
+    item_categories: object, seasonal_pairs_by_key: dict, items_by_pl: dict,
+    candidate_texts: dict, candidate_meta: dict, candidate_series: dict,
+) -> None:
+    """Runs once per worker process (ProcessPoolExecutor's initializer),
+    not once per pair - the shared global Seasonal model and candidate
+    pools would otherwise be re-pickled on every one of 2,840 tasks."""
+    _forecast_worker_ctx.update(
+        months=months, seasonal_models=seasonal_models, seasonal_frame=seasonal_frame,
+        fleet=fleet, overhaul=overhaul, item_categories=item_categories,
+        seasonal_pairs_by_key=seasonal_pairs_by_key, items_by_pl=items_by_pl,
+        candidate_texts=candidate_texts, candidate_meta=candidate_meta, candidate_series=candidate_series,
+    )
+
+
+def _forecast_one_pair(key: tuple[str, str], label: str, series: list[float]) -> dict:
+    """One pair's own forecast fit - the per-pair body of the
+    `forecaster` step's old serial loop, unchanged, just made callable
+    from a worker process so pairs can fit in parallel (S5S.03: this
+    loop is ~99% of weekly_run's wall clock)."""
+    ctx = _forecast_worker_ctx
+    months = ctx["months"]
+
+    if label == "Seasonal" and ctx["seasonal_models"] is not None:
+        result, scores = safe_forecast_with_challenger(
+            ctx["seasonal_pairs_by_key"][key], ctx["seasonal_models"], ctx["seasonal_frame"], ctx["fleet"], ctx["overhaul"], ctx["item_categories"],
+        )
+        is_fallback = result.model.startswith("fallback")
+        winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
+        pair_accuracy = max(0.0, 1 - winner_wape)
+        backtest_rows = [] if scores is None else scores["backtest_rows"]
+    else:
+        kwargs = {}
+        if label == "New":
+            item = ctx["items_by_pl"].get(key[0])
+            item_text = f"{item['description']} {item['family']}" if item else ""
+            item_meta = {"depot": key[1], "wagon_use": item["wagon_use"] if item else "", "family": item["family"] if item else "", "vendor_group": item["vendor_group"] if item else ""}
+            kwargs = {
+                "item_text": item_text, "item_meta": item_meta,
+                "candidate_texts": ctx["candidate_texts"], "candidate_meta": ctx["candidate_meta"], "candidate_series": ctx["candidate_series"],
+            }
+
+        result = safe_forecast(series, months, label, horizon=12, **kwargs)
+        is_fallback = result.model.startswith("fallback")
+
+        backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, **kwargs)
+        pair_accuracy = 1.0
+        if backtest_rows:
+            pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
+
+    band = confidence_band(pair_accuracy, label)
+    sd_daily = sd_daily_from_residuals(backtest_rows)
+    return {
+        "key": key, "model": result.model, "is_fallback": is_fallback,
+        "horizon_months": result.horizon_months, "q10": result.q10, "q50": result.q50, "q90": result.q90,
+        "band": band, "sd_daily": sd_daily,
+    }
+
+
 @step("forecaster")
 def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = None, **_: object) -> dict:
     """Forecasts every pair by its own pattern_label (S4.01-S4.13,
@@ -171,7 +235,8 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
     conn = get_connection()
     try:
         profiles = conn.execute(
-            "SELECT pl_number, depot_code, pattern_label, level_shift_detected, level_shift_pct FROM sanchay_profile"
+            "SELECT pl_number, depot_code, pattern_label, level_shift_detected, level_shift_pct FROM sanchay_profile "
+            "ORDER BY pl_number, depot_code"
         ).fetchall()
         if pairs_limit is not None:
             profiles = profiles[:pairs_limit]
@@ -179,7 +244,7 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
             (r["pl_number"], r["depot_code"]): 1.0 + r["level_shift_pct"] for r in profiles if r["level_shift_detected"]
         }
 
-        items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
+        items_by_pl = {row["pl_number"]: dict(row) for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
         monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
         series_by_key: dict[tuple[str, str], list[float]] = {}
         for row in monthly_rows:
@@ -210,51 +275,32 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
         seasonal_pairs_by_key = {(p.pl_number, p.depot): p for p in seasonal_pairs} if seasonal_rows else {}
 
         fallback_count = 0
+        results_by_key: dict[tuple[str, str], dict] = {}
+        init_args = (months, seasonal_models, seasonal_frame, fleet, overhaul, item_categories, seasonal_pairs_by_key, items_by_pl, candidate_texts, candidate_meta, candidate_series)
+        with ProcessPoolExecutor(initializer=_init_forecast_worker, initargs=init_args) as executor:
+            futures = {
+                executor.submit(_forecast_one_pair, (row["pl_number"], row["depot_code"]), row["pattern_label"], series_by_key.get((row["pl_number"], row["depot_code"]), [])): (row["pl_number"], row["depot_code"])
+                for row in profiles
+            }
+            for future in as_completed(futures):
+                res = future.result()
+                results_by_key[res["key"]] = res
+
         for row in profiles:
-            key, label = (row["pl_number"], row["depot_code"]), row["pattern_label"]
-            series = series_by_key.get(key, [])
-
-            if label == "Seasonal" and seasonal_models is not None:
-                result, scores = safe_forecast_with_challenger(
-                    seasonal_pairs_by_key[key], seasonal_models, seasonal_frame, fleet, overhaul, item_categories,
-                )
-                is_fallback = result.model.startswith("fallback")
-                winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
-                pair_accuracy = max(0.0, 1 - winner_wape)
-                backtest_rows = [] if scores is None else scores["backtest_rows"]
-            else:
-                kwargs = {}
-                if label == "New":
-                    item = items_by_pl.get(key[0])
-                    item_text = f"{item['description']} {item['family']}" if item else ""
-                    item_meta = {"depot": key[1], "wagon_use": item["wagon_use"] if item else "", "family": item["family"] if item else "", "vendor_group": item["vendor_group"] if item else ""}
-                    kwargs = {
-                        "item_text": item_text, "item_meta": item_meta,
-                        "candidate_texts": candidate_texts, "candidate_meta": candidate_meta, "candidate_series": candidate_series,
-                    }
-
-                result = safe_forecast(series, months, label, horizon=12, **kwargs)
-                is_fallback = result.model.startswith("fallback")
-
-                backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, **kwargs)
-                pair_accuracy = 1.0
-                if backtest_rows:
-                    pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
-
-            fallback_count += int(is_fallback)
-            band = confidence_band(pair_accuracy, label)
-            sd_daily = sd_daily_from_residuals(backtest_rows)
+            key = (row["pl_number"], row["depot_code"])
+            res = results_by_key[key]
+            fallback_count += int(res["is_fallback"])
 
             shift_factor = level_shift_factor_by_key.get(key, 1.0)
-            for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):
+            for month, q10, q50, q90 in zip(res["horizon_months"], res["q10"], res["q50"], res["q90"], strict=True):
                 conn.execute(
                     "INSERT OR REPLACE INTO sanchay_forecast (pl_number, depot_code, month, model, q10, q50, q90, confidence_band, is_fallback) "
                     "VALUES (?,?,?,?,?,?,?,?,?)",
-                    (key[0], key[1], month.isoformat(), result.model, q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, band, int(is_fallback)),
+                    (key[0], key[1], month.isoformat(), res["model"], q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, res["band"], int(res["is_fallback"])),
                 )
             conn.execute(
                 "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily) VALUES (?,?,?)",
-                (key[0], key[1], sd_daily),
+                (key[0], key[1], res["sd_daily"]),
             )
         conn.commit()
     finally:

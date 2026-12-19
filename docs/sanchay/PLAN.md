@@ -101,6 +101,11 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S5R.08 Delete var/, full weekly_run, record exceptions/PR-0412/run time in STAGE-05.md; PR sanchay/stage-05r -> sanchay/integration
 - [ ] S5R.09 (conditional on "GENERATOR: POISSON APPROVED" - not triggered) switch genlib/demand.py to pure Poisson, re-measure Stage 4 accuracy
 
+## Stage 5S — three fixes the API would otherwise expose (`sanchay/stage-06`)
+- [x] S5S.01 "transfer possible" requires a donor's surplus to clear a whole pack (345->344 of 345, see STAGE-06.md for why it barely moved)
+- [x] S5S.02 Sankalp's options size off the open PO's real arrival, not a fresh order's full lead time; hero PR-0412 before/after in STAGE-06.md
+- [x] S5S.03 Parallelize the forecaster's per-pair fits (ProcessPoolExecutor); full run 17.0min -> 8.5min, nightly 0.24s - both clear Board 3's <10min/<1min gates
+
 ## Stage 6 — API views (Board 3 API)
 - [ ] S6.01 POST /sanchay/runs
 - [ ] S6.02 GET /sanchay/snapshot
