@@ -73,17 +73,13 @@ board, but `sync=false` behaves identically to `sync=true` and
 `run_cap_usd` is accepted without being enforced. Revisit once core
 gains a real async runner and a cost-tracking concept.
 
-## `GET /sanchay/home` has no per-pair forecast accuracy to read
+## ~~`GET /sanchay/home` has no per-pair forecast accuracy to read~~ — closed
 
-Screen 01 shows a fourth figure, "Forecast accuracy, 12 weeks" (vs.
-the AAC method on the same items). `forecaster()` computes a
-per-pair `pair_accuracy` during the run but never persists it - only
-`confidence_band` (derived from it) is stored. Reading a real 12-week
-accuracy figure would mean either forecasting inside the request
-(forbidden - S6 rule) or adding persistence for it, which S6.13
-(`GET /sanchay/accuracy`) already has to build. `get_home()`
-(`wayam_sanchay/api.py`) omits this figure for now; wire it in once
-S6.13 lands rather than duplicate the persistence work here.
+`get_home()` now calls `get_accuracy(weeks=12)` directly and returns
+its `sanchay_accuracy_pct`/`aac_accuracy_pct` as
+`sanchay_accuracy_pct_12w`/`aac_accuracy_pct_12w` on `HomeOut` - this
+reads `sanchay_backtest`'s already-persisted rows (built by S6.13),
+so no forecasting happens in the request.
 
 ## `core.Workflow.run()` doesn't set `ended_at` on a paused run
 

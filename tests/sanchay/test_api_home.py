@@ -31,6 +31,8 @@ def test_home_shape_and_counts_are_internally_consistent(seeded_run):
     body = res.json()
 
     assert body["week_of"] == "2026-12-07"
+    assert 0.0 <= body["sanchay_accuracy_pct_12w"] <= 100.0
+    assert 0.0 <= body["aac_accuracy_pct_12w"] <= 100.0
     assert body["items_checked"] == 60
     assert body["depots_checked"] > 0
     assert body["items_at_risk"] >= 0
@@ -62,6 +64,8 @@ def test_home_before_any_run_is_still_a_valid_empty_response():
     res = client.get("/sanchay/home")
     assert res.status_code == 200
     body = res.json()
+    assert body["sanchay_accuracy_pct_12w"] == 0.0
+    assert body["aac_accuracy_pct_12w"] == 0.0
     assert body["items_checked"] == 0
     assert body["items_at_risk"] == 0
     assert body["decide_first"] == []

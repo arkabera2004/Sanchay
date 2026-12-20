@@ -2,6 +2,8 @@
   "endpoint": "home",
   "data": {
     "week_of": null,
+    "sanchay_accuracy_pct_12w": 0.0,
+    "aac_accuracy_pct_12w": 0.0,
     "items_checked": 0,
     "depots_checked": 0,
     "items_at_risk": 0,

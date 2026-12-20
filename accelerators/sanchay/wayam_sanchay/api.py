@@ -272,10 +272,14 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
     exceptions by depot (Board 3 S6.03 · screen 01). `week_of`/
     `run_finished_at` come from the latest matching run; every other
     figure reads `sanchay_stock_policy`/`sanchay_proposal` directly -
-    no forecasting happens in this request. `state` (S6.18) returns a
-    fixed fixture instead - note s13 (run failed) is indistinguishable
-    from s01/s02 (no run yet) under this schema, since HomeOut has no
-    run-status field of its own (logged in CONTRACT-GAPS.md)."""
+    no forecasting happens in this request. The accuracy figure calls
+    `get_accuracy(weeks=12)`, which only reads `sanchay_backtest`'s
+    already-persisted rows (no forecasting either) - this gap was
+    deferred in CONTRACT-GAPS.md until S6.13 built that persistence;
+    it now has. `state` (S6.18) returns a fixed fixture instead - note
+    s13 (run failed) is indistinguishable from s01/s02 (no run yet)
+    under this schema, since HomeOut has no run-status field of its
+    own (logged in CONTRACT-GAPS.md)."""
     if (fixture := _state_fixture(state, "home")) is not None:
         return HomeOut(**fixture)
     as_of = _latest_run_as_of(data_dir)
@@ -326,8 +330,12 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
     for row in exceptions:
         by_depot[row["depot_code"]] = by_depot.get(row["depot_code"], 0) + 1
 
+    accuracy_12w = get_accuracy(weeks=12)
+
     return HomeOut(
         week_of=as_of,
+        sanchay_accuracy_pct_12w=accuracy_12w.sanchay_accuracy_pct,
+        aac_accuracy_pct_12w=accuracy_12w.aac_accuracy_pct,
         items_checked=len(policy_rows),
         depots_checked=depots_checked,
         items_at_risk=len(exceptions),

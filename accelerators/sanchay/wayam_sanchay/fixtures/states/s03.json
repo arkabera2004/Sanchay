@@ -2,6 +2,8 @@
   "endpoint": "home",
   "data": {
     "week_of": "2026-12-07",
+    "sanchay_accuracy_pct_12w": 86.0,
+    "aac_accuracy_pct_12w": 71.0,
     "items_checked": 2840,
     "depots_checked": 12,
     "items_at_risk": 0,

@@ -391,6 +391,8 @@ class AskOut(BaseModel):
 
 class HomeOut(BaseModel):
     week_of: str | None
+    sanchay_accuracy_pct_12w: float
+    aac_accuracy_pct_12w: float
     items_checked: int
     depots_checked: int
     items_at_risk: int
