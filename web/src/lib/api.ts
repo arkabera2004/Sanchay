@@ -104,7 +104,10 @@ async function apiGet<T>(path: string, params: Record<string, string | number | 
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
-  const res = await fetch(url.toString(), { cache: "no-store" });
+  const res = await fetch(url.toString(), {
+    cache: "no-store",
+    headers: { "X-Role": sanchayProduct.identity.role, "X-Depot": sanchayProduct.identity.depot },
+  });
   if (!res.ok) {
     const body = await res.text();
     throw new ApiError(res.status, body);
@@ -147,6 +150,225 @@ export function getExceptions(opts: { tab?: string; depot?: string; page?: numbe
     page: opts.page,
     page_size: opts.page_size,
   });
+}
+
+export type SeriesPoint = { month: string; actual?: number | null; forecast?: number | null; q10?: number | null; q90?: number | null };
+
+export type SimilarItemOut = {
+  pl_number: string;
+  description: string;
+  similarity_pct: number;
+  same_wagon_use: boolean;
+  same_family: boolean;
+  same_vendor_group: boolean;
+  reason: string;
+  history: SeriesPoint[];
+};
+
+export type ItemDetailOut = {
+  pl_number: string;
+  description: string;
+  depot_code: string;
+  criticality: string;
+  pattern: string;
+  confidence_band: string;
+  tags: string[];
+  aac_on_record_monthly: number | null;
+  history: SeriesPoint[];
+  forecast: SeriesPoint[];
+  next_month_forecast: number;
+  next_month_range_low: number;
+  next_month_range_high: number;
+  model: string;
+  backtest_accuracy_pct: number;
+  on_hand: number;
+  reorder_point: number;
+  safety_stock: number;
+  days_of_cover: number;
+  aac_on_record: number | null;
+  proposed_aac: number;
+  aac_change_pct: number | null;
+  aac_reasons: string[];
+  open_order_qty: number | null;
+  open_order_date: string | null;
+  open_order_status: "none" | "on_time" | "late";
+  open_order_late_days: number | null;
+  drivers: Record<string, number>;
+  similar_item: SimilarItemOut | null;
+};
+
+export function getItemDetail(pl: string, depot: string, opts: { state?: string } = {}) {
+  return apiGet<ItemDetailOut>(`/sanchay/items/${encodeURIComponent(pl)}/${encodeURIComponent(depot)}`, { state: opts.state });
+}
+
+export type ProposalOptionOut = {
+  label: string;
+  days_without_stock_low: number;
+  days_without_stock_high: number;
+  cost_now: number;
+  wagons_held_up: number;
+  risk: string;
+  recommended: boolean;
+};
+
+export type ProposalReasonOut = { source: string; text: string; record_ref: string };
+export type ProposalCommentOut = { author: string; text: string; created_at: string };
+export type ProposalRightsOut = { can_decide: boolean; can_comment: boolean; reason: string };
+
+export type ProposalDetailOut = {
+  id: number;
+  pl_number: string;
+  description: string;
+  depot_code: string;
+  status: string;
+  created_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  transfer_qty: number;
+  transfer_from_depot: string | null;
+  demand_qty: number;
+  options: ProposalOptionOut[];
+  reasons: ProposalReasonOut[];
+  comments: ProposalCommentOut[];
+  rights: ProposalRightsOut;
+};
+
+export function getProposal(id: number, opts: { state?: string } = {}) {
+  return apiGet<ProposalDetailOut>(`/sanchay/proposals/${id}`, { state: opts.state });
+}
+
+export type ProposalListRow = {
+  id: number;
+  pl_number: string;
+  description: string;
+  depot_code: string;
+  status: string;
+  transfer_qty: number;
+  transfer_from_depot: string | null;
+  demand_qty: number;
+  created_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+};
+
+export type ProposalsOut = { total: number; page: number; page_size: number; rows: ProposalListRow[] };
+
+export function getProposals(opts: { status?: string; page?: number; page_size?: number } = {}) {
+  return apiGet<ProposalsOut>("/sanchay/proposals", {
+    workspace: sanchayProduct.workspace,
+    status: opts.status,
+    page: opts.page,
+    page_size: opts.page_size,
+  });
+}
+
+export type DepotCard = {
+  depot_code: string;
+  name: string;
+  items_held: number;
+  median_days_of_cover: number;
+  below_reorder_count: number;
+  surplus_count: number;
+};
+
+export type TransferOpportunity = {
+  proposal_id: number;
+  pl_number: string;
+  description: string;
+  from_depot: string;
+  to_depot: string;
+  quantity: number;
+  days_of_cover_gained: number;
+};
+
+export type DepotsOut = { cards: DepotCard[]; transfer_opportunities: TransferOpportunity[] };
+
+export function getDepots() {
+  return apiGet<DepotsOut>("/sanchay/depots", { workspace: sanchayProduct.workspace });
+}
+
+export type AccuracyWeekPoint = { month: string; sanchay_accuracy_pct: number; aac_accuracy_pct: number };
+export type AccuracyMiss = {
+  pl_number: string;
+  description: string;
+  depot_code: string;
+  month: string;
+  actual: number;
+  forecast: number;
+  abs_error_pct: number;
+};
+export type PatternAccuracy = { pattern: string; accuracy_pct: number };
+
+export type AccuracyOut = {
+  weeks: number;
+  sanchay_accuracy_pct: number;
+  aac_accuracy_pct: number;
+  pairs_scored: number;
+  series: AccuracyWeekPoint[];
+  largest_misses: AccuracyMiss[];
+  by_pattern: PatternAccuracy[];
+};
+
+export function getAccuracy(weeks = 12) {
+  return apiGet<AccuracyOut>("/sanchay/accuracy", { weeks });
+}
+
+export type PolicyOut = { policy: Record<string, unknown>; change_history: Record<string, unknown>[] };
+
+export function getPolicy() {
+  return apiGet<PolicyOut>("/sanchay/policy");
+}
+
+export type SourceCard = {
+  key: string;
+  name: string;
+  description: string;
+  method: string;
+  connected: boolean;
+  last_extract: string | null;
+  rows_read: number | null;
+};
+export type LinkedTool = { name: string; description: string; linked: boolean };
+export type ExtractHistoryRow = { ts: string; source: string; rows: number; duration_sec: number; result: string; note: string };
+export type SourcesOut = { sources: SourceCard[]; linked_tools: LinkedTool[]; extract_history: ExtractHistoryRow[] };
+
+export function getSources() {
+  return apiGet<SourcesOut>("/sanchay/sources");
+}
+
+export type SnapshotOut = { as_of: string | null; sources: { name: string; last_extract: string | null; rows: number | null; stale: boolean }[] };
+
+export function getSnapshot(opts: { state?: string } = {}) {
+  return apiGet<SnapshotOut>("/sanchay/snapshot", { state: opts.state });
+}
+
+export type CoreRun = { id: string; kind: string; status: string; started_at: string; ended_at: string | null; params: Record<string, unknown> };
+
+export function listRuns(limit = 20) {
+  return apiGet<CoreRun[]>("/runs", { limit });
+}
+
+export type NodeRun = { id: number; run_id: string; step: string; status: string; started_at: string; ended_at: string | null; counts: Record<string, unknown>; notes: string };
+
+export function getRunDetail(runId: string) {
+  return apiGet<{ run: CoreRun | null; steps: NodeRun[] }>(`/runs/${runId}`);
+}
+
+export type AuditEntry = {
+  id: number;
+  ts: string;
+  actor: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  payload_json: string;
+  prev_hash: string;
+  hash: string;
+};
+
+export function getAudit(opts: { entity_type?: string; entity_id?: string } = {}) {
+  return apiGet<AuditEntry[]>("/audit", opts);
 }
 
 export { ApiError };

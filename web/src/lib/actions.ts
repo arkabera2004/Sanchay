@@ -1,0 +1,125 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { sanchayProduct } from "@/config/products/sanchay";
+
+async function apiPost<T>(path: string, body: unknown, opts: { role?: string } = {}): Promise<T> {
+  const url = new URL(path, sanchayProduct.apiBase);
+  const res = await fetch(url.toString(), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Role": opts.role ?? sanchayProduct.identity.role,
+      "X-Depot": sanchayProduct.identity.depot,
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json() as Promise<T>;
+}
+
+async function apiPut<T>(path: string, body: unknown): Promise<T> {
+  const url = new URL(path, sanchayProduct.apiBase);
+  const res = await fetch(url.toString(), {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Role": sanchayProduct.identity.role,
+      "X-Depot": sanchayProduct.identity.depot,
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json() as Promise<T>;
+}
+
+export async function decideProposal(
+  proposalId: number,
+  decision: "approve" | "change" | "reject",
+  opts: { transferQty?: number; demandQty?: number; note?: string; rejectReason?: string; checked?: boolean } = {},
+) {
+  await apiPost(`/sanchay/proposals/${proposalId}/decide`, {
+    decision,
+    transfer_qty: opts.transferQty,
+    demand_qty: opts.demandQty,
+    note: opts.note ?? "",
+    reject_reason: opts.rejectReason,
+    checked: opts.checked ?? false,
+    actor: sanchayProduct.identity.actor,
+  });
+  revalidatePath(`/proposals/${proposalId}`);
+  revalidatePath("/proposals");
+  revalidatePath("/");
+  revalidatePath("/exceptions");
+}
+
+export async function undoProposal(proposalId: number) {
+  await apiPost(`/sanchay/proposals/${proposalId}/undo`, { actor: sanchayProduct.identity.actor });
+  revalidatePath(`/proposals/${proposalId}`);
+  revalidatePath("/proposals");
+  revalidatePath("/");
+}
+
+export async function commentOnProposal(proposalId: number, text: string) {
+  await apiPost(`/sanchay/proposals/${proposalId}/comments`, { author: sanchayProduct.identity.actor, text });
+  revalidatePath(`/proposals/${proposalId}`);
+}
+
+export async function markForecastReviewed(pl: string, depot: string) {
+  await apiPost(`/sanchay/items/${encodeURIComponent(pl)}/${encodeURIComponent(depot)}/reviewed`, {
+    actor: sanchayProduct.identity.actor,
+  });
+  revalidatePath(`/items/${encodeURIComponent(pl)}/${depot}`);
+}
+
+export async function startRun(kind: "weekly" | "nightly" = "weekly") {
+  const result = await apiPost<{ run_id: string; status: string }>(
+    `/sanchay/runs?kind=${kind}&sync=true`,
+    { workspace: sanchayProduct.workspace, params: {} },
+    { role: "admin" },
+  );
+  revalidatePath("/run");
+  revalidatePath("/");
+  return result;
+}
+
+export async function savePolicyDraft(serviceLevelByCriticality: Record<string, number>) {
+  await apiPut("/sanchay/policy/draft", {
+    service_level_by_criticality: serviceLevelByCriticality,
+    actor: sanchayProduct.identity.actor,
+  });
+  revalidatePath("/policy");
+}
+
+export async function sendPolicyDraft() {
+  await apiPost("/sanchay/policy/draft/send", { actor: sanchayProduct.identity.actor });
+  revalidatePath("/policy");
+}
+
+export async function testSourceConnection(name: string) {
+  return apiPost<{ source: string; ok: boolean; rows: number | null; detail: string }>(
+    `/sanchay/sources/${name}/test`,
+    {},
+    { role: "admin" },
+  );
+}
+
+export type AskResult = {
+  answer: string;
+  used_llm: boolean;
+  figures: Record<string, unknown>;
+  sources: { source: string; text: string }[];
+  follow_ups: string[];
+  proposal_id: number | null;
+};
+
+export async function askBodham(question: string, pl: string, depot: string) {
+  return apiPost<AskResult>("/sanchay/ask", { question, pl_number: pl, depot_code: depot });
+}
+
+export async function extractSourcesNow() {
+  await apiPost("/sanchay/sources/extract", { actor: sanchayProduct.identity.actor }, { role: "admin" });
+  revalidatePath("/sources");
+}
