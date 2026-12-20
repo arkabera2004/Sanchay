@@ -59,6 +59,7 @@ from wayam_sanchay.schemas import (
     RunCreateRequest,
     RunOut,
     SeriesPoint,
+    SimilarItemOut,
     SnapshotOut,
     SourceCard,
     SourceFreshness,
@@ -551,11 +552,13 @@ def get_items(
 @router.get("/items/{pl}/{depot}")
 def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> ItemDetailOut:
     """Header, 24 months of history, 12 months of forecast with range,
-    cover, AAC with reasons, and SHAP-derived drivers for Seasonal
-    pairs (Board 3 S6.06 · screen 04). The similar-item block for New
-    isn't built yet (forecast_new() doesn't expose its chosen analogs
-    - logged in CONTRACT-GAPS.md). `state` (S6.18) returns a fixed
-    fixture instead of reading real data."""
+    cover, AAC with reasons, SHAP-derived drivers for Seasonal pairs,
+    and a similar-item block for New pairs (Board 3 S6.06 · screen 04,
+    state S07) - `forecast_new()` already stores its top analog's
+    `(key, similarity)` in `sanchay_demand_stats.drivers_json` (reused
+    for Seasonal's SHAP drivers too), so New's block reads the same
+    column rather than needing its own. `state` (S6.18) returns a
+    fixed fixture instead of reading real data."""
     if (fixture := _state_fixture(state, "item_detail")) is not None:
         return ItemDetailOut(**fixture)
     conn = get_connection()
@@ -583,6 +586,20 @@ def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state
         aac_reasons = []
         if proposal is not None:
             aac_reasons = [r["text"] for r in conn.execute("SELECT text FROM sanchay_proposal_reason WHERE proposal_id = ?", (proposal["id"],))]
+
+        analog_item, analog_similarity, analog_history_rows = None, 0.0, []
+        drivers = json.loads(stats_row["drivers_json"]) if stats_row and stats_row["drivers_json"] else {}
+        if item_depot.get("pattern") == "New" and drivers:
+            analog_key, analog_similarity = max(drivers.items(), key=lambda kv: kv[1])
+            analog_pl, analog_depot = analog_key.split("|")
+            analog_item_row = conn.execute("SELECT * FROM sanchay_items WHERE pl_number = ?", (analog_pl,)).fetchone()
+            if analog_item_row is not None:
+                analog_item = dict(analog_item_row)
+                analog_item["depot_code"] = analog_depot
+                analog_history_rows = conn.execute(
+                    "SELECT month, qty_cleaned FROM sanchay_demand_monthly WHERE pl_number = ? AND depot_code = ? ORDER BY month DESC LIMIT 24",
+                    (analog_pl, analog_depot),
+                ).fetchall()
     finally:
         conn.close()
 
@@ -606,8 +623,23 @@ def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state
 
     aac_on_record = item_depot.get("aac_on_record")
     aac_change_pct = (policy["aac_proposed"] - aac_on_record) / aac_on_record if aac_on_record else None
-    drivers = json.loads(stats_row["drivers_json"]) if stats_row and stats_row["drivers_json"] else {}
     pair_accuracy = stats_row["pair_accuracy"] if stats_row else 1.0
+
+    similar_item = None
+    if analog_item is not None:
+        similar_item = SimilarItemOut(
+            pl_number=analog_item["pl_number"], description=analog_item.get("description", ""),
+            similarity_pct=analog_similarity * 100,
+            same_wagon_use=analog_item.get("wagon_use") == item.get("wagon_use"),
+            same_family=analog_item.get("family") == item.get("family"),
+            same_vendor_group=analog_item.get("vendor_group") == item.get("vendor_group"),
+            reason=(
+                f"No issue history yet - the forecast is borrowed from {analog_item.get('description', '')} "
+                f"(PL {analog_item['pl_number']}) at the same depot. It will switch to this item's own "
+                "history after six months of issues."
+            ),
+            history=[SeriesPoint(month=r["month"], actual=r["qty_cleaned"]) for r in reversed(analog_history_rows)],
+        )
 
     return ItemDetailOut(
         pl_number=pl, description=item.get("description", ""), depot_code=depot,
@@ -627,7 +659,7 @@ def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state
         aac_reasons=aac_reasons,
         open_order_qty=open_order_qty, open_order_date=open_order_date,
         open_order_status=open_order_status, open_order_late_days=late_days,
-        drivers=drivers,
+        drivers=drivers, similar_item=similar_item,
     )
 
 

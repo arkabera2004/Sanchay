@@ -122,6 +122,17 @@ class SeriesPoint(BaseModel):
     q90: float | None = None
 
 
+class SimilarItemOut(BaseModel):
+    pl_number: str
+    description: str
+    similarity_pct: float
+    same_wagon_use: bool
+    same_family: bool
+    same_vendor_group: bool
+    reason: str
+    history: list[SeriesPoint]
+
+
 class ItemDetailOut(BaseModel):
     pl_number: str
     description: str
@@ -151,6 +162,7 @@ class ItemDetailOut(BaseModel):
     open_order_status: Literal["none", "on_time", "late"]
     open_order_late_days: int | None
     drivers: dict[str, float]
+    similar_item: SimilarItemOut | None = None
 
 
 class ReviewedRequest(BaseModel):

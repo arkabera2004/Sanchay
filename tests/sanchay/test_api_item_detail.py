@@ -72,6 +72,43 @@ def test_item_detail_seasonal_pair_has_drivers(seeded_run):
         assert abs(sum(body["drivers"].values()) - 100.0) < 1.0
 
 
+def test_item_detail_new_pair_has_similar_item_block(seeded_run):
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT sp.pl_number, sp.depot_code FROM sanchay_stock_policy sp "
+            "JOIN sanchay_item_depot idp ON idp.pl_number = sp.pl_number AND idp.depot_code = sp.depot_code "
+            "WHERE idp.pattern = 'New' LIMIT 1"
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        pytest.skip("no New pair in this small sample")
+
+    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={"data_dir": DATA_DIR})
+    body = res.json()
+    similar = body["similar_item"]
+    if similar is None:
+        pytest.skip("no same-depot analog found for this New pair (possible with a 40-pair sample)")
+    assert similar["pl_number"] != row["pl_number"]
+    assert 0.0 <= similar["similarity_pct"] <= 100.0
+    assert similar["reason"]
+
+
+def test_item_detail_non_new_pair_has_no_similar_item_block(seeded_run):
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT sp.pl_number, sp.depot_code FROM sanchay_stock_policy sp "
+            "JOIN sanchay_item_depot idp ON idp.pl_number = sp.pl_number AND idp.depot_code = sp.depot_code "
+            "WHERE idp.pattern != 'New' LIMIT 1"
+        ).fetchone()
+    finally:
+        conn.close()
+    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={"data_dir": DATA_DIR})
+    assert res.json()["similar_item"] is None
+
+
 def test_mark_reviewed_writes_an_audit_event(seeded_run):
     pl, depot = _a_pair()
     res = client.post(f"/sanchay/items/{quote(pl)}/{quote(depot)}/reviewed", json={"actor": "s.officer@example.com"})

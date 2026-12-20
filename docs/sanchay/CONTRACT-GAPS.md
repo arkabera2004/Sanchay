@@ -92,15 +92,18 @@ reads `ended_at` as stored, so it's `null` for a currently-paused run.
 Not fixed here (a `core/` change); logged for whoever touches
 `Workflow.run()` next.
 
-## `GET /sanchay/items/{pl}/{depot}`'s similar-item block (New pattern) isn't built
+## ~~`GET /sanchay/items/{pl}/{depot}`'s similar-item block (New pattern) isn't built~~ — closed
 
-`forecast_new()` (`forecasters/new.py`) ranks and blends analog items
-by similarity internally, but never returns which analogs it picked -
-only the blended forecast. Board 3 S6.06 wants a "similar item" block
-on New-pattern items' detail page. Building it means changing
-`forecast_new()`'s own return shape to expose the chosen `(key,
-similarity)` pairs and persisting them somewhere `get_item_detail()`
-can read - deferred; `get_item_detail()` omits this block for now.
+`forecast_new()` (`forecasters/new.py`) already attached its chosen
+`(key, similarity)` analogs to `ForecastResult.drivers` (`dict(analogs)`),
+and `forecaster()` (`workflow.py`) already persists `drivers` to
+`sanchay_demand_stats.drivers_json` for every pair, New included - no
+forecaster/workflow/store change was actually needed. `get_item_detail()`
+now reads that column when `pattern == "New"`, picks the top analog,
+looks up its item row and 24-month history, and returns a
+`similar_item` block (analog PL/description, similarity, same-wagon-
+use/family/vendor-group flags, a reason sentence, and its history for
+the dashed "similar item" chart line - screen `04-b`, state S07).
 
 ## Rights have no real auth underneath (resolved by S6.17, with this caveat)
 

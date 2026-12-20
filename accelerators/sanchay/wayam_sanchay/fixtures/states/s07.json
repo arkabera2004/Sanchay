@@ -28,6 +28,16 @@
     "open_order_date": null,
     "open_order_status": "none",
     "open_order_late_days": null,
-    "drivers": {}
+    "drivers": {"3060 7702|WD-H": 0.82},
+    "similar_item": {
+      "pl_number": "3060 7702",
+      "description": "Air brake hose, older pattern",
+      "similarity_pct": 82.0,
+      "same_wagon_use": true,
+      "same_family": true,
+      "same_vendor_group": true,
+      "reason": "No issue history yet - the forecast is borrowed from Air brake hose, older pattern (PL 3060 7702) at the same depot. It will switch to this item's own history after six months of issues.",
+      "history": [{"month": "2026-12-01", "actual": 410.0}]
+    }
   }
 }
