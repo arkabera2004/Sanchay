@@ -4,12 +4,7 @@ import { Chip } from "@/components/ui/Chip";
 import { OptionTiles } from "@/components/sanchay/OptionTiles";
 import { DecisionPanel } from "@/components/sanchay/DecisionPanel";
 import { isWithinWindowOf } from "@/lib/time";
-
-const STATUS_TONE: Record<string, "amber" | "pass" | "fail" | "neutral"> = {
-  pending: "amber",
-  approved: "pass",
-  rejected: "fail",
-};
+import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 const UNDO_WINDOW_MS = 30 * 60 * 1000;
 
@@ -23,7 +18,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
         </Link>
         <div className="flex items-center gap-2">
           <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Proposal PR-{String(proposal.id).padStart(4, "0")}</h1>
-          <Chip tone={STATUS_TONE[proposal.status] ?? "neutral"}>{proposal.status === "pending" ? "Waiting for you" : proposal.status}</Chip>
+          <Chip tone={proposalStatusTone(proposal.status)}>{proposalStatusLabel(proposal.status)}</Chip>
         </div>
         <p className="text-body mt-1">
           {proposal.description} - PL {proposal.pl_number} - {proposal.depot_code} - drafted {proposal.created_at}
@@ -100,7 +95,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
               </div>
               {proposal.decided_at ? (
                 <div>
-                  <div className="font-medium capitalize">{proposal.status}</div>
+                  <div className="font-medium">{proposalStatusLabel(proposal.status)}</div>
                   <div className="text-muted text-[12px]">
                     {proposal.decided_at} by {proposal.decided_by}
                   </div>

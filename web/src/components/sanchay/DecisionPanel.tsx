@@ -7,6 +7,7 @@ import { commentOnProposal, decideProposal, undoProposal } from "@/lib/actions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { Banner } from "@/components/ui/Banner";
+import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: ProposalDetailOut; withinUndoWindow: boolean }) {
   const router = useRouter();
@@ -41,7 +42,7 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
     const withinUndo = withinUndoWindow;
     return (
       <div className="flex flex-col gap-3">
-        <Banner tone={proposal.status === "approved" ? "pass" : "fail"} title={`Decision: ${proposal.status}`}>
+        <Banner tone={proposalStatusTone(proposal.status) === "pass" ? "pass" : "fail"} title={`Decision: ${proposalStatusLabel(proposal.status)}`}>
           {proposal.decided_by ? `By ${proposal.decided_by}` : null}
           {proposal.decision_reason ? ` - ${proposal.decision_reason}` : null}
         </Banner>

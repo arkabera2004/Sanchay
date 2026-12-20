@@ -2,15 +2,22 @@ import Link from "next/link";
 import type { ProposalsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
+import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
-const STATUS_TONE: Record<string, "amber" | "pass" | "fail"> = { pending: "amber", approved: "pass", rejected: "fail" };
-
-export function ProposalsList({ data, status }: { data: ProposalsOut; status: string }) {
+export function ProposalsList({
+  data,
+  status,
+  statusCounts,
+}: {
+  data: ProposalsOut;
+  status: string;
+  statusCounts: { pending: number; approved: number; rejected: number };
+}) {
   const tabs = [
-    { key: "all", label: "All", count: data.total },
-    { key: "pending", label: "Pending", count: data.rows.filter((r) => r.status === "pending").length },
-    { key: "approved", label: "Approved", count: data.rows.filter((r) => r.status === "approved").length },
-    { key: "rejected", label: "Rejected", count: data.rows.filter((r) => r.status === "rejected").length },
+    { key: "all", label: "All", count: statusCounts.pending + statusCounts.approved + statusCounts.rejected },
+    { key: "pending", label: "Pending", count: statusCounts.pending },
+    { key: "approved", label: "Approved", count: statusCounts.approved },
+    { key: "rejected", label: "Rejected", count: statusCounts.rejected },
   ];
 
   return (
@@ -44,7 +51,7 @@ export function ProposalsList({ data, status }: { data: ProposalsOut; status: st
                 </td>
                 <td className="px-4 py-2.5 text-right">{row.demand_qty > 0 ? row.demand_qty.toLocaleString("en-IN") : "-"}</td>
                 <td className="px-4 py-2.5">
-                  <Chip tone={STATUS_TONE[row.status] ?? "neutral"}>{row.status}</Chip>
+                  <Chip tone={proposalStatusTone(row.status)}>{proposalStatusLabel(row.status)}</Chip>
                 </td>
                 <td className="px-4 py-2.5 text-muted">{row.created_at}</td>
               </tr>
