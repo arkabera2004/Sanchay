@@ -1,0 +1,11 @@
+{
+  "endpoint": "snapshot",
+  "data": {
+    "as_of": "2026-12-05",
+    "sources": [
+      {"name": "imms", "last_extract": "2026-12-05", "rows": 1200000, "stale": true},
+      {"name": "udm", "last_extract": "2026-12-07", "rows": 640000, "stale": false},
+      {"name": "ireps", "last_extract": "2026-12-07", "rows": 9410, "stale": false}
+    ]
+  }
+}

@@ -1,13 +1,16 @@
 # Progress / resume point
 
-**Stage 5 merged (PR #12). The real handoff board images then arrived
-and S5R (fixing Stage 5 against them) is underway on
-`sanchay/stage-05r`: S5R.00 (boards committed, SPEC.md repointed,
-differences logged) and S5R.01 (the generator's own true-parameter
-14-exception check, now enforced in generate.py) are done. Current
-task: S5R.02 - fix Purti to key by vendor (latest PO) + family with a
-3-tier fallback, explain 373 (Sanchay's modeled exception count) vs.
-14 (the true-parameter count) in STAGE-05.md.**
+**Stage 5S and Stage 6 (API views, S6.01-S6.21) are both done on
+`sanchay/stage-06` and pushed. All 21 Board 3 endpoints exist, rights/
+fixture-mode/performance gates are met, and two real contract gaps
+found while closing out Stage 6 were fixed this session: `GET
+/sanchay/home`'s 12-week accuracy figure, and the New-pattern
+similar-item block on `GET /sanchay/items/{pl}/{depot}` (see
+CONTRACT-GAPS.md - both were previously deferred pending other work
+that has since landed). See STAGE-06.md for full evidence. Next: the
+Part A final gate (rebuild-from-zero + timing verification), then
+open/merge the PR into `sanchay/integration`, then Stage 7 (frontend
+screens) is a separate session - see the "Known scale note" below.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -230,6 +233,25 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   STAGE-05.md). This closes S5R - next: open and merge PR
   `sanchay/stage-05r` -> `sanchay/integration`, then continue to
   Stage 6.
+- 2026-12-20: Resumed on `sanchay/stage-06`. Found S6.01-S6.18 already
+  committed (10 commits) from a prior pass this branch's history
+  doesn't narrate in this file - PROGRESS.md/PLAN.md were stale,
+  git log was ground truth. Committed the already-drafted,
+  already-tested S6.19 (core passthrough confirmation),
+  S6.20 (performance: cached IREPS vendor lookup, paginate-before-
+  sparkline on `GET /sanchay/items`, `sources` row counts from
+  `extract_status.json` only - full suite 294 passed), and S6.21
+  (number-format decision logged). Closed two real CONTRACT-GAPS.md
+  gaps found while reviewing: `GET /sanchay/home`'s 12-week accuracy
+  figure (now calls `get_accuracy(weeks=12)`, which only reads
+  already-persisted `sanchay_backtest` rows) and the New-pattern
+  similar-item block on `GET /sanchay/items/{pl}/{depot}` (turned out
+  cheap - `forecast_new()` already stored its analog's
+  `(key, similarity)` in `sanchay_demand_stats.drivers_json`, just
+  needed reading). Folded the orphaned 601-pair accuracy re-
+  verification into STAGE-04.md and discarded the 4 scratch files.
+  Next: PLAN.md's Part A final gate (rebuild-from-zero + timing
+  verification), then PR `sanchay/stage-06` -> `sanchay/integration`.
 
 ## Known scale note
 

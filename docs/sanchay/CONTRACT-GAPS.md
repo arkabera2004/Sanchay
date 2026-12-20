@@ -42,3 +42,100 @@ reading the answer key. `policy.py`'s `dues_on_time()`/
 `expected_arrival()` (S5.10) read only `promised_on`, adjusted by
 Purti's own observed `late_share` for that vendor-group/family, not
 `due_on`.
+
+## `core/api.py` has no `/runs/{id}/resume`, `/inbox`, `/inbox/{id}/decide`, or `/cost`
+
+Stage 6's S6.19 (board-03) asks to "confirm" these core passthrough
+endpoints already work. Only `GET /runs`, `GET /runs/{run_id}`,
+`GET /audit`, and `GET /audit/verify` actually exist in
+`core/api.py`. `core.Workflow.run()` already supports resuming (pass
+the same `run_id` with `start_from=`) and `core/db.py` already has an
+`inbox` table (written by `ctx.needs_you`), so the underlying
+mechanics exist - there just isn't an HTTP route for them yet, and
+there is no "cost" concept anywhere in the core shim (no token/dollar
+tracking exists to expose). S6.01/S6.09 build the sanchay-side routes
+that wrap these directly (`POST /sanchay/runs` wraps `Workflow.run()`,
+`POST /sanchay/proposals/{id}/decide` wraps `decide_proposal()` and
+writes its own audit event), so Stage 6 does not block on this gap.
+Logged for whoever eventually wires a `/cost` concept into `core/`,
+and whoever wants `/runs/{id}/resume`/`/inbox...` exposed at the core
+level rather than only through sanchay's own routes.
+
+## `POST /sanchay/runs`'s `sync=false` and `run_cap_usd` aren't backed by real mechanics
+
+Board 3's API table asks for `?sync=true` to wait and `sync=false` to
+return immediately, plus a `run_cap_usd` budget field. There is no
+background task runner in `core/` (`Workflow.run()` blocks until
+done/paused/failed) and no cost-tracking concept anywhere in the shim
+(see the `/cost` gap above). `create_run()` (`wayam_sanchay/api.py`)
+accepts and validates both fields so the request shape matches the
+board, but `sync=false` behaves identically to `sync=true` and
+`run_cap_usd` is accepted without being enforced. Revisit once core
+gains a real async runner and a cost-tracking concept.
+
+## ~~`GET /sanchay/home` has no per-pair forecast accuracy to read~~ — closed
+
+`get_home()` now calls `get_accuracy(weeks=12)` directly and returns
+its `sanchay_accuracy_pct`/`aac_accuracy_pct` as
+`sanchay_accuracy_pct_12w`/`aac_accuracy_pct_12w` on `HomeOut` - this
+reads `sanchay_backtest`'s already-persisted rows (built by S6.13),
+so no forecasting happens in the request.
+
+## `core.Workflow.run()` doesn't set `ended_at` on a paused run
+
+Only the `done` and `failed` paths set `runs.ended_at`; `paused`
+(the `ctx.needs_you` path) updates `status` only. Screen 01 shows
+"Run finished HH:MM" even while 14 items await a decision, implying
+the run should read as finished once processing completes, not only
+once every proposal is resolved. `get_home()`'s `run_finished_at`
+reads `ended_at` as stored, so it's `null` for a currently-paused run.
+Not fixed here (a `core/` change); logged for whoever touches
+`Workflow.run()` next.
+
+## ~~`GET /sanchay/items/{pl}/{depot}`'s similar-item block (New pattern) isn't built~~ — closed
+
+`forecast_new()` (`forecasters/new.py`) already attached its chosen
+`(key, similarity)` analogs to `ForecastResult.drivers` (`dict(analogs)`),
+and `forecaster()` (`workflow.py`) already persists `drivers` to
+`sanchay_demand_stats.drivers_json` for every pair, New included - no
+forecaster/workflow/store change was actually needed. `get_item_detail()`
+now reads that column when `pattern == "New"`, picks the top analog,
+looks up its item row and 24-month history, and returns a
+`similar_item` block (analog PL/description, similarity, same-wagon-
+use/family/vendor-group flags, a reason sentence, and its history for
+the dashed "similar item" chart line - screen `04-b`, state S07).
+
+## Rights have no real auth underneath (resolved by S6.17, with this caveat)
+
+`current_identity()` (`wayam_sanchay/api.py`) trusts `X-Role`/
+`X-Depot` headers as given - there's no login, token or session
+anywhere in this build, so a caller can claim any role/depot. This
+matches every other field a caller sends (nothing in this build is
+authenticated), but it means S6.17's rights are only as real as
+whatever sits in front of this API in a real deployment (a gateway or
+the real wayam_core would need to set these headers from a verified
+session, not let the client set them directly).
+
+## `POST /sanchay/policy/draft/send` doesn't post to core's `inbox`
+
+Board 3 S6.14 wants "send for approval" to notify the controlling
+officer. `core/db.py`'s `inbox` table requires a non-null `run_id` -
+it's scoped to a run's own `ctx.needs_you` consent gate, not a
+freestanding administrative action. `send_policy_draft()`
+(`wayam_sanchay/api.py`) records the action as an audit event instead
+of fabricating a fake run_id to satisfy the schema. Revisit once
+core's inbox (or a new notification concept) supports entries that
+aren't tied to a run.
+
+## Fixture mode (S6.18) doesn't cover every endpoint, and s13 isn't distinguishable from s01/s02
+
+Fixtures are wired into `home`, `items`, `snapshot`, `item_detail`,
+`ask`, and `proposals/{id}` (the endpoints the 13 state screens
+actually exercise) - `exceptions`, `depots`, `accuracy`, `policy`, and
+`sources` have no fixture wiring yet; add `state=` there the same way
+if the frontend's own tests need them. Separately, `HomeOut` has no
+run-status field, so s13 ("run failed") and s01/s02 ("no run yet")
+use the same shape (`run_finished_at: null`) - genuinely
+indistinguishable under the current schema. Revisit if the frontend
+needs to tell them apart (would mean adding a `run_status` field to
+`HomeOut` and to real `get_home()`, not just the fixture).

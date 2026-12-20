@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import json
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from core import Ctx, Workflow, step
@@ -27,6 +28,7 @@ from wayam_sanchay.policy import (
     demand_qty,
     dues_on_time,
     exception_tags,
+    expected_arrival,
     is_exception,
     max_cover_days_for_criticality,
     net_need,
@@ -59,6 +61,7 @@ from wayam_sanchay.store import get_connection
 
 FORECASTER_MAX_FALLBACK_SHARE = 0.05
 HISTORY_MONTHS = 36
+FORECASTER_PARALLEL_MIN_PAIRS = 50
 
 
 def _history_months(as_of: dt.date, n: int = HISTORY_MONTHS) -> list[dt.date]:
@@ -149,6 +152,82 @@ def demand_profiler(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
     return {"profiled_pairs": len(pairs)}
 
 
+_forecast_worker_ctx: dict = {}
+
+
+def _init_forecast_worker(
+    months: list[dt.date], seasonal_models: object, seasonal_frame: object, fleet: object, overhaul: object,
+    item_categories: object, seasonal_pairs_by_key: dict, items_by_pl: dict,
+    candidate_texts: dict, candidate_meta: dict, candidate_series: dict,
+) -> None:
+    """Runs once per worker process (ProcessPoolExecutor's initializer),
+    not once per pair - the shared global Seasonal model and candidate
+    pools would otherwise be re-pickled on every one of 2,840 tasks."""
+    _forecast_worker_ctx.update(
+        months=months, seasonal_models=seasonal_models, seasonal_frame=seasonal_frame,
+        fleet=fleet, overhaul=overhaul, item_categories=item_categories,
+        seasonal_pairs_by_key=seasonal_pairs_by_key, items_by_pl=items_by_pl,
+        candidate_texts=candidate_texts, candidate_meta=candidate_meta, candidate_series=candidate_series,
+    )
+
+
+def _forecast_one_pair(key: tuple[str, str], label: str, series: list[float]) -> dict:
+    """One pair's own forecast fit - the per-pair body of the
+    `forecaster` step's old serial loop, unchanged, just made callable
+    from a worker process so pairs can fit in parallel (S5S.03: this
+    loop is ~99% of weekly_run's wall clock)."""
+    ctx = _forecast_worker_ctx
+    months = ctx["months"]
+
+    if label == "Seasonal" and ctx["seasonal_models"] is not None:
+        result, scores = safe_forecast_with_challenger(
+            ctx["seasonal_pairs_by_key"][key], ctx["seasonal_models"], ctx["seasonal_frame"], ctx["fleet"], ctx["overhaul"], ctx["item_categories"],
+        )
+        is_fallback = result.model.startswith("fallback")
+        winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
+        pair_accuracy = max(0.0, 1 - winner_wape)
+        backtest_rows = [] if scores is None else scores["backtest_rows"]
+    else:
+        kwargs = {}
+        if label == "New":
+            item = ctx["items_by_pl"].get(key[0])
+            item_text = f"{item['description']} {item['family']}" if item else ""
+            item_meta = {"depot": key[1], "wagon_use": item["wagon_use"] if item else "", "family": item["family"] if item else "", "vendor_group": item["vendor_group"] if item else ""}
+            kwargs = {
+                "item_text": item_text, "item_meta": item_meta,
+                "candidate_texts": ctx["candidate_texts"], "candidate_meta": ctx["candidate_meta"], "candidate_series": ctx["candidate_series"],
+            }
+
+        result = safe_forecast(series, months, label, horizon=12, **kwargs)
+        is_fallback = result.model.startswith("fallback")
+
+        backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, **kwargs)
+        pair_accuracy = 1.0
+        if backtest_rows:
+            pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
+
+    band = confidence_band(pair_accuracy, label)
+    sd_daily = sd_daily_from_residuals(backtest_rows)
+
+    aac_baseline = sum(series[-24:]) / min(24, len(series)) if series else 0.0
+    if label == "Seasonal" and ctx["seasonal_models"] is not None:
+        pair_months = ctx["seasonal_pairs_by_key"][key].months
+        months_for_backtest = pair_months[len(pair_months) - len(backtest_rows):]
+    else:
+        months_for_backtest = [r["month"] for r in backtest_rows]
+    backtest_out = [
+        {"month": m.isoformat() if hasattr(m, "isoformat") else m, "actual": r["actual"], "forecast": r["forecast"], "aac_baseline": r.get("aac_baseline", aac_baseline)}
+        for m, r in zip(months_for_backtest, backtest_rows, strict=True)
+    ]
+
+    return {
+        "key": key, "model": result.model, "is_fallback": is_fallback,
+        "horizon_months": result.horizon_months, "q10": result.q10, "q50": result.q50, "q90": result.q90,
+        "band": band, "sd_daily": sd_daily, "pair_accuracy": pair_accuracy, "drivers": result.drivers,
+        "backtest": backtest_out,
+    }
+
+
 @step("forecaster")
 def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = None, **_: object) -> dict:
     """Forecasts every pair by its own pattern_label (S4.01-S4.13,
@@ -170,7 +249,8 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
     conn = get_connection()
     try:
         profiles = conn.execute(
-            "SELECT pl_number, depot_code, pattern_label, level_shift_detected, level_shift_pct FROM sanchay_profile"
+            "SELECT pl_number, depot_code, pattern_label, level_shift_detected, level_shift_pct FROM sanchay_profile "
+            "ORDER BY pl_number, depot_code"
         ).fetchall()
         if pairs_limit is not None:
             profiles = profiles[:pairs_limit]
@@ -178,7 +258,7 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
             (r["pl_number"], r["depot_code"]): 1.0 + r["level_shift_pct"] for r in profiles if r["level_shift_detected"]
         }
 
-        items_by_pl = {row["pl_number"]: row for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
+        items_by_pl = {row["pl_number"]: dict(row) for row in conn.execute("SELECT pl_number, description, family, wagon_use, vendor_group FROM sanchay_items")}
         monthly_rows = conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month").fetchall()
         series_by_key: dict[tuple[str, str], list[float]] = {}
         for row in monthly_rows:
@@ -209,52 +289,47 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
         seasonal_pairs_by_key = {(p.pl_number, p.depot): p for p in seasonal_pairs} if seasonal_rows else {}
 
         fallback_count = 0
+        results_by_key: dict[tuple[str, str], dict] = {}
+        init_args = (months, seasonal_models, seasonal_frame, fleet, overhaul, item_categories, seasonal_pairs_by_key, items_by_pl, candidate_texts, candidate_meta, candidate_series)
+        if len(profiles) >= FORECASTER_PARALLEL_MIN_PAIRS:
+            with ProcessPoolExecutor(initializer=_init_forecast_worker, initargs=init_args) as executor:
+                futures = {
+                    executor.submit(_forecast_one_pair, (row["pl_number"], row["depot_code"]), row["pattern_label"], series_by_key.get((row["pl_number"], row["depot_code"]), [])): (row["pl_number"], row["depot_code"])
+                    for row in profiles
+                }
+                for future in as_completed(futures):
+                    res = future.result()
+                    results_by_key[res["key"]] = res
+        else:
+            # Below the threshold, ProcessPoolExecutor's own worker-spawn
+            # overhead (seconds) costs more than it saves - run in-process
+            # instead. Every pairs_limit test in this suite lands here.
+            _init_forecast_worker(*init_args)
+            for row in profiles:
+                key = (row["pl_number"], row["depot_code"])
+                results_by_key[key] = _forecast_one_pair(key, row["pattern_label"], series_by_key.get(key, []))
+
         for row in profiles:
-            key, label = (row["pl_number"], row["depot_code"]), row["pattern_label"]
-            series = series_by_key.get(key, [])
-
-            if label == "Seasonal" and seasonal_models is not None:
-                result, scores = safe_forecast_with_challenger(
-                    seasonal_pairs_by_key[key], seasonal_models, seasonal_frame, fleet, overhaul, item_categories,
-                )
-                is_fallback = result.model.startswith("fallback")
-                winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
-                pair_accuracy = max(0.0, 1 - winner_wape)
-                backtest_rows = [] if scores is None else scores["backtest_rows"]
-            else:
-                kwargs = {}
-                if label == "New":
-                    item = items_by_pl.get(key[0])
-                    item_text = f"{item['description']} {item['family']}" if item else ""
-                    item_meta = {"depot": key[1], "wagon_use": item["wagon_use"] if item else "", "family": item["family"] if item else "", "vendor_group": item["vendor_group"] if item else ""}
-                    kwargs = {
-                        "item_text": item_text, "item_meta": item_meta,
-                        "candidate_texts": candidate_texts, "candidate_meta": candidate_meta, "candidate_series": candidate_series,
-                    }
-
-                result = safe_forecast(series, months, label, horizon=12, **kwargs)
-                is_fallback = result.model.startswith("fallback")
-
-                backtest_rows = [] if is_fallback else rolling_origin_forecasts(series, months, label, **kwargs)
-                pair_accuracy = 1.0
-                if backtest_rows:
-                    pair_accuracy = backtest_accuracy_score([r["actual"] for r in backtest_rows], [r["forecast"] for r in backtest_rows])
-
-            fallback_count += int(is_fallback)
-            band = confidence_band(pair_accuracy, label)
-            sd_daily = sd_daily_from_residuals(backtest_rows)
+            key = (row["pl_number"], row["depot_code"])
+            res = results_by_key[key]
+            fallback_count += int(res["is_fallback"])
 
             shift_factor = level_shift_factor_by_key.get(key, 1.0)
-            for month, q10, q50, q90 in zip(result.horizon_months, result.q10, result.q50, result.q90, strict=True):
+            for month, q10, q50, q90 in zip(res["horizon_months"], res["q10"], res["q50"], res["q90"], strict=True):
                 conn.execute(
                     "INSERT OR REPLACE INTO sanchay_forecast (pl_number, depot_code, month, model, q10, q50, q90, confidence_band, is_fallback) "
                     "VALUES (?,?,?,?,?,?,?,?,?)",
-                    (key[0], key[1], month.isoformat(), result.model, q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, band, int(is_fallback)),
+                    (key[0], key[1], month.isoformat(), res["model"], q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, res["band"], int(res["is_fallback"])),
                 )
             conn.execute(
-                "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily) VALUES (?,?,?)",
-                (key[0], key[1], sd_daily),
+                "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily, pair_accuracy, drivers_json) VALUES (?,?,?,?,?)",
+                (key[0], key[1], res["sd_daily"], res["pair_accuracy"], json.dumps(res["drivers"])),
             )
+            for b in res["backtest"]:
+                conn.execute(
+                    "INSERT OR REPLACE INTO sanchay_backtest (pl_number, depot_code, month, actual, forecast, aac_baseline) VALUES (?,?,?,?,?,?)",
+                    (key[0], key[1], b["month"], b["actual"], b["forecast"], b["aac_baseline"]),
+                )
         conn.commit()
     finally:
         conn.close()
@@ -334,6 +409,15 @@ def stock_policy(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
     return {"pairs": pairs}
 
 
+def _transfer_possible(own_depot: str, pl: str, surplus_by_pl: dict[str, list[tuple[str, float]]], pack_size: int) -> bool:
+    """True only if another depot holding this PL has surplus enough
+    to fill at least one pack - a donor with less than a pack of
+    surplus can't actually transfer anything (Board 3's "transfer
+    possible" should be rare, not on every exception)."""
+    threshold = max(pack_size, 0)
+    return any(depot != own_depot and surplus >= threshold for depot, surplus in surplus_by_pl.get(pl, []))
+
+
 @step("cover_monitor")
 def cover_monitor(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
     """Days of cover, exceptions and donor surplus (Board 3 S5.10) per
@@ -387,7 +471,7 @@ def cover_monitor(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict:
 
         exception_count = 0
         for key, row in base.items():
-            transfer_possible = any(depot != row["depot"] for depot, _ in surplus_by_pl.get(row["pl"], []))
+            transfer_possible = _transfer_possible(row["depot"], row["pl"], surplus_by_pl, items_by_pl[row["pl"]]["pack_size"])
             tags = exception_tags(row["cover"], row["criticality"], row["dues"], transfer_possible, row["confidence_band"]) if row["is_exception"] else []
             exception_count += int(row["is_exception"])
             conn.execute(
@@ -426,6 +510,10 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
             if row["surplus_at_donor"] > 0:
                 donors_by_pl.setdefault(row["pl_number"], []).append((row["depot_code"], row["surplus_at_donor"]))
 
+        open_orders_by_key: dict[tuple[str, str], list[dt.date]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, promised_on FROM sanchay_orders WHERE status = 'open'"):
+            open_orders_by_key.setdefault((r["pl_number"], r["depot_code"]), []).append(dt.date.fromisoformat(r["promised_on"]))
+
         proposal_ids = []
         for row in exceptions:
             pl, depot = row["pl_number"], row["depot_code"]
@@ -454,7 +542,16 @@ def recoupment_planner(ctx: Ctx, data_dir: str, as_of: str, **_: object) -> dict
                 donor_depot, donor_surplus = max(donor_candidates, key=lambda pair: pair[1])
                 transfer = transfer_qty(donor_surplus, max(need, 0.0), item["pack_size"])
 
-            options = build_options(transfer, demand, item["unit_rate_rs"], item["pack_size"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"])
+            open_po_arrival_days = None
+            promised_dates = open_orders_by_key.get((pl, depot))
+            if promised_dates:
+                earliest_arrival = min(expected_arrival(d, row["late_share"]) for d in promised_dates)
+                open_po_arrival_days = (earliest_arrival - as_of_date).days
+
+            options = build_options(
+                transfer, demand, item["unit_rate_rs"], item["pack_size"], row["days_of_cover"], row["lead_time_days"], row["sd_lead_time_days"],
+                open_po_arrival_days=open_po_arrival_days,
+            )
             reasons = build_reasons(pl, depot, row["on_hand"], row["daily_rate"], row["lead_time_days"], row["lead_time_source"], row["dues_on_time"])
 
             cur = conn.execute(

@@ -116,7 +116,29 @@ CREATE TABLE IF NOT EXISTS sanchay_demand_stats (
     pl_number TEXT NOT NULL,
     depot_code TEXT NOT NULL,
     sd_daily REAL NOT NULL,
+    pair_accuracy REAL NOT NULL DEFAULT 1.0,
+    drivers_json TEXT NOT NULL DEFAULT '{}',
     PRIMARY KEY (pl_number, depot_code)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_policy_draft (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    service_level_json TEXT NOT NULL DEFAULT '{}',
+    max_cover_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    sent_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_backtest (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    actual REAL NOT NULL,
+    forecast REAL NOT NULL,
+    aac_baseline REAL NOT NULL,
+    PRIMARY KEY (pl_number, depot_code, month)
 );
 
 CREATE TABLE IF NOT EXISTS sanchay_stock_policy (

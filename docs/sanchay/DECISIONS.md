@@ -464,3 +464,37 @@ the actual boards say:
    formula box). Logged, not changed - S5R.09 (the Poisson switch) is
    conditional on the user adding "GENERATOR: POISSON APPROVED," which
    was not present this round.
+8. **`GET /sanchay/exceptions`'s `why` column is a sourced reason
+   sentence, not the mock's pattern-specific narrative** (e.g. "Issues
+   up 22% in six weeks", "Overhaul schedule adds 40 wagons"). Those
+   sentences need per-pattern diagnostic rules (demand-spike detection,
+   fleet/overhaul correlation, lumpy-spike detection) that don't exist
+   anywhere in the codebase - building them would be new analysis
+   logic, not a view over existing tables. `get_exceptions()`
+   (`wayam_sanchay/api.py`) instead reuses the first sourced reason
+   already drafted for the pair's proposal (iMMS/UDM/Purti/IREPS, from
+   `build_reasons()`). Revisit if/when Bodham (S6.16) or a dedicated
+   diagnostics step is built to generate the richer narrative.
+9. **`GET /sanchay/accuracy`'s `weeks` parameter selects months, not
+   literal weeks.** The backtest history it reads
+   (`sanchay_backtest`, persisted from `forecaster()`'s own
+   `rolling_origin_forecasts()`) is monthly - this build has no
+   weekly-cadence actuals anywhere. `weeks=12` returns the 12 most
+   recent months of backtest rows, not 12 weeks. Kept the board's own
+   parameter name rather than renaming it, since the frontend contract
+   (S6.13) already specifies `?weeks=12`.
+10. **S6.21 number formats: every `/sanchay/*` endpoint returns raw
+    numeric types (`float`/`int`), never a pre-formatted display
+    string** (no `"Rs 18.4 lakh"`, no `"17,400"` field anywhere).
+    Indian grouping and lakh/crore money formatting are presentation
+    concerns - baking a locale-formatted string into the API response
+    would block the frontend from sorting, summing, or re-formatting
+    the same number, and every response model already returns the
+    plain value a frontend formatter needs. The one format the board
+    asks for that the API already satisfies without any change: PL
+    numbers are stored and returned exactly as `"3010 2217"` (with
+    their own internal space), both in `sanchay_items.pl_number` and
+    every response field built from it - no reformatting needed.
+    Frontend-side formatting (Stage 7+) is expected to apply Indian
+    grouping/lakh-crore display over these raw numbers at render time,
+    not the API.

@@ -15,14 +15,23 @@ UNDO_WINDOW_MINUTES = 30
 VALID_DECISIONS = {"approve", "change", "reject"}
 
 
-def decide_proposal(proposal_id: int, decision: str, reason: str, actor: str) -> dict:
+def decide_proposal(
+    proposal_id: int, decision: str, reason: str, actor: str,
+    transfer_qty: float | None = None, demand_qty: float | None = None,
+) -> dict:
     """Records a stores officer's decision and writes the audit event -
-    the only mutation path for a proposal's status."""
+    the only mutation path for a proposal's status. "change" (Board 3
+    S6.09) may override the drafted transfer_qty/demand_qty; any other
+    decision leaves them as drafted."""
     if decision not in VALID_DECISIONS:
         raise ValueError(f"unknown decision: {decision!r} (must be one of {sorted(VALID_DECISIONS)})")
     conn = get_connection()
     try:
         now = dt.datetime.now(dt.UTC).isoformat()
+        if transfer_qty is not None:
+            conn.execute("UPDATE sanchay_proposal SET transfer_qty = ? WHERE id = ?", (transfer_qty, proposal_id))
+        if demand_qty is not None:
+            conn.execute("UPDATE sanchay_proposal SET demand_qty = ? WHERE id = ?", (demand_qty, proposal_id))
         conn.execute(
             "UPDATE sanchay_proposal SET status = ?, decided_by = ?, decided_at = ?, decision_reason = ? WHERE id = ?",
             (decision, actor, now, reason, proposal_id),

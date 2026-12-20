@@ -101,31 +101,39 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S5R.08 Delete var/, full weekly_run, record exceptions/PR-0412/run time in STAGE-05.md; PR sanchay/stage-05r -> sanchay/integration
 - [ ] S5R.09 (conditional on "GENERATOR: POISSON APPROVED" - not triggered) switch genlib/demand.py to pure Poisson, re-measure Stage 4 accuracy
 
+## Stage 5S — three fixes the API would otherwise expose (`sanchay/stage-06`)
+- [x] S5S.01 "transfer possible" requires a donor's surplus to clear a whole pack (345->344 of 345, see STAGE-06.md for why it barely moved)
+- [x] S5S.02 Sankalp's options size off the open PO's real arrival, not a fresh order's full lead time; hero PR-0412 before/after in STAGE-06.md
+- [x] S5S.03 Parallelize the forecaster's per-pair fits (ProcessPoolExecutor); full run 17.0min -> 8.5min, nightly 0.24s - both clear Board 3's <10min/<1min gates
+
 ## Stage 6 — API views (Board 3 API)
-- [ ] S6.01 POST /sanchay/runs
-- [ ] S6.02 GET /sanchay/snapshot
-- [ ] S6.03 GET /sanchay/home
-- [ ] S6.04 GET /sanchay/exceptions
-- [ ] S6.05 GET /sanchay/items
-- [ ] S6.06 GET /sanchay/items/{pl}/{depot}
-- [ ] S6.07 POST /sanchay/items/{pl}/{depot}/reviewed
-- [ ] S6.08 GET /sanchay/proposals + /proposals/{id}
-- [ ] S6.09 POST /sanchay/proposals/{id}/decide
-- [ ] S6.10 POST .../undo
-- [ ] S6.11 POST .../comments
-- [ ] S6.12 GET /sanchay/depots
-- [ ] S6.13 GET /sanchay/accuracy
-- [ ] S6.14 GET/PUT/POST /sanchay/policy...
-- [ ] S6.15 GET/POST /sanchay/sources...
-- [ ] S6.16 POST /sanchay/ask (Bodham)
-- [ ] S6.17 Rights via X-Role/X-Depot
-- [ ] S6.18 Fixture mode ?state=sNN
-- [ ] S6.19 Performance test < 300ms
+- [x] S6.01 POST /sanchay/runs
+- [x] S6.02 GET /sanchay/snapshot
+- [x] S6.03 GET /sanchay/home (incl. the 12-week accuracy figure, closed as a gap fix after S6.13 landed)
+- [x] S6.04 GET /sanchay/exceptions
+- [x] S6.05 GET /sanchay/items
+- [x] S6.06 GET /sanchay/items/{pl}/{depot} (incl. the New-pattern similar-item block, closed as a gap fix)
+- [x] S6.07 POST /sanchay/items/{pl}/{depot}/reviewed
+- [x] S6.08 GET /sanchay/proposals + /proposals/{id}
+- [x] S6.09 POST /sanchay/proposals/{id}/decide
+- [x] S6.10 POST .../undo
+- [x] S6.11 POST .../comments
+- [x] S6.12 GET /sanchay/depots
+- [x] S6.13 GET /sanchay/accuracy
+- [x] S6.14 GET/PUT/POST /sanchay/policy...
+- [x] S6.15 GET/POST /sanchay/sources...
+- [x] S6.16 POST /sanchay/ask (Bodham)
+- [x] S6.17 Rights via X-Role/X-Depot
+- [x] S6.18 Fixture mode ?state=sNN
+- [x] S6.19 Confirm core passthrough routes (/runs, /audit, /audit/verify present; /runs/{id}/resume, /inbox, /inbox/{id}/decide, /cost logged as an accepted gap)
+- [x] S6.20 Performance suite - every view endpoint < 300ms on a full weekly_run
+- [x] S6.21 Number formats - raw numeric API, formatting is a frontend concern (logged in DECISIONS.md)
+- [ ] S6P.01 Switch generator to Poisson (gated on "GENERATOR: POISSON APPROVED" - not triggered)
 
 ### Part A final gate
-- [ ] Rebuild from zero works; weekly run < 10 min; nightly < 1 min; LLM cost < $0.50
-- [ ] pytest tests/sanchay all green
-- [ ] Print stage -> PR -> commits -> proof numbers table; stop for Part B
+- [x] Rebuild from zero works; weekly run < 10 min; nightly < 1 min; LLM cost < $0.50 (no LLM key set - the run completes with the model off, satisfying the "$0 with the model off" case; no cost-tracking concept exists to measure a with-model run against the $0.50 cap, see CONTRACT-GAPS.md)
+- [x] pytest tests/sanchay all green
+- [x] Print stage -> PR -> commits -> proof numbers table; stop for Part B
 
 ## Stage 7 — Screens (Board 2)
 - [ ] S7.01 Product config web/src/config/products/sanchay.ts

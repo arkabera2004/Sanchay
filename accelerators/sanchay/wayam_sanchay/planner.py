@@ -81,12 +81,25 @@ def _risk_from_days(days_high: float) -> str:
 def build_options(
     transfer_qty: float, demand_qty: float, unit_rate_rs: float, pack_size: int,
     cover: float, lead_time_days: float, sd_lead_time_days: float,
+    open_po_arrival_days: float | None = None,
 ) -> list[ProposalOption]:
     """Sankalp's 3 options (Board 3 S5.12): transfer + demand (only
     offered when a real donor surplus exists), demand only, and
     waiting for the already-open order - whichever has the lowest
-    worst-case stockout window is marked recommended."""
-    low, high = days_without_stock(cover, lead_time_days, sd_lead_time_days)
+    worst-case stockout window is marked recommended.
+
+    `open_po_arrival_days` is days from as_of until the pair's own
+    already-open PO is expected to land (None if it has no open
+    order). When it's sooner than a brand-new order's own
+    `lead_time_days`, "demand only"/"transfer + demand" size their
+    window off it instead - a fresh order's full lead time
+    overstates the real wait when stock is already on its way."""
+    demand_window_days = lead_time_days if open_po_arrival_days is None else min(lead_time_days, open_po_arrival_days)
+    low, high = days_without_stock(cover, demand_window_days, sd_lead_time_days)
+    if open_po_arrival_days is None:
+        wait_low, wait_high = low, high * 1.5
+    else:
+        wait_low = wait_high = max(0.0, open_po_arrival_days - cover)
     options = []
 
     if transfer_qty > 0:
@@ -106,7 +119,7 @@ def build_options(
     ))
 
     options.append(ProposalOption(
-        label="wait for the late order", days_without_stock_low=low, days_without_stock_high=high * 1.5,
+        label="wait for the late order", days_without_stock_low=wait_low, days_without_stock_high=wait_high,
         cost_now=0.0, wagons_held_up=estimate_wagons_held_up(demand_qty, pack_size), risk="high",
     ))
 

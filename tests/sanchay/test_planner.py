@@ -97,3 +97,38 @@ def test_build_options_hero_hand_worked_costs():
     assert by_label["transfer + demand"].cost_now == 211050.0
     assert by_label["demand only"].cost_now == 402000.0
     assert by_label["demand only"].cost_now > 0
+
+
+def test_build_options_uses_open_po_arrival_when_sooner_than_a_fresh_order():
+    """cover=5, a fresh order would take lead_time_days=93, but an
+    open PO is already due in 30 days - "demand only" and "transfer +
+    demand" should size their stockout window off the open PO's
+    sooner arrival (min(93, 30)=30), not the full fresh-order lead
+    time, and "wait for the late order" should be a point estimate
+    off that same open PO arrival (30-5=25), not an inflated 1.5x of
+    the fresh-order window."""
+    options = build_options(
+        transfer_qty=0.0, demand_qty=100.0, unit_rate_rs=10.0, pack_size=25,
+        cover=5.0, lead_time_days=93.0, sd_lead_time_days=5.0,
+        open_po_arrival_days=30.0,
+    )
+    by_label = {o.label: o for o in options}
+    assert by_label["demand only"].days_without_stock_low == 20.0
+    assert by_label["demand only"].days_without_stock_high == 30.0
+    assert by_label["wait for the late order"].days_without_stock_low == 25.0
+    assert by_label["wait for the late order"].days_without_stock_high == 25.0
+
+
+def test_build_options_falls_back_to_lead_time_when_no_open_po():
+    """No open PO (open_po_arrival_days=None) - same numbers as
+    before this fix, since there's nothing to point "wait for the
+    late order" at except the fresh-order lead time."""
+    options = build_options(
+        transfer_qty=0.0, demand_qty=100.0, unit_rate_rs=10.0, pack_size=25,
+        cover=5.0, lead_time_days=20.0, sd_lead_time_days=5.0,
+    )
+    by_label = {o.label: o for o in options}
+    assert by_label["demand only"].days_without_stock_low == 10.0
+    assert by_label["demand only"].days_without_stock_high == 20.0
+    assert by_label["wait for the late order"].days_without_stock_low == 10.0
+    assert by_label["wait for the late order"].days_without_stock_high == 30.0
