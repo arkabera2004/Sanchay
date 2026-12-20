@@ -17,7 +17,10 @@ def test_sources_lists_imms_udm_ireps_and_linked_tools():
     assert keys == {"imms", "udm", "ireps"}
     for s in body["sources"]:
         assert s["connected"] is True
-        assert s["rows_read"] > 0
+        # rows_read comes only from extract_status.json (never a live
+        # file scan - see get_sources()'s own docstring); the main
+        # dataset has no such file, so it's None here, not a count.
+        assert s["rows_read"] is None
     tool_names = {t["name"] for t in body["linked_tools"]}
     assert tool_names == {"Purti", "Sankalp", "Bodham"}
 

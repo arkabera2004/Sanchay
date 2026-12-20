@@ -2,6 +2,7 @@
 
 import csv
 import datetime as dt
+import functools
 import json
 import statistics
 import time
@@ -231,13 +232,23 @@ def _donor_depot_count(policy_rows: list[dict], items_by_pl: dict) -> int:
     return len(donor_depots)
 
 
+@functools.lru_cache(maxsize=8)
+def _cached_latest_po_vendor_by_pair(data_dir: str, ireps_mtime: float) -> dict:
+    """`latest_po_vendor_by_pair()` parses all of `ireps_orders.csv`
+    (thousands of rows) - too slow to redo on every /home request
+    (S6.20: < 300ms). Cached per data_dir, keyed by the file's own
+    mtime so a regenerated dataset invalidates it automatically."""
+    return latest_po_vendor_by_pair(Path(data_dir))
+
+
 def _lead_time_grew_vendor_count(data_dir: str, policy_rows: list[dict], items_by_pl: dict) -> int:
     """Distinct vendors whose latest real observed lead time (Purti,
     from closed POs) exceeds their own catalog mean_lead_time_days by
     more than LEAD_TIME_GREW_THRESHOLD - only meaningful for pairs
     where Purti actually found a real, vendor-specific lead time."""
-    data_path = Path(data_dir)
-    vendor_by_pair = latest_po_vendor_by_pair(data_path)
+    ireps_path = Path(data_dir) / "ireps_orders.csv"
+    ireps_mtime = ireps_path.stat().st_mtime if ireps_path.exists() else 0.0
+    vendor_by_pair = _cached_latest_po_vendor_by_pair(data_dir, ireps_mtime)
     conn = get_connection()
     try:
         catalog_by_vendor = {r["name"]: r["mean_lead_time_days"] for r in conn.execute("SELECT name, mean_lead_time_days FROM sanchay_vendors")}
@@ -457,55 +468,76 @@ def get_items(
         items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
         item_depot_rows = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_item_depot")}
         next_month_by_key: dict[tuple[str, str], float] = {}
-        for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, q50 FROM sanchay_forecast GROUP BY pl_number, depot_code"):
-            next_month_by_key[(r["pl_number"], r["depot_code"])] = r["q50"]
-        confidence_by_key = {(r["pl_number"], r["depot_code"]): r["confidence_band"] for r in conn.execute(
-            "SELECT pl_number, depot_code, MIN(month) AS month, confidence_band FROM sanchay_forecast GROUP BY pl_number, depot_code"
-        )}
-        spark_by_key: dict[tuple[str, str], list[float]] = {}
-        for r in conn.execute("SELECT pl_number, depot_code, month, qty_cleaned FROM sanchay_demand_monthly ORDER BY month DESC"):
+        confidence_by_key: dict[tuple[str, str], str] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, q50, confidence_band FROM sanchay_forecast GROUP BY pl_number, depot_code"):
             key = (r["pl_number"], r["depot_code"])
-            bucket = spark_by_key.setdefault(key, [])
-            if len(bucket) < 12:
-                bucket.append(r["qty_cleaned"])
+            next_month_by_key[key] = r["q50"]
+            confidence_by_key[key] = r["confidence_band"]
+
+        # Filter/sort/page on plain dicts first - sparklines are the
+        # expensive part (a full sanchay_demand_monthly scan), so only
+        # fetch them for the page_size rows actually being returned,
+        # not all 2,840 pairs (this endpoint must answer in < 300ms
+        # even after a full run - S6.20).
+        needle = q.replace(" ", "").lower() if q else None
+        candidates = []
+        for row in policy_rows:
+            pl, dep = row["pl_number"], row["depot_code"]
+            item = items_by_pl.get(pl, {})
+            item_depot = item_depot_rows.get((pl, dep), {})
+
+            if needle and needle not in pl.replace(" ", "").lower() and needle not in item.get("description", "").lower():
+                continue
+            if depot and dep != depot:
+                continue
+            if pattern and item_depot.get("pattern") != pattern:
+                continue
+            if criticality and item.get("criticality") != criticality:
+                continue
+            candidates.append((row, item, item_depot))
+
+        reverse = sort.startswith("-")
+        sort_key = sort.lstrip("-")
+
+        def _sort_value(entry):
+            row, item, item_depot = entry
+            if sort_key in ("safety_stock", "days_of_cover", "aac_proposed"):
+                return row[sort_key]
+            if sort_key == "pattern":
+                return item_depot.get("pattern", "")
+            if sort_key == "criticality":
+                return item.get("criticality", "")
+            if sort_key == "depot_code":
+                return row["depot_code"]
+            return row["pl_number"]
+
+        candidates.sort(key=_sort_value, reverse=reverse)
+        total = len(candidates)
+        start = (page - 1) * page_size
+        page_candidates = candidates[start:start + page_size]
+
+        rows = []
+        for row, item, item_depot in page_candidates:
+            pl, dep = row["pl_number"], row["depot_code"]
+            spark_rows = conn.execute(
+                "SELECT qty_cleaned FROM sanchay_demand_monthly WHERE pl_number = ? AND depot_code = ? ORDER BY month DESC LIMIT 12",
+                (pl, dep),
+            ).fetchall()
+            aac_on_record = item_depot.get("aac_on_record")
+            aac_change_pct = (row["aac_proposed"] - aac_on_record) / aac_on_record if aac_on_record else None
+            rows.append(ItemRow(
+                pl_number=pl, description=item.get("description", ""), depot_code=dep,
+                pattern=item_depot.get("pattern", ""), criticality=item.get("criticality", ""),
+                forecast_next_month=next_month_by_key.get((pl, dep), 0.0),
+                sparkline=[r["qty_cleaned"] for r in reversed(spark_rows)],
+                aac_on_record=aac_on_record, proposed_aac=row["aac_proposed"], aac_change_pct=aac_change_pct,
+                safety_stock=row["safety_stock"], days_of_cover=row["days_of_cover"],
+                confidence_band=confidence_by_key.get((pl, dep), "High"),
+            ))
     finally:
         conn.close()
 
-    needle = q.replace(" ", "").lower() if q else None
-    rows = []
-    for row in policy_rows:
-        pl, dep = row["pl_number"], row["depot_code"]
-        item = items_by_pl.get(pl, {})
-        item_depot = item_depot_rows.get((pl, dep), {})
-
-        if needle and needle not in pl.replace(" ", "").lower() and needle not in item.get("description", "").lower():
-            continue
-        if depot and dep != depot:
-            continue
-        if pattern and item_depot.get("pattern") != pattern:
-            continue
-        if criticality and item.get("criticality") != criticality:
-            continue
-
-        aac_on_record = item_depot.get("aac_on_record")
-        aac_change_pct = (row["aac_proposed"] - aac_on_record) / aac_on_record if aac_on_record else None
-        rows.append(ItemRow(
-            pl_number=pl, description=item.get("description", ""), depot_code=dep,
-            pattern=item_depot.get("pattern", ""), criticality=item.get("criticality", ""),
-            forecast_next_month=next_month_by_key.get((pl, dep), 0.0),
-            sparkline=list(reversed(spark_by_key.get((pl, dep), []))),
-            aac_on_record=aac_on_record, proposed_aac=row["aac_proposed"], aac_change_pct=aac_change_pct,
-            safety_stock=row["safety_stock"], days_of_cover=row["days_of_cover"],
-            confidence_band=confidence_by_key.get((pl, dep), "High"),
-        ))
-
-    reverse = sort.startswith("-")
-    sort_key = sort.lstrip("-")
-    rows.sort(key=lambda r: getattr(r, sort_key, r.pl_number), reverse=reverse)
-
-    total = len(rows)
-    start = (page - 1) * page_size
-    return ItemsOut(total=total, page=page, page_size=page_size, rows=rows[start:start + page_size])
+    return ItemsOut(total=total, page=page, page_size=page_size, rows=rows)
 
 
 @router.get("/items/{pl}/{depot}")
@@ -997,7 +1029,11 @@ def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
     """Source cards, linked tools, and extract history (Board 3 S6.15
     · screen 10). Sanchay reads nightly extracts only - this never
     touches a live transaction table and writes nothing back (Board 3
-    S1.XX)."""
+    S1.XX). Row counts come only from `extract_status.json`/the audit
+    log, never a live file scan: `imms_issues.csv` alone is ~1.2M rows,
+    and this is a view endpoint (< 300ms, S6.20) - counting it live
+    belongs in the explicit `test`/`extract` actions, not every page
+    load."""
     data_path = Path(data_dir)
     status_path = data_path / "extract_status.json"
     status = json.loads(status_path.read_text()) if status_path.exists() else {}
@@ -1007,10 +1043,9 @@ def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
         file_path = data_path / meta["file"]
         connected = file_path.exists()
         info = status.get(key, {})
-        rows_read = info.get("rows") or (_count_rows(file_path) if connected else None)
         sources.append(SourceCard(
             key=key, name=meta["name"], description=meta["description"], method=meta["method"],
-            connected=connected, last_extract=info.get("last_extract"), rows_read=rows_read,
+            connected=connected, last_extract=info.get("last_extract"), rows_read=info.get("rows"),
         ))
 
     history_entries = list_audit(entity_type="source")
