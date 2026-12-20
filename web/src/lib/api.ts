@@ -298,13 +298,15 @@ export type AccuracyMiss = {
   forecast: number;
   abs_error_pct: number;
 };
-export type PatternAccuracy = { pattern: string; accuracy_pct: number };
+export type PatternAccuracy = { pattern: string; pairs_scored: number; accuracy_pct: number; aac_accuracy_pct: number };
 
 export type AccuracyOut = {
   weeks: number;
   sanchay_accuracy_pct: number;
   aac_accuracy_pct: number;
   pairs_scored: number;
+  bias_pct: number;
+  low_confidence_count: number;
   series: AccuracyWeekPoint[];
   largest_misses: AccuracyMiss[];
   by_pattern: PatternAccuracy[];

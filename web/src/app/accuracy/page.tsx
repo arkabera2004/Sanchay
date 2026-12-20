@@ -1,10 +1,12 @@
 import { AppShell } from "@/components/shell/AppShell";
-import { StubPage } from "@/components/shell/StubPage";
+import { Accuracy } from "@/screens/sanchay/Accuracy";
+import { getAccuracy } from "@/lib/api";
 
-export default function Page() {
+export default async function AccuracyPage() {
+  const data = await getAccuracy(12);
   return (
     <AppShell>
-      <StubPage title="Forecast accuracy" />
+      <Accuracy data={data} />
     </AppShell>
   );
 }
