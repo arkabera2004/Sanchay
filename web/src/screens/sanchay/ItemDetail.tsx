@@ -147,7 +147,7 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
             ) : null}
           </div>
 
-          {Object.keys(data.drivers).length > 0 && !data.similar_item ? (
+          {data.pattern === "Seasonal" && Object.keys(data.drivers).length > 0 ? (
             <div className="card p-5">
               <h2 className="text-[15px] font-semibold mb-3">What drives this forecast</h2>
               {Object.entries(data.drivers).map(([key, pct]) => (

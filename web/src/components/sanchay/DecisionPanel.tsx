@@ -1,0 +1,190 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { ProposalDetailOut } from "@/lib/api";
+import { commentOnProposal, decideProposal, undoProposal } from "@/lib/actions";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ReasonDialog } from "@/components/ui/ReasonDialog";
+import { Banner } from "@/components/ui/Banner";
+
+const UNDO_WINDOW_MS = 30 * 60 * 1000;
+
+export function DecisionPanel({ proposal }: { proposal: ProposalDetailOut }) {
+  const router = useRouter();
+  const [transferQty, setTransferQty] = useState(proposal.transfer_qty);
+  const [demandQty, setDemandQty] = useState(proposal.demand_qty);
+  const [note, setNote] = useState("");
+  const [showApprove, setShowApprove] = useState(false);
+  const [showReject, setShowReject] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  function flash(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  }
+
+  async function refresh() {
+    router.refresh();
+  }
+
+  if (!proposal.rights.can_decide) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Banner tone="neutral" title="View only">
+          {proposal.rights.reason}
+        </Banner>
+        <CommentBox proposalId={proposal.id} onSent={refresh} />
+      </div>
+    );
+  }
+
+  if (proposal.status !== "pending") {
+    const decidedAt = proposal.decided_at ? new Date(proposal.decided_at).getTime() : 0;
+    const withinUndo = Date.now() - decidedAt < UNDO_WINDOW_MS;
+    return (
+      <div className="flex flex-col gap-3">
+        <Banner tone={proposal.status === "approved" ? "pass" : "fail"} title={`Decision: ${proposal.status}`}>
+          {proposal.decided_by ? `By ${proposal.decided_by}` : null}
+          {proposal.decision_reason ? ` - ${proposal.decision_reason}` : null}
+        </Banner>
+        {withinUndo ? (
+          <button
+            className="btn-secondary self-start"
+            onClick={async () => {
+              await undoProposal(proposal.id);
+              flash("Decision undone");
+              await refresh();
+            }}
+          >
+            Undo
+          </button>
+        ) : null}
+        {toast ? <div className="card px-3 py-2 text-[13px] text-pass">{toast}</div> : null}
+        <CommentBox proposalId={proposal.id} onSent={refresh} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="card p-5 flex flex-col gap-3">
+      <h2 className="text-[15px] font-semibold">Your decision</h2>
+      <label className="text-[12px] text-muted">
+        Transfer quantity
+        <input
+          type="number"
+          className="mt-1 w-full h-8 px-2 rounded-md border border-line text-[13px]"
+          value={transferQty}
+          onChange={(e) => setTransferQty(Number(e.target.value))}
+        />
+      </label>
+      <label className="text-[12px] text-muted">
+        Demand quantity
+        <input
+          type="number"
+          className="mt-1 w-full h-8 px-2 rounded-md border border-line text-[13px]"
+          value={demandQty}
+          onChange={(e) => setDemandQty(Number(e.target.value))}
+        />
+      </label>
+      <label className="text-[12px] text-muted">
+        Note
+        <textarea
+          className="mt-1 w-full border border-line rounded-md p-2 text-[13px] h-16"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+
+      <div className="flex flex-col gap-2">
+        <button className="btn-primary" onClick={() => setShowApprove(true)}>
+          Approve
+        </button>
+        <button
+          className="btn-secondary"
+          onClick={async () => {
+            await decideProposal(proposal.id, "change", { transferQty, demandQty, note, checked: true });
+            flash("Saved with your changes");
+            await refresh();
+          }}
+        >
+          Change and approve
+        </button>
+        <button className="text-fail text-[13px] text-left" onClick={() => setShowReject(true)}>
+          Reject
+        </button>
+      </div>
+      <p className="text-[12px] text-muted">
+        Approval is recorded here. In phase 1 you raise the demand in iMMS yourself.
+      </p>
+
+      {toast ? <div className="card px-3 py-2 text-[13px] text-pass">{toast}</div> : null}
+
+      {showApprove ? (
+        <ConfirmDialog
+          title="Approve this proposal?"
+          figures={[
+            { label: "Transfer quantity", value: transferQty.toLocaleString("en-IN") },
+            { label: "Demand quantity", value: demandQty.toLocaleString("en-IN") },
+            { label: "Depot", value: proposal.depot_code },
+          ]}
+          confirmLabel="Approve"
+          onClose={() => setShowApprove(false)}
+          onConfirm={async () => {
+            await decideProposal(proposal.id, "approve", { transferQty, demandQty, note, checked: true });
+            setShowApprove(false);
+            flash("Approved");
+            await refresh();
+          }}
+        />
+      ) : null}
+
+      {showReject ? (
+        <ReasonDialog
+          title="Reject this proposal"
+          onClose={() => setShowReject(false)}
+          onConfirm={async (reason, rejectNote) => {
+            await decideProposal(proposal.id, "reject", { rejectReason: reason, note: rejectNote, checked: true });
+            setShowReject(false);
+            flash("Rejected");
+            await refresh();
+          }}
+        />
+      ) : null}
+
+      <CommentBox proposalId={proposal.id} onSent={refresh} />
+    </div>
+  );
+}
+
+function CommentBox({ proposalId, onSent }: { proposalId: number; onSent: () => void }) {
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-2 pt-3 border-t border-line">
+      <label className="text-[12px] text-muted">
+        Send a comment
+        <textarea
+          className="mt-1 w-full border border-line rounded-md p-2 text-[13px] h-14"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <button
+        className="btn-secondary self-start"
+        disabled={!text.trim() || pending}
+        onClick={async () => {
+          setPending(true);
+          await commentOnProposal(proposalId, text);
+          setText("");
+          setPending(false);
+          onSent();
+        }}
+      >
+        {pending ? "Sending..." : "Comment"}
+      </button>
+    </div>
+  );
+}
+

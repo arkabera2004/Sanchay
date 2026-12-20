@@ -1,0 +1,45 @@
+import type { ProposalOptionOut } from "@/lib/api";
+import { Chip } from "@/components/ui/Chip";
+
+function riskTone(risk: string): "pass" | "amber" | "fail" {
+  if (risk === "low") return "pass";
+  if (risk === "medium") return "amber";
+  return "fail";
+}
+
+export function OptionTiles({ options }: { options: ProposalOptionOut[] }) {
+  return (
+    <div className="grid grid-cols-3 gap-3">
+      {options.map((opt) => (
+        <div key={opt.label} className={`card p-4 flex flex-col gap-2 ${opt.recommended ? "border-action border-2" : ""}`}>
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[13px] capitalize">{opt.label}</span>
+            {opt.recommended ? <Chip tone="action">Recommended</Chip> : null}
+          </div>
+          <dl className="flex flex-col gap-1 text-[13px]">
+            <div className="flex justify-between">
+              <dt className="text-muted">Days without stock</dt>
+              <dd>
+                {opt.days_without_stock_low.toFixed(0)}-{opt.days_without_stock_high.toFixed(0)}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Cost now</dt>
+              <dd>Rs {opt.cost_now.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Wagons held up</dt>
+              <dd>{opt.wagons_held_up}</dd>
+            </div>
+            <div className="flex justify-between items-center">
+              <dt className="text-muted">Risk</dt>
+              <dd>
+                <Chip tone={riskTone(opt.risk)}>{opt.risk}</Chip>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
