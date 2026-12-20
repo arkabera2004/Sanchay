@@ -2,8 +2,9 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Home } from "@/screens/sanchay/Home";
 import { getHome } from "@/lib/api";
 
-export default async function HomePage() {
-  const data = await getHome();
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
+  const { state } = await searchParams;
+  const data = await getHome({ state });
   return (
     <AppShell
       counts={{
