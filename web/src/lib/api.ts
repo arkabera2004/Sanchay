@@ -52,7 +52,7 @@ export type ItemRow = {
   proposed_aac: number;
   aac_change_pct: number | null;
   safety_stock: number;
-  days_of_cover: number;
+  days_of_cover: number | null;
   confidence_band: string;
 };
 
@@ -184,7 +184,7 @@ export type ItemDetailOut = {
   on_hand: number;
   reorder_point: number;
   safety_stock: number;
-  days_of_cover: number;
+  days_of_cover: number | null;
   aac_on_record: number | null;
   proposed_aac: number;
   aac_change_pct: number | null;

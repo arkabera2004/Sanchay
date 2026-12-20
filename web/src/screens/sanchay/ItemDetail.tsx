@@ -92,7 +92,8 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
           <div className="card p-5">
             <h2 className="text-[15px] font-semibold mb-3">Cover</h2>
             <div className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">
-              {data.days_of_cover.toFixed(0)} <span className="text-[13px] font-normal text-muted">days left</span>
+              {data.days_of_cover != null ? data.days_of_cover.toFixed(0) : "-"}{" "}
+              <span className="text-[13px] font-normal text-muted">{data.days_of_cover != null ? "days left" : "no forecast demand"}</span>
             </div>
             <dl className="flex flex-col gap-1 mt-3 text-[13px]">
               <div className="flex justify-between">
