@@ -1,4 +1,5 @@
 import { Sidebar } from "./Sidebar";
+import { RunNowButton } from "@/components/sanchay/RunNowButton";
 
 export function AppShell({
   children,
@@ -25,7 +26,7 @@ export function AppShell({
           </div>
           <div className="flex items-center gap-2">
             <button className="btn-secondary">Ask Bodham</button>
-            <button className="btn-primary">Run now</button>
+            <RunNowButton />
           </div>
         </header>
         <main className="flex-1 overflow-y-auto px-8 py-7">
