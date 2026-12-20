@@ -1,10 +1,13 @@
 import { AppShell } from "@/components/shell/AppShell";
-import { StubPage } from "@/components/shell/StubPage";
+import { ProposalsList } from "@/screens/sanchay/ProposalsList";
+import { getProposals } from "@/lib/api";
 
-export default function Page() {
+export default async function ProposalsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const { status } = await searchParams;
+  const data = await getProposals({ status: status && status !== "all" ? status : undefined, page_size: 50 });
   return (
     <AppShell>
-      <StubPage title="Proposals" />
+      <ProposalsList data={data} status={status ?? "all"} />
     </AppShell>
   );
 }

@@ -1,10 +1,12 @@
 import { AppShell } from "@/components/shell/AppShell";
-import { StubPage } from "@/components/shell/StubPage";
+import { Depots } from "@/screens/sanchay/Depots";
+import { getDepots } from "@/lib/api";
 
-export default function Page() {
+export default async function DepotsPage() {
+  const data = await getDepots();
   return (
     <AppShell>
-      <StubPage title="Depots" />
+      <Depots data={data} />
     </AppShell>
   );
 }
