@@ -1,7 +1,8 @@
 import Link from "next/link";
-import type { HomeOut } from "@/lib/api";
+import type { HomeOut, SnapshotOut } from "@/lib/api";
 import { StatCard } from "@/components/ui/StatCard";
 import { Chip } from "@/components/ui/Chip";
+import { Banner } from "@/components/ui/Banner";
 
 function daysTone(days: number): "fail" | "amber" | undefined {
   if (days < 30) return "fail";
@@ -9,11 +10,17 @@ function daysTone(days: number): "fail" | "amber" | undefined {
   return undefined;
 }
 
-export function Home({ data }: { data: HomeOut }) {
+export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut }) {
   const weekOf = data.week_of ? new Date(data.week_of).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
+  const staleSource = snapshot.sources.find((s) => s.stale);
 
   return (
     <div className="flex flex-col gap-6">
+      {staleSource ? (
+        <Banner tone="amber" title={`The ${staleSource.name} extract failed`}>
+          Everything below is from the last successful extract. Figures may be out of date until it&apos;s retried.
+        </Banner>
+      ) : null}
       <div>
         <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Monday brief</h1>
         <p className="text-body mt-1">

@@ -1,5 +1,6 @@
 import type { CoreRun, NodeRun } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
+import { Banner } from "@/components/ui/Banner";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
 
 const STEPS = [
@@ -45,9 +46,22 @@ export function WeeklyRun({
   }
   const stepByKey = new Map<string, NodeRun | null>(STEPS.map((s) => [s.key, terminalByKey.get(s.key) ?? null]));
   const totals = [...terminalByKey.values()].flatMap((s) => Object.entries(s.counts));
+  const failedStep = steps.find((s) => s.status === "failed");
 
   return (
     <div className="flex flex-col gap-4">
+      {failedStep ? (
+        <Banner
+          tone="fail"
+          title={`${STEPS.find((s) => s.key === failedStep.step)?.label ?? failedStep.step} stopped: ${failedStep.notes}`}
+          actions={
+            <>
+              <button className="btn-primary">Retry from {STEPS.find((s) => s.key === failedStep.step)?.label}</button>
+              <button className="btn-secondary">Use last week&apos;s forecast</button>
+            </>
+          }
+        />
+      ) : null}
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
