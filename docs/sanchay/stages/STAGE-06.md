@@ -127,3 +127,124 @@ above holds at full scale): 345 exceptions - safety 191, under 30 days
 
 Full suite: 239 passed (`pytest tests/sanchay -q`), `ruff check .`
 clean.
+
+## Stage 6: API views (Board 3 · API, S6.01-S6.21)
+
+S6.01-S6.18 (21 routes across runs, snapshot, home, exceptions, items,
+item detail, mark-reviewed, proposals list/detail/decide/undo/
+comments, depots, accuracy, policy (get/draft/preview/send), sources
+(get/test/extract), ask (Bodham), rights, and fixture mode) were built
+across 10 commits in a prior pass of this session. This section covers
+finishing the stage: S6.19-S6.21, two real contract gaps found and
+closed while reviewing, orphan cleanup, and the full "done when"
+verification.
+
+### S6.19: core passthrough routes confirmed
+
+`GET /runs`, `GET /runs/{id}`, `GET /audit`, `GET /audit/verify` exist
+in `core/api.py` and are listed in OpenAPI; `/runs/{id}/resume`,
+`/inbox`, `/inbox/{id}/decide`, `/cost` are confirmed absent (accepted
+gap, logged in CONTRACT-GAPS.md - sanchay's own routes wrap the needed
+mechanics directly). `tests/sanchay/test_api_core_passthrough.py`
+pins this down so a future change can't silently drift either way.
+
+### S6.20: performance (<300ms on every view endpoint)
+
+Three fixes, each targeting a real cost on the full 2,840-pair
+dataset:
+- `GET /sanchay/home`'s lead-time-grew-vendor count parsed all of
+  `ireps_orders.csv` (9,410 rows) on every call - cached via
+  `functools.lru_cache`, keyed on the file's own mtime so a
+  regenerated dataset invalidates it automatically.
+- `GET /sanchay/items` fetched a 12-point sparkline (a
+  `sanchay_demand_monthly` scan) for all 2,840 pairs before filtering/
+  sorting/paging down to `page_size` rows. Reordered: filter/sort/page
+  on cheap dict rows first, then fetch the sparkline only for the
+  `page_size` rows actually returned.
+- `GET /sanchay/sources` counted `imms_issues.csv` live (~1.2M rows) on
+  every call when `extract_status.json` didn't already have a count.
+  Row counts now come only from `extract_status.json`/the audit log.
+
+`tests/sanchay/test_api_performance.py` runs one full weekly_run
+(session-scoped fixture, no `pairs_limit`) then asserts every major
+view endpoint answers in <300ms - part of the 296-pass full suite.
+
+### S6.21: number formats
+
+Decision logged (DECISIONS.md #10): every endpoint returns raw
+`float`/`int`, never a pre-formatted display string (no `"Rs 18.4
+lakh"`, no `"17,400"`). PL numbers already come out as `"3010 2217"`
+with no change needed. Indian grouping/lakh-crore formatting is a
+Stage 7 (frontend) concern.
+
+### Two contract gaps closed
+
+Both were explicitly deferred in CONTRACT-GAPS.md pending other work
+that has since landed - found while re-reading that file during
+close-out, not part of the original S6.01-S6.18 pass:
+
+1. **`GET /sanchay/home`'s 12-week accuracy figure** (screen 01's
+   fourth stat card). Deferred until S6.13 built accuracy persistence
+   - it has. `get_home()` now calls `get_accuracy(weeks=12)` (reads
+   only already-persisted `sanchay_backtest` rows, no forecasting) and
+   returns `sanchay_accuracy_pct_12w`/`aac_accuracy_pct_12w`.
+2. **The New-pattern similar-item block** on `GET /sanchay/items/{pl}/
+   {depot}` (screen 04-b, state S07). Deferred as sounding like it
+   needed a `forecast_new()` return-shape change plus new persistence
+   - on inspection, `forecast_new()` already attached its chosen
+   analog `(key, similarity)` to `ForecastResult.drivers`, and
+   `forecaster()` already persists `drivers` to
+   `sanchay_demand_stats.drivers_json` for every pair (New included,
+   reusing the same column Seasonal's SHAP drivers use). No
+   forecaster/workflow/store change was needed - `get_item_detail()`
+   now reads that column for New pairs, picks the top analog, looks up
+   its item row and 24-month history, and returns a `similar_item`
+   block (analog PL/description, similarity, same-wagon-use/family/
+   vendor-group flags, a reason sentence, and history for the dashed
+   chart line).
+
+### Orphan cleanup
+
+Four uncommitted scratch files from closed Stage-5R work
+(`accuracy-s5r07-after{,2}.{md,json}`) were never referenced by any
+committed doc or test. The larger (601-pair) sample's headline numbers
+were folded into S5R.07's section above as a confirmation note; all 4
+files discarded.
+
+### Full verification ("done when", Board 3)
+
+Rebuild from zero: `rm -rf var/` → `python data/sanchay/generate.py`
+(5.8s, well under the 2 min target; every self-check `[PASS]`,
+including exactly 14 true-parameter exceptions) → regenerated
+`policy.json`/`SUMMARY.md` byte-identical to the committed ones
+(confirms the generator is still deterministic) → `uvicorn
+api.main:app` → `POST /sanchay/runs?sync=true` on all 2,840 pairs, no
+`ANTHROPIC_API_KEY` set (LLM off).
+
+| | target | measured |
+|---|---|---|
+| weekly_run (2,840 pairs) | <10 min | **333s (~5.6 min)** |
+| nightly_cover_check | <1 min | **<1s** |
+| every `/sanchay/*` view endpoint | <300ms | **≤10ms** (home, exceptions, items, item detail, proposals, proposals/{id}, depots, accuracy, policy, sources all measured) |
+| OpenAPI route count | every Board 3 route | **21 `/sanchay/*` routes + 4 core passthrough routes**, exact match |
+
+Both runs ended `paused` at `recoupment_planner` (the correct,
+designed consent gate - not a failure).
+
+**Exceptions after this run** (2,840 pairs): 345 total - under 30 days
+112, safety 191, transfer possible 344, waiting on order 16, low
+confidence 74 (matches S5S.01's table above exactly, confirming it
+still holds after this session's changes).
+
+**Hero (PL 3010 2217, WD-A), proposal id 4**: on_hand 820, reorder
+point 4,824.5, days of cover 18.4, AAC proposed 17,075 (vs. 14,400 on
+record). Decision: transfer 300 from WD-G, demand 0 - unchanged from
+S5R.08/S5S.02's documented hero case. Its three priced options (after
+S5S.02's fix, confirmed again on this fresh run): transfer+demand
+0.0-9.7 days without stock (low risk), demand only 0.5-12.7 days (low
+risk), wait for the late order 6.6-6.6 days (high risk, **recommended**
+- cheapest, and the open PO already covers this pair before a transfer
+or new order would land).
+
+Full suite: 296 passed (`pytest tests/sanchay -q`, ~15.6 min, includes
+the full-dataset performance test); `ruff check .` clean.
