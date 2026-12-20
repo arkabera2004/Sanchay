@@ -202,6 +202,12 @@ bugs are fixed, and chasing the exact 78-84% midpoint per pattern
 would mean tuning constants to a sample rather than fixing a
 mechanism, which is out of scope here.
 
+Confirmed on a larger, independent 601-pair sample (not the same 160
+pairs used above): range coverage Steady 0.770, Lumpy 0.887, Seasonal
+0.727 - matching the 160-pair numbers above to within a point each,
+so S5R.07's fix generalizes rather than being an artifact of that one
+sample.
+
 ## Stage 4R: the ceiling check and the decision pass (S4R.03, S4R.23)
 
 `accelerators/sanchay/eval/ceiling.py` computes each pair's noise-free

@@ -1,0 +1,16 @@
+{
+  "endpoint": "ask",
+  "data": {
+    "answer": "Three things came together. Issues at the depot counter rose 22% in six weeks as more rakes came in for examination. The reorder point was still based on the three-year average. And the open order of 4,000 is running 25 days late.",
+    "used_llm": false,
+    "figures": {"on_hand": 820, "days_of_cover": 17, "days_without_stock_low": 17, "days_without_stock_high": 32},
+    "sources": [
+      {"source": "UDM", "text": "Issues rose 22% over six weeks at the depot counter."},
+      {"source": "iMMS", "text": "820 on hand against a reorder point of 3,900."},
+      {"source": "IREPS", "text": "Purchase order of 4,000 due 18 December, not yet dispatched."},
+      {"source": "Purti", "text": "This vendor delivered late on three of its last five supplies."}
+    ],
+    "follow_ups": ["Which depots can spare this item?", "How often has this vendor been late?", "What if issues stay at this level?"],
+    "proposal_id": 412
+  }
+}

@@ -23,3 +23,400 @@ class RunOut(BaseModel):
     status: Literal["done", "paused", "failed"]
     step: str | None = None
     error: str | None = None
+
+
+class SourceFreshness(BaseModel):
+    name: str
+    last_extract: str | None = None
+    rows: int | None = None
+    stale: bool = False
+
+
+class SnapshotOut(BaseModel):
+    as_of: str | None
+    sources: list[SourceFreshness]
+
+
+class DecideFirstItem(BaseModel):
+    proposal_id: int
+    pl_number: str
+    description: str
+    depot_code: str
+    days_left: float
+    criticality: str
+    tags: list[str]
+
+
+class DepotCount(BaseModel):
+    depot_code: str
+    count: int
+
+
+class WhatChangedThisWeek(BaseModel):
+    aac_moved_count: int
+    lead_time_grew_vendor_count: int
+    donor_depot_count: int
+    low_confidence_count: int
+
+
+class ExceptionRow(BaseModel):
+    proposal_id: int | None
+    pl_number: str
+    description: str
+    depot_code: str
+    days_left: float
+    on_hand: float
+    reorder_point: float
+    forecast_next_month: float
+    open_order_date: str | None
+    open_order_status: Literal["none", "on_time", "late"]
+    open_order_late_days: int | None
+    why: str
+    tags: list[str]
+
+
+class ExceptionsSummary(BaseModel):
+    under_30_days: int
+    safety: int
+    transfer_possible: int
+    waiting_on_order: int
+    low_confidence: int
+
+
+class ExceptionsOut(BaseModel):
+    total: int
+    summary: ExceptionsSummary
+    page: int
+    page_size: int
+    rows: list[ExceptionRow]
+
+
+class ItemRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    pattern: str
+    criticality: str
+    forecast_next_month: float
+    sparkline: list[float]
+    aac_on_record: float | None
+    proposed_aac: float
+    aac_change_pct: float | None
+    safety_stock: float
+    days_of_cover: float
+    confidence_band: str
+
+
+class ItemsOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[ItemRow]
+
+
+class SeriesPoint(BaseModel):
+    month: str
+    actual: float | None = None
+    forecast: float | None = None
+    q10: float | None = None
+    q90: float | None = None
+
+
+class SimilarItemOut(BaseModel):
+    pl_number: str
+    description: str
+    similarity_pct: float
+    same_wagon_use: bool
+    same_family: bool
+    same_vendor_group: bool
+    reason: str
+    history: list[SeriesPoint]
+
+
+class ItemDetailOut(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    criticality: str
+    pattern: str
+    confidence_band: str
+    tags: list[str]
+    aac_on_record_monthly: float | None
+    history: list[SeriesPoint]
+    forecast: list[SeriesPoint]
+    next_month_forecast: float
+    next_month_range_low: float
+    next_month_range_high: float
+    model: str
+    backtest_accuracy_pct: float
+    on_hand: float
+    reorder_point: float
+    safety_stock: float
+    days_of_cover: float
+    aac_on_record: float | None
+    proposed_aac: float
+    aac_change_pct: float | None
+    aac_reasons: list[str]
+    open_order_qty: float | None
+    open_order_date: str | None
+    open_order_status: Literal["none", "on_time", "late"]
+    open_order_late_days: int | None
+    drivers: dict[str, float]
+    similar_item: SimilarItemOut | None = None
+
+
+class ReviewedRequest(BaseModel):
+    actor: str = Field(min_length=1)
+
+
+class ProposalOptionOut(BaseModel):
+    label: str
+    days_without_stock_low: float
+    days_without_stock_high: float
+    cost_now: float
+    wagons_held_up: int
+    risk: str
+    recommended: bool
+
+
+class ProposalReasonOut(BaseModel):
+    source: str
+    text: str
+    record_ref: str
+
+
+class ProposalCommentOut(BaseModel):
+    author: str
+    text: str
+    created_at: str
+
+
+class ProposalListRow(BaseModel):
+    id: int
+    pl_number: str
+    description: str
+    depot_code: str
+    status: str
+    transfer_qty: float
+    transfer_from_depot: str | None
+    demand_qty: float
+    created_at: str
+    decided_by: str | None
+    decided_at: str | None
+
+
+class ProposalsOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[ProposalListRow]
+
+
+class ProposalRightsOut(BaseModel):
+    can_decide: bool
+    can_comment: bool
+    reason: str
+
+
+class ProposalDetailOut(BaseModel):
+    id: int
+    pl_number: str
+    description: str
+    depot_code: str
+    status: str
+    created_at: str
+    decided_by: str | None
+    decided_at: str | None
+    decision_reason: str | None
+    transfer_qty: float
+    transfer_from_depot: str | None
+    demand_qty: float
+    options: list[ProposalOptionOut]
+    reasons: list[ProposalReasonOut]
+    comments: list[ProposalCommentOut]
+    rights: ProposalRightsOut
+
+
+class DecideRequest(BaseModel):
+    decision: Literal["approve", "change", "reject"]
+    transfer_qty: float | None = Field(default=None, ge=0)
+    demand_qty: float | None = Field(default=None, ge=0)
+    note: str = ""
+    reject_reason: str | None = None
+    checked: bool = False
+    actor: str = Field(min_length=1)
+
+
+class UndoRequest(BaseModel):
+    actor: str = Field(min_length=1)
+
+
+class CommentRequest(BaseModel):
+    author: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+
+
+class DepotCard(BaseModel):
+    depot_code: str
+    name: str
+    items_held: int
+    median_days_of_cover: float
+    below_reorder_count: int
+    surplus_count: int
+
+
+class TransferOpportunity(BaseModel):
+    proposal_id: int
+    pl_number: str
+    description: str
+    from_depot: str
+    to_depot: str
+    quantity: float
+    days_of_cover_gained: float
+
+
+class DepotsOut(BaseModel):
+    cards: list[DepotCard]
+    transfer_opportunities: list[TransferOpportunity]
+
+
+class AccuracyWeekPoint(BaseModel):
+    month: str
+    sanchay_accuracy_pct: float
+    aac_accuracy_pct: float
+
+
+class AccuracyMiss(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    month: str
+    actual: float
+    forecast: float
+    abs_error_pct: float
+
+
+class PatternAccuracy(BaseModel):
+    pattern: str
+    accuracy_pct: float
+
+
+class AccuracyOut(BaseModel):
+    weeks: int
+    sanchay_accuracy_pct: float
+    aac_accuracy_pct: float
+    pairs_scored: int
+    series: list[AccuracyWeekPoint]
+    largest_misses: list[AccuracyMiss]
+    by_pattern: list[PatternAccuracy]
+
+
+class PolicyOut(BaseModel):
+    policy: dict
+    change_history: list[dict]
+
+
+class PolicyDraftRequest(BaseModel):
+    service_level_by_criticality: dict[str, float] | None = None
+    max_cover_days_by_criticality: dict[str, int] | None = None
+    actor: str = Field(min_length=1)
+
+
+class PolicyDraftOut(BaseModel):
+    id: int
+    status: str
+    service_level_by_criticality: dict[str, float]
+    max_cover_days_by_criticality: dict[str, int]
+    created_at: str
+
+
+class PolicyPreviewOut(BaseModel):
+    items_changed: int
+    safety_stock_total_before: float
+    safety_stock_total_after: float
+    safety_stock_pct_change: float
+    items_newly_below_reorder_point: int
+    stock_value_delta_rs: float
+
+
+class SourceCard(BaseModel):
+    key: str
+    name: str
+    description: str
+    method: str
+    connected: bool
+    last_extract: str | None
+    rows_read: int | None
+
+
+class LinkedTool(BaseModel):
+    name: str
+    description: str
+    linked: bool = True
+
+
+class ExtractHistoryRow(BaseModel):
+    ts: str
+    source: str
+    rows: int
+    duration_sec: float
+    result: str
+    note: str
+
+
+class SourcesOut(BaseModel):
+    sources: list[SourceCard]
+    linked_tools: list[LinkedTool]
+    extract_history: list[ExtractHistoryRow]
+
+
+class TestConnectionOut(BaseModel):
+    source: str
+    ok: bool
+    rows: int | None
+    detail: str
+
+
+class ExtractNowRequest(BaseModel):
+    actor: str = Field(min_length=1)
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1)
+    pl_number: str = Field(min_length=1)
+    depot_code: str = Field(min_length=1)
+
+
+class AskSource(BaseModel):
+    source: str
+    text: str
+
+
+class AskOut(BaseModel):
+    answer: str
+    used_llm: bool
+    figures: dict
+    sources: list[AskSource]
+    follow_ups: list[str]
+    proposal_id: int | None
+
+
+class HomeOut(BaseModel):
+    week_of: str | None
+    sanchay_accuracy_pct_12w: float
+    aac_accuracy_pct_12w: float
+    items_checked: int
+    depots_checked: int
+    items_at_risk: int
+    decisions_needed: int
+    under_30_days_count: int
+    run_finished_at: str | None
+    median_days_of_cover: float
+    median_days_of_cover_safety: float
+    proposals_waiting: int
+    proposals_waiting_demands: int
+    proposals_waiting_transfers: int
+    decide_first: list[DecideFirstItem]
+    decide_first_more_count: int
+    what_changed_this_week: WhatChangedThisWeek
+    exceptions_by_depot: list[DepotCount]

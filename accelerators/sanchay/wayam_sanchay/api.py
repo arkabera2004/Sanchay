@@ -1,17 +1,137 @@
 """The /sanchay FastAPI router. Filled in at Stage 6."""
 
+import csv
+import datetime as dt
+import functools
+import json
+import statistics
+import time
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Header, HTTPException
 
-from wayam_sanchay.decisions import decide_proposal
-from wayam_sanchay.schemas import RunCreateRequest, RunOut
+from core.api import list_runs
+from core.audit import list_audit, write_audit
+from core.llm import call_llm
+from wayam_sanchay.backtest import accuracy as backtest_accuracy
+from wayam_sanchay.decisions import add_comment, decide_proposal, undo_decision
+from wayam_sanchay.planner import days_without_stock
+from wayam_sanchay.policy import Z_BY_SERVICE_LEVEL, max_cover_days_for_criticality, reorder_point, safety_stock, z_for_criticality
+from wayam_sanchay.purti import latest_po_vendor_by_pair
+from wayam_sanchay.schemas import (
+    AccuracyMiss,
+    AccuracyOut,
+    AccuracyWeekPoint,
+    AskOut,
+    AskRequest,
+    AskSource,
+    CommentRequest,
+    DecideFirstItem,
+    DecideRequest,
+    DepotCard,
+    DepotCount,
+    DepotsOut,
+    ExceptionRow,
+    ExceptionsOut,
+    ExceptionsSummary,
+    ExtractHistoryRow,
+    ExtractNowRequest,
+    HomeOut,
+    ItemDetailOut,
+    ItemRow,
+    ItemsOut,
+    LinkedTool,
+    PatternAccuracy,
+    PolicyDraftOut,
+    PolicyDraftRequest,
+    PolicyOut,
+    PolicyPreviewOut,
+    ProposalCommentOut,
+    ProposalDetailOut,
+    ProposalListRow,
+    ProposalOptionOut,
+    ProposalReasonOut,
+    ProposalRightsOut,
+    ProposalsOut,
+    ReviewedRequest,
+    RunCreateRequest,
+    RunOut,
+    SeriesPoint,
+    SimilarItemOut,
+    SnapshotOut,
+    SourceCard,
+    SourceFreshness,
+    SourcesOut,
+    TestConnectionOut,
+    TransferOpportunity,
+    UndoRequest,
+    WhatChangedThisWeek,
+)
 from wayam_sanchay.store import get_connection
 from wayam_sanchay.workflow import nightly_cover_check, weekly_run
+
+CRITICAL_LEVELS = ("safety", "vital")
+AAC_MOVED_THRESHOLD = 0.10
+LEAD_TIME_GREW_THRESHOLD = 0.10
+DECIDE_FIRST_LIMIT = 5
 
 router = APIRouter(prefix="/sanchay")
 
 _WORKFLOWS_BY_KIND = {"weekly": weekly_run, "nightly": nightly_cover_check}
+
+#: this build is single-deployment/single-data-dir (no Settings module
+#: exists yet) - every endpoint that needs a data directory defaults
+#: here and accepts an override only for tests.
+DEFAULT_DATA_DIR = "data/sanchay"
+
+#: matches analysis.py's check_freshness() own threshold (S2.19).
+STALE_AFTER_HOURS = 26
+
+ROLES = ("stores_officer", "controlling_officer", "admin", "view_only")
+
+#: Board 3 S6.18 - canned per-state responses for the frontend's own
+#: tests, one JSON file per state (s01..s13), each {"endpoint": ...,
+#: "data": ...} - "endpoint" guards against using the wrong state for
+#: the wrong view. Not every endpoint has a fixture for every state;
+#: states without one for the endpoint you're on raise 404.
+FIXTURES_DIR = Path(__file__).parent / "fixtures" / "states"
+
+
+def _state_fixture(state: str | None, endpoint: str) -> dict | None:
+    if not state:
+        return None
+    path = FIXTURES_DIR / f"{state}.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"no fixture for state {state!r}")
+    content = json.loads(path.read_text())
+    if content["endpoint"] != endpoint:
+        raise HTTPException(status_code=404, detail=f"state {state!r} has no fixture for the {endpoint!r} view")
+    return content["data"]
+
+
+@dataclass
+class Identity:
+    """Resolved from X-Role/X-Depot (Board 3 S6.17) - the one function
+    every endpoint that needs rights reads its caller's identity
+    through. No real auth exists in this build (no login, no tokens);
+    the headers are trusted as given, same as every other field a
+    caller sends."""
+    role: str
+    depot: str | None
+
+
+def current_identity(x_role: str | None = Header(default=None), x_depot: str | None = Header(default=None)) -> Identity:
+    role = x_role if x_role in ROLES else "view_only"
+    return Identity(role=role, depot=x_depot)
+
+
+def require_admin(identity: Identity = Depends(current_identity)) -> Identity:
+    """admin = sources, runs, audit (Board 3 S6.17)."""
+    if identity.role != "admin":
+        raise HTTPException(status_code=403, detail="only admin may do this")
+    return identity
 
 
 def _auto_approve_pending_proposals() -> None:
@@ -25,7 +145,7 @@ def _auto_approve_pending_proposals() -> None:
 
 
 @router.post("/runs")
-def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "weekly", sync: bool = True) -> RunOut:
+def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "weekly", sync: bool = True, _: Identity = Depends(require_admin)) -> RunOut:
     """Starts a weekly or nightly run (Board 3 S7.01). `workspace` is
     accepted and validated for forward-compatibility with multi-tenant
     deployments, but this build is single-tenant (see CORE_SHIM.md) so
@@ -42,3 +162,1040 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
         _auto_approve_pending_proposals()
         result = workflow.run(params=body.params, run_id=result["run_id"], start_from=result["step"])
     return RunOut(**result)
+
+
+def _latest_run_as_of(data_dir: str) -> str | None:
+    for run in list_runs(limit=20):
+        if run["params"].get("data_dir") == data_dir and run["params"].get("as_of"):
+            return run["params"]["as_of"]
+    return None
+
+
+@router.get("/snapshot")
+def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, state: str | None = None) -> SnapshotOut:
+    """as_of, source freshness/staleness (Board 3 S6.02) - drives the
+    freshness card and the stale state (S05). `as_of` picks the point
+    in time staleness is measured against; if not given, the latest
+    run's own as_of is used, else the data directory's own
+    `as_of.json`. Source freshness itself only exists where
+    `extract_status.json` is present (the S2.19 staleness-test
+    variants) - the main dataset has none, so `sources` is empty for
+    it, matching `check_freshness()`'s own no-op policy there. `state`
+    (S6.18) returns a fixed fixture instead of reading real data."""
+    if (fixture := _state_fixture(state, "snapshot")) is not None:
+        return SnapshotOut(**fixture)
+    resolved_as_of = as_of or _latest_run_as_of(data_dir)
+    if resolved_as_of is None:
+        as_of_path = Path(data_dir) / "as_of.json"
+        resolved_as_of = json.loads(as_of_path.read_text())["as_of"][:10] if as_of_path.exists() else None
+
+    status_path = Path(data_dir) / "extract_status.json"
+    sources = []
+    if status_path.exists() and resolved_as_of is not None:
+        as_of_date = dt.date.fromisoformat(resolved_as_of)
+        status = json.loads(status_path.read_text())
+        for name, info in status.items():
+            last_extract = dt.date.fromisoformat(info["last_extract"])
+            age_hours = (as_of_date - last_extract).days * 24
+            sources.append(SourceFreshness(name=name, last_extract=info["last_extract"], rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS))
+
+    return SnapshotOut(as_of=resolved_as_of, sources=sources)
+
+
+_TAG_LABELS = {
+    "safety": "Safety item",
+    "transfer possible": "Transfer possible",
+    "waiting on order": "Waiting on order",
+    "low confidence": "Low confidence",
+    "under 30 days": "Under 30 days",
+}
+
+
+def _donor_depot_count(policy_rows: list[dict], items_by_pl: dict) -> int:
+    """Distinct depots that qualify as a real donor (own surplus clears
+    a whole pack) for at least one other depot's exception on the same
+    PL - reuses cover_monitor's own "transfer possible" rule read-side,
+    rather than recomputing exceptions."""
+    surplus_by_pl: dict[str, list[tuple[str, float]]] = {}
+    for row in policy_rows:
+        if row["surplus_at_donor"] > 0:
+            surplus_by_pl.setdefault(row["pl_number"], []).append((row["depot_code"], row["surplus_at_donor"]))
+
+    donor_depots = set()
+    for row in policy_rows:
+        if not row["is_exception"] or "transfer possible" not in (row["exception_tags"] or ""):
+            continue
+        item = items_by_pl.get(row["pl_number"])
+        pack_size = item["pack_size"] if item else 0
+        for depot, surplus in surplus_by_pl.get(row["pl_number"], []):
+            if depot != row["depot_code"] and surplus >= max(pack_size, 0):
+                donor_depots.add(depot)
+    return len(donor_depots)
+
+
+@functools.lru_cache(maxsize=8)
+def _cached_latest_po_vendor_by_pair(data_dir: str, ireps_mtime: float) -> dict:
+    """`latest_po_vendor_by_pair()` parses all of `ireps_orders.csv`
+    (thousands of rows) - too slow to redo on every /home request
+    (S6.20: < 300ms). Cached per data_dir, keyed by the file's own
+    mtime so a regenerated dataset invalidates it automatically."""
+    return latest_po_vendor_by_pair(Path(data_dir))
+
+
+def _lead_time_grew_vendor_count(data_dir: str, policy_rows: list[dict], items_by_pl: dict) -> int:
+    """Distinct vendors whose latest real observed lead time (Purti,
+    from closed POs) exceeds their own catalog mean_lead_time_days by
+    more than LEAD_TIME_GREW_THRESHOLD - only meaningful for pairs
+    where Purti actually found a real, vendor-specific lead time."""
+    ireps_path = Path(data_dir) / "ireps_orders.csv"
+    ireps_mtime = ireps_path.stat().st_mtime if ireps_path.exists() else 0.0
+    vendor_by_pair = _cached_latest_po_vendor_by_pair(data_dir, ireps_mtime)
+    conn = get_connection()
+    try:
+        catalog_by_vendor = {r["name"]: r["mean_lead_time_days"] for r in conn.execute("SELECT name, mean_lead_time_days FROM sanchay_vendors")}
+    finally:
+        conn.close()
+
+    grown_vendors = set()
+    for row in policy_rows:
+        if row["lead_time_source"] != "purti":
+            continue
+        vendor = vendor_by_pair.get((row["pl_number"], row["depot_code"]))
+        catalog_days = catalog_by_vendor.get(vendor)
+        if vendor and catalog_days and row["lead_time_days"] > catalog_days * (1 + LEAD_TIME_GREW_THRESHOLD):
+            grown_vendors.add(vendor)
+    return len(grown_vendors)
+
+
+@router.get("/home")
+def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> HomeOut:
+    """Four figures, "Decide first", "What changed this week", and
+    exceptions by depot (Board 3 S6.03 · screen 01). `week_of`/
+    `run_finished_at` come from the latest matching run; every other
+    figure reads `sanchay_stock_policy`/`sanchay_proposal` directly -
+    no forecasting happens in this request. The accuracy figure calls
+    `get_accuracy(weeks=12)`, which only reads `sanchay_backtest`'s
+    already-persisted rows (no forecasting either) - this gap was
+    deferred in CONTRACT-GAPS.md until S6.13 built that persistence;
+    it now has. `state` (S6.18) returns a fixed fixture instead - note
+    s13 (run failed) is indistinguishable from s01/s02 (no run yet)
+    under this schema, since HomeOut has no run-status field of its
+    own (logged in CONTRACT-GAPS.md)."""
+    if (fixture := _state_fixture(state, "home")) is not None:
+        return HomeOut(**fixture)
+    as_of = _latest_run_as_of(data_dir)
+    run_finished_at = None
+    for run in list_runs(limit=20):
+        if run["params"].get("data_dir") == data_dir and run["status"] in ("done", "paused"):
+            run_finished_at = run.get("ended_at")
+            break
+
+    conn = get_connection()
+    try:
+        policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        item_depot_rows = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_item_depot")}
+        depots_checked = conn.execute("SELECT COUNT(DISTINCT depot_code) AS n FROM sanchay_item_depot").fetchone()["n"]
+
+        exceptions = [r for r in policy_rows if r["is_exception"]]
+        pending = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal WHERE status = 'pending'")]
+    finally:
+        conn.close()
+
+    covers = [r["days_of_cover"] for r in policy_rows]
+    safety_covers = [r["days_of_cover"] for r in policy_rows if items_by_pl.get(r["pl_number"], {}).get("criticality") in CRITICAL_LEVELS]
+
+    pending_by_pair = {(p["pl_number"], p["depot_code"]): p for p in pending}
+    criticality_rank = {"safety": 0, "vital": 0, "normal": 1}
+    decide_rows = []
+    for row in exceptions:
+        proposal = pending_by_pair.get((row["pl_number"], row["depot_code"]))
+        if proposal is None:
+            continue
+        item = items_by_pl.get(row["pl_number"], {})
+        decide_rows.append({
+            "proposal_id": proposal["id"], "pl_number": row["pl_number"], "description": item.get("description", ""),
+            "depot_code": row["depot_code"], "days_left": row["days_of_cover"], "criticality": item.get("criticality", "normal"),
+            "tags": [_TAG_LABELS.get(t, t) for t in (row["exception_tags"] or "").split(",") if t],
+        })
+    decide_rows.sort(key=lambda r: (r["days_left"], criticality_rank.get(r["criticality"], 1)))
+    decide_first = decide_rows[:DECIDE_FIRST_LIMIT]
+
+    aac_moved_count = sum(
+        1 for r in policy_rows
+        if (idr := item_depot_rows.get((r["pl_number"], r["depot_code"]))) and idr.get("aac_on_record")
+        and abs(r["aac_proposed"] - idr["aac_on_record"]) > AAC_MOVED_THRESHOLD * idr["aac_on_record"]
+    )
+
+    by_depot: dict[str, int] = {}
+    for row in exceptions:
+        by_depot[row["depot_code"]] = by_depot.get(row["depot_code"], 0) + 1
+
+    accuracy_12w = get_accuracy(weeks=12)
+
+    return HomeOut(
+        week_of=as_of,
+        sanchay_accuracy_pct_12w=accuracy_12w.sanchay_accuracy_pct,
+        aac_accuracy_pct_12w=accuracy_12w.aac_accuracy_pct,
+        items_checked=len(policy_rows),
+        depots_checked=depots_checked,
+        items_at_risk=len(exceptions),
+        decisions_needed=len(exceptions),
+        under_30_days_count=sum(1 for r in exceptions if "under 30 days" in (r["exception_tags"] or "")),
+        run_finished_at=run_finished_at,
+        median_days_of_cover=statistics.median(covers) if covers else 0.0,
+        median_days_of_cover_safety=statistics.median(safety_covers) if safety_covers else 0.0,
+        proposals_waiting=len(pending),
+        proposals_waiting_demands=sum(1 for p in pending if p["demand_qty"] > 0),
+        proposals_waiting_transfers=sum(1 for p in pending if p["transfer_qty"] > 0),
+        decide_first=[DecideFirstItem(**r) for r in decide_first],
+        decide_first_more_count=max(0, len(exceptions) - len(decide_first)),
+        what_changed_this_week=WhatChangedThisWeek(
+            aac_moved_count=aac_moved_count,
+            lead_time_grew_vendor_count=_lead_time_grew_vendor_count(data_dir, policy_rows, items_by_pl),
+            donor_depot_count=_donor_depot_count(policy_rows, items_by_pl),
+            low_confidence_count=sum(1 for r in exceptions if "low confidence" in (r["exception_tags"] or "")),
+        ),
+        exceptions_by_depot=[DepotCount(depot_code=d, count=c) for d, c in sorted(by_depot.items(), key=lambda kv: -kv[1])],
+    )
+
+
+_TAB_FILTERS = {
+    "all": lambda tags: True,
+    "safety": lambda tags: "safety" in tags,
+    "transfer_possible": lambda tags: "transfer possible" in tags,
+    "waiting_on_order": lambda tags: "waiting on order" in tags,
+}
+
+
+@router.get("/exceptions")
+def get_exceptions(
+    workspace: str,
+    data_dir: str = DEFAULT_DATA_DIR,
+    tab: Literal["all", "safety", "transfer_possible", "waiting_on_order"] = "all",
+    depot: str | None = None,
+    page: int = 1,
+    page_size: int = 20,
+) -> ExceptionsOut:
+    """Summary chips + rows below reorder point, sorted by days left
+    (Board 3 S6.04 · screen 02). `why` is the first sourced reason
+    already drafted for this pair's proposal (iMMS/UDM/Purti/IREPS) -
+    not the richer pattern-specific narrative the mock screen shows,
+    which would need new diagnostic rules this stage doesn't build
+    (logged in DECISIONS.md)."""
+    as_of = _latest_run_as_of(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of) if as_of else None
+
+    conn = get_connection()
+    try:
+        exceptions = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy WHERE is_exception = 1")]
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        proposals_by_pair = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal")}
+        next_month_by_key: dict[tuple[str, str], float] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, q50 FROM sanchay_forecast GROUP BY pl_number, depot_code"):
+            next_month_by_key[(r["pl_number"], r["depot_code"])] = r["q50"]
+        orders_by_key: dict[tuple[str, str], list[dict]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, promised_on, qty FROM sanchay_orders WHERE status = 'open'"):
+            orders_by_key.setdefault((r["pl_number"], r["depot_code"]), []).append(dict(r))
+        reasons_by_proposal: dict[int, str] = {}
+        for r in conn.execute("SELECT proposal_id, MIN(rowid) AS rid, text FROM sanchay_proposal_reason GROUP BY proposal_id"):
+            reasons_by_proposal[r["proposal_id"]] = r["text"]
+    finally:
+        conn.close()
+
+    summary = ExceptionsSummary(
+        under_30_days=sum(1 for r in exceptions if "under 30 days" in (r["exception_tags"] or "")),
+        safety=sum(1 for r in exceptions if "safety" in (r["exception_tags"] or "")),
+        transfer_possible=sum(1 for r in exceptions if "transfer possible" in (r["exception_tags"] or "")),
+        waiting_on_order=sum(1 for r in exceptions if "waiting on order" in (r["exception_tags"] or "")),
+        low_confidence=sum(1 for r in exceptions if "low confidence" in (r["exception_tags"] or "")),
+    )
+
+    rows = []
+    tab_filter = _TAB_FILTERS[tab]
+    for row in exceptions:
+        tags = (row["exception_tags"] or "").split(",")
+        if not tab_filter(tags):
+            continue
+        if depot and row["depot_code"] != depot:
+            continue
+
+        key = (row["pl_number"], row["depot_code"])
+        item = items_by_pl.get(row["pl_number"], {})
+        proposal = proposals_by_pair.get(key)
+        open_orders = sorted(orders_by_key.get(key, []), key=lambda o: o["promised_on"])
+        open_order_date, open_order_status, late_days = None, "none", None
+        if open_orders:
+            earliest = open_orders[0]
+            open_order_date = earliest["promised_on"]
+            if as_of_date is not None:
+                promised = dt.date.fromisoformat(earliest["promised_on"])
+                if promised <= as_of_date:
+                    open_order_status, late_days = "late", (as_of_date - promised).days
+                else:
+                    open_order_status = "on_time"
+
+        rows.append(ExceptionRow(
+            proposal_id=proposal["id"] if proposal else None,
+            pl_number=row["pl_number"], description=item.get("description", ""), depot_code=row["depot_code"],
+            days_left=row["days_of_cover"], on_hand=row["on_hand"], reorder_point=row["reorder_point"],
+            forecast_next_month=next_month_by_key.get(key, 0.0),
+            open_order_date=open_order_date, open_order_status=open_order_status, open_order_late_days=late_days,
+            why=reasons_by_proposal.get(proposal["id"], "") if proposal else "",
+            tags=[_TAG_LABELS.get(t, t) for t in tags if t],
+        ))
+
+    rows.sort(key=lambda r: r.days_left)
+    total = len(rows)
+    start = (page - 1) * page_size
+    return ExceptionsOut(total=total, summary=summary, page=page, page_size=page_size, rows=rows[start:start + page_size])
+
+
+@router.get("/items")
+def get_items(
+    workspace: str,
+    data_dir: str = DEFAULT_DATA_DIR,
+    q: str | None = None,
+    depot: str | None = None,
+    pattern: str | None = None,
+    criticality: str | None = None,
+    page: int = 1,
+    page_size: int = 10,
+    sort: str = "pl_number",
+    state: str | None = None,
+) -> ItemsOut:
+    """Paged item/depot rows: forecast, AAC on record vs. proposed,
+    safety stock, cover, confidence, and a 12-month sparkline of
+    cleaned actuals (Board 3 S6.05 · screen 03). `q` matches a PL
+    number with or without its internal space. `state` (S6.18) returns
+    a fixed fixture instead of reading real data."""
+    if (fixture := _state_fixture(state, "items")) is not None:
+        return ItemsOut(**fixture)
+    conn = get_connection()
+    try:
+        policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+        item_depot_rows = {(r["pl_number"], r["depot_code"]): dict(r) for r in conn.execute("SELECT * FROM sanchay_item_depot")}
+        next_month_by_key: dict[tuple[str, str], float] = {}
+        confidence_by_key: dict[tuple[str, str], str] = {}
+        for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, q50, confidence_band FROM sanchay_forecast GROUP BY pl_number, depot_code"):
+            key = (r["pl_number"], r["depot_code"])
+            next_month_by_key[key] = r["q50"]
+            confidence_by_key[key] = r["confidence_band"]
+
+        # Filter/sort/page on plain dicts first - sparklines are the
+        # expensive part (a full sanchay_demand_monthly scan), so only
+        # fetch them for the page_size rows actually being returned,
+        # not all 2,840 pairs (this endpoint must answer in < 300ms
+        # even after a full run - S6.20).
+        needle = q.replace(" ", "").lower() if q else None
+        candidates = []
+        for row in policy_rows:
+            pl, dep = row["pl_number"], row["depot_code"]
+            item = items_by_pl.get(pl, {})
+            item_depot = item_depot_rows.get((pl, dep), {})
+
+            if needle and needle not in pl.replace(" ", "").lower() and needle not in item.get("description", "").lower():
+                continue
+            if depot and dep != depot:
+                continue
+            if pattern and item_depot.get("pattern") != pattern:
+                continue
+            if criticality and item.get("criticality") != criticality:
+                continue
+            candidates.append((row, item, item_depot))
+
+        reverse = sort.startswith("-")
+        sort_key = sort.lstrip("-")
+
+        def _sort_value(entry):
+            row, item, item_depot = entry
+            if sort_key in ("safety_stock", "days_of_cover", "aac_proposed"):
+                return row[sort_key]
+            if sort_key == "pattern":
+                return item_depot.get("pattern", "")
+            if sort_key == "criticality":
+                return item.get("criticality", "")
+            if sort_key == "depot_code":
+                return row["depot_code"]
+            return row["pl_number"]
+
+        candidates.sort(key=_sort_value, reverse=reverse)
+        total = len(candidates)
+        start = (page - 1) * page_size
+        page_candidates = candidates[start:start + page_size]
+
+        rows = []
+        for row, item, item_depot in page_candidates:
+            pl, dep = row["pl_number"], row["depot_code"]
+            spark_rows = conn.execute(
+                "SELECT qty_cleaned FROM sanchay_demand_monthly WHERE pl_number = ? AND depot_code = ? ORDER BY month DESC LIMIT 12",
+                (pl, dep),
+            ).fetchall()
+            aac_on_record = item_depot.get("aac_on_record")
+            aac_change_pct = (row["aac_proposed"] - aac_on_record) / aac_on_record if aac_on_record else None
+            rows.append(ItemRow(
+                pl_number=pl, description=item.get("description", ""), depot_code=dep,
+                pattern=item_depot.get("pattern", ""), criticality=item.get("criticality", ""),
+                forecast_next_month=next_month_by_key.get((pl, dep), 0.0),
+                sparkline=[r["qty_cleaned"] for r in reversed(spark_rows)],
+                aac_on_record=aac_on_record, proposed_aac=row["aac_proposed"], aac_change_pct=aac_change_pct,
+                safety_stock=row["safety_stock"], days_of_cover=row["days_of_cover"],
+                confidence_band=confidence_by_key.get((pl, dep), "High"),
+            ))
+    finally:
+        conn.close()
+
+    return ItemsOut(total=total, page=page, page_size=page_size, rows=rows)
+
+
+@router.get("/items/{pl}/{depot}")
+def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> ItemDetailOut:
+    """Header, 24 months of history, 12 months of forecast with range,
+    cover, AAC with reasons, SHAP-derived drivers for Seasonal pairs,
+    and a similar-item block for New pairs (Board 3 S6.06 · screen 04,
+    state S07) - `forecast_new()` already stores its top analog's
+    `(key, similarity)` in `sanchay_demand_stats.drivers_json` (reused
+    for Seasonal's SHAP drivers too), so New's block reads the same
+    column rather than needing its own. `state` (S6.18) returns a
+    fixed fixture instead of reading real data."""
+    if (fixture := _state_fixture(state, "item_detail")) is not None:
+        return ItemDetailOut(**fixture)
+    conn = get_connection()
+    try:
+        policy = conn.execute("SELECT * FROM sanchay_stock_policy WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone()
+        if policy is None:
+            raise HTTPException(status_code=404, detail=f"no stock policy for {pl}/{depot}")
+        policy = dict(policy)
+        item = dict(conn.execute("SELECT * FROM sanchay_items WHERE pl_number = ?", (pl,)).fetchone())
+        item_depot = dict(conn.execute("SELECT * FROM sanchay_item_depot WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone())
+        stats_row = conn.execute("SELECT * FROM sanchay_demand_stats WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone()
+        history_rows = conn.execute(
+            "SELECT month, qty_cleaned FROM sanchay_demand_monthly WHERE pl_number = ? AND depot_code = ? ORDER BY month DESC LIMIT 24",
+            (pl, depot),
+        ).fetchall()
+        forecast_rows = conn.execute(
+            "SELECT month, q10, q50, q90, model, confidence_band FROM sanchay_forecast WHERE pl_number = ? AND depot_code = ? ORDER BY month",
+            (pl, depot),
+        ).fetchall()
+        open_orders = sorted(
+            (dict(r) for r in conn.execute("SELECT promised_on, qty FROM sanchay_orders WHERE pl_number = ? AND depot_code = ? AND status = 'open'", (pl, depot))),
+            key=lambda o: o["promised_on"],
+        )
+        proposal = conn.execute("SELECT id FROM sanchay_proposal WHERE pl_number = ? AND depot_code = ? ORDER BY id DESC LIMIT 1", (pl, depot)).fetchone()
+        aac_reasons = []
+        if proposal is not None:
+            aac_reasons = [r["text"] for r in conn.execute("SELECT text FROM sanchay_proposal_reason WHERE proposal_id = ?", (proposal["id"],))]
+
+        analog_item, analog_similarity, analog_history_rows = None, 0.0, []
+        drivers = json.loads(stats_row["drivers_json"]) if stats_row and stats_row["drivers_json"] else {}
+        if item_depot.get("pattern") == "New" and drivers:
+            analog_key, analog_similarity = max(drivers.items(), key=lambda kv: kv[1])
+            analog_pl, analog_depot = analog_key.split("|")
+            analog_item_row = conn.execute("SELECT * FROM sanchay_items WHERE pl_number = ?", (analog_pl,)).fetchone()
+            if analog_item_row is not None:
+                analog_item = dict(analog_item_row)
+                analog_item["depot_code"] = analog_depot
+                analog_history_rows = conn.execute(
+                    "SELECT month, qty_cleaned FROM sanchay_demand_monthly WHERE pl_number = ? AND depot_code = ? ORDER BY month DESC LIMIT 24",
+                    (analog_pl, analog_depot),
+                ).fetchall()
+    finally:
+        conn.close()
+
+    as_of = _latest_run_as_of(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of) if as_of else None
+
+    open_order_qty, open_order_date, open_order_status, late_days = None, None, "none", None
+    if open_orders:
+        earliest = open_orders[0]
+        open_order_qty, open_order_date = earliest["qty"], earliest["promised_on"]
+        if as_of_date is not None:
+            promised = dt.date.fromisoformat(earliest["promised_on"])
+            if promised <= as_of_date:
+                open_order_status, late_days = "late", (as_of_date - promised).days
+            else:
+                open_order_status = "on_time"
+
+    history = [SeriesPoint(month=r["month"], actual=r["qty_cleaned"]) for r in reversed(history_rows)]
+    forecast = [SeriesPoint(month=r["month"], forecast=r["q50"], q10=r["q10"], q90=r["q90"]) for r in forecast_rows]
+    next_point = forecast_rows[0] if forecast_rows else None
+
+    aac_on_record = item_depot.get("aac_on_record")
+    aac_change_pct = (policy["aac_proposed"] - aac_on_record) / aac_on_record if aac_on_record else None
+    pair_accuracy = stats_row["pair_accuracy"] if stats_row else 1.0
+
+    similar_item = None
+    if analog_item is not None:
+        similar_item = SimilarItemOut(
+            pl_number=analog_item["pl_number"], description=analog_item.get("description", ""),
+            similarity_pct=analog_similarity * 100,
+            same_wagon_use=analog_item.get("wagon_use") == item.get("wagon_use"),
+            same_family=analog_item.get("family") == item.get("family"),
+            same_vendor_group=analog_item.get("vendor_group") == item.get("vendor_group"),
+            reason=(
+                f"No issue history yet - the forecast is borrowed from {analog_item.get('description', '')} "
+                f"(PL {analog_item['pl_number']}) at the same depot. It will switch to this item's own "
+                "history after six months of issues."
+            ),
+            history=[SeriesPoint(month=r["month"], actual=r["qty_cleaned"]) for r in reversed(analog_history_rows)],
+        )
+
+    return ItemDetailOut(
+        pl_number=pl, description=item.get("description", ""), depot_code=depot,
+        criticality=item.get("criticality", ""), pattern=item_depot.get("pattern", ""),
+        confidence_band=next_point["confidence_band"] if next_point else "High",
+        tags=[_TAG_LABELS.get(t, t) for t in (policy["exception_tags"] or "").split(",") if t],
+        aac_on_record_monthly=(aac_on_record / 12) if aac_on_record else None,
+        history=history, forecast=forecast,
+        next_month_forecast=next_point["q50"] if next_point else 0.0,
+        next_month_range_low=next_point["q10"] if next_point else 0.0,
+        next_month_range_high=next_point["q90"] if next_point else 0.0,
+        model=next_point["model"] if next_point else "",
+        backtest_accuracy_pct=pair_accuracy * 100,
+        on_hand=policy["on_hand"], reorder_point=policy["reorder_point"], safety_stock=policy["safety_stock"],
+        days_of_cover=policy["days_of_cover"],
+        aac_on_record=aac_on_record, proposed_aac=policy["aac_proposed"], aac_change_pct=aac_change_pct,
+        aac_reasons=aac_reasons,
+        open_order_qty=open_order_qty, open_order_date=open_order_date,
+        open_order_status=open_order_status, open_order_late_days=late_days,
+        drivers=drivers, similar_item=similar_item,
+    )
+
+
+@router.post("/items/{pl}/{depot}/reviewed")
+def mark_reviewed(pl: str, depot: str, body: ReviewedRequest) -> dict:
+    """Marks a low-confidence forecast as reviewed - the review itself
+    *is* the audit event (Board 3 S6.07 · state S06); no separate
+    "reviewed" flag is stored."""
+    conn = get_connection()
+    try:
+        exists = conn.execute("SELECT 1 FROM sanchay_stock_policy WHERE pl_number = ? AND depot_code = ?", (pl, depot)).fetchone()
+    finally:
+        conn.close()
+    if exists is None:
+        raise HTTPException(status_code=404, detail=f"no stock policy for {pl}/{depot}")
+    return write_audit(body.actor, "forecast_reviewed", "forecast", f"{pl}/{depot}", {})
+
+
+def _proposal_rights(identity: Identity, proposal_depot: str) -> ProposalRightsOut:
+    """Only the stores officer for the proposal's own depot may decide
+    on it; anyone else (another depot's officer, admin, controlling
+    officer, view-only) can view and comment but not decide (Board 3
+    S6.17 · state S12)."""
+    if identity.role == "stores_officer" and identity.depot == proposal_depot:
+        return ProposalRightsOut(can_decide=True, can_comment=True, reason="you are the stores officer for this depot")
+    return ProposalRightsOut(can_decide=False, can_comment=True, reason=f"only the stores officer for {proposal_depot} can decide on this")
+
+
+def _proposal_row(conn, proposal_id: int) -> dict:
+    row = conn.execute("SELECT * FROM sanchay_proposal WHERE id = ?", (proposal_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"no such proposal: {proposal_id}")
+    return dict(row)
+
+
+@router.get("/proposals")
+def list_proposals(workspace: str, status: str | None = None, page: int = 1, page_size: int = 20) -> ProposalsOut:
+    """List + detail (Board 3 S6.08 · screen 05/list)."""
+    conn = get_connection()
+    try:
+        items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
+        query = "SELECT * FROM sanchay_proposal"
+        params: tuple = ()
+        if status:
+            query += " WHERE status = ?"
+            params = (status,)
+        query += " ORDER BY id DESC"
+        rows = [dict(r) for r in conn.execute(query, params)]
+    finally:
+        conn.close()
+
+    total = len(rows)
+    start = (page - 1) * page_size
+    page_rows = rows[start:start + page_size]
+    return ProposalsOut(
+        total=total, page=page, page_size=page_size,
+        rows=[
+            ProposalListRow(
+                id=r["id"], pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], ""),
+                depot_code=r["depot_code"], status=r["status"], transfer_qty=r["transfer_qty"],
+                transfer_from_depot=r["transfer_from_depot"], demand_qty=r["demand_qty"], created_at=r["created_at"],
+                decided_by=r["decided_by"], decided_at=r["decided_at"],
+            )
+            for r in page_rows
+        ],
+    )
+
+
+@router.get("/proposals/{proposal_id}")
+def get_proposal(proposal_id: int, identity: Identity = Depends(current_identity), state: str | None = None) -> ProposalDetailOut:
+    """`state` (S6.18) returns a fixed fixture instead of reading real
+    data; `proposal_id` is ignored in that case."""
+    if (fixture := _state_fixture(state, "proposal_detail")) is not None:
+        return ProposalDetailOut(**fixture)
+    conn = get_connection()
+    try:
+        row = _proposal_row(conn, proposal_id)
+        description = conn.execute("SELECT description FROM sanchay_items WHERE pl_number = ?", (row["pl_number"],)).fetchone()
+        options = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_option WHERE proposal_id = ?", (proposal_id,))]
+        reasons = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_reason WHERE proposal_id = ?", (proposal_id,))]
+        comments = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_comment WHERE proposal_id = ? ORDER BY created_at", (proposal_id,))]
+    finally:
+        conn.close()
+
+    return ProposalDetailOut(
+        id=row["id"], pl_number=row["pl_number"], description=description["description"] if description else "",
+        depot_code=row["depot_code"], status=row["status"], created_at=row["created_at"],
+        decided_by=row["decided_by"], decided_at=row["decided_at"], decision_reason=row["decision_reason"],
+        transfer_qty=row["transfer_qty"], transfer_from_depot=row["transfer_from_depot"], demand_qty=row["demand_qty"],
+        options=[ProposalOptionOut(label=o["label"], days_without_stock_low=o["days_without_stock_low"], days_without_stock_high=o["days_without_stock_high"], cost_now=o["cost_now"], wagons_held_up=o["wagons_held_up"], risk=o["risk"], recommended=bool(o["recommended"])) for o in options],
+        reasons=[ProposalReasonOut(source=r["source"], text=r["text"], record_ref=r["record_ref"]) for r in reasons],
+        comments=[ProposalCommentOut(author=c["author"], text=c["text"], created_at=c["created_at"]) for c in comments],
+        rights=_proposal_rights(identity, row["depot_code"]),
+    )
+
+
+@router.post("/proposals/{proposal_id}/decide")
+def decide(proposal_id: int, body: DecideRequest, identity: Identity = Depends(current_identity)) -> dict:
+    """approve/change/reject (Board 3 S6.09): a reject must carry a
+    reason; a quantity override ("change") must be a non-negative pack
+    multiple of the item's own pack_size. Only the stores officer for
+    the proposal's own depot may decide (Board 3 S6.17)."""
+    conn = get_connection()
+    try:
+        row = _proposal_row(conn, proposal_id)
+        item = conn.execute("SELECT pack_size FROM sanchay_items WHERE pl_number = ?", (row["pl_number"],)).fetchone()
+    finally:
+        conn.close()
+    pack_size = item["pack_size"] if item else 0
+
+    if not _proposal_rights(identity, row["depot_code"]).can_decide:
+        raise HTTPException(status_code=403, detail=f"only the stores officer for {row['depot_code']} can decide on this proposal")
+    if body.decision == "reject" and not body.reject_reason:
+        raise HTTPException(status_code=422, detail="reject requires reject_reason")
+    for qty, name in ((body.transfer_qty, "transfer_qty"), (body.demand_qty, "demand_qty")):
+        if qty is not None and pack_size > 0 and qty % pack_size != 0:
+            raise HTTPException(status_code=422, detail=f"{name} must be a multiple of the item's pack size ({pack_size})")
+
+    reason = body.reject_reason if body.decision == "reject" else body.note
+    return decide_proposal(proposal_id, body.decision, reason, body.actor, transfer_qty=body.transfer_qty, demand_qty=body.demand_qty)
+
+
+@router.post("/proposals/{proposal_id}/undo")
+def undo(proposal_id: int, body: UndoRequest) -> dict:
+    """Only within 30 minutes, only by the same user (Board 3 S6.10)."""
+    try:
+        return undo_decision(proposal_id, body.actor)
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/proposals/{proposal_id}/comments")
+def comment(proposal_id: int, body: CommentRequest) -> dict:
+    """A view-only user may comment without deciding (Board 3 S6.11)."""
+    conn = get_connection()
+    try:
+        _proposal_row(conn, proposal_id)
+    finally:
+        conn.close()
+    return add_comment(proposal_id, body.author, body.text)
+
+
+@router.get("/depots")
+def get_depots(workspace: str) -> DepotsOut:
+    """12 cards (items held, median cover, below-reorder/surplus
+    counts) + transfer opportunities from pending transfer proposals
+    (Board 3 S6.12 · screen 06)."""
+    conn = get_connection()
+    try:
+        depots = [dict(r) for r in conn.execute("SELECT code, name FROM sanchay_depots ORDER BY code")]
+        policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
+        items_held_by_depot: dict[str, int] = {}
+        for r in conn.execute("SELECT depot_code, COUNT(*) AS n FROM sanchay_item_depot GROUP BY depot_code"):
+            items_held_by_depot[r["depot_code"]] = r["n"]
+        items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
+        pending_transfers = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM sanchay_proposal WHERE status = 'pending' AND transfer_qty > 0 AND transfer_from_depot IS NOT NULL"
+            )
+        ]
+    finally:
+        conn.close()
+
+    covers_by_depot: dict[str, list[float]] = {}
+    below_reorder_by_depot: dict[str, int] = {}
+    surplus_by_depot: dict[str, int] = {}
+    for row in policy_rows:
+        covers_by_depot.setdefault(row["depot_code"], []).append(row["days_of_cover"])
+        if row["is_exception"]:
+            below_reorder_by_depot[row["depot_code"]] = below_reorder_by_depot.get(row["depot_code"], 0) + 1
+        if row["surplus_at_donor"] > 0:
+            surplus_by_depot[row["depot_code"]] = surplus_by_depot.get(row["depot_code"], 0) + 1
+
+    cards = [
+        DepotCard(
+            depot_code=d["code"], name=d["name"], items_held=items_held_by_depot.get(d["code"], 0),
+            median_days_of_cover=statistics.median(covers_by_depot[d["code"]]) if covers_by_depot.get(d["code"]) else 0.0,
+            below_reorder_count=below_reorder_by_depot.get(d["code"], 0), surplus_count=surplus_by_depot.get(d["code"], 0),
+        )
+        for d in depots
+    ]
+
+    rate_by_pair = {(r["pl_number"], r["depot_code"]): r["daily_rate"] for r in policy_rows}
+    opportunities = []
+    for p in pending_transfers:
+        rate = rate_by_pair.get((p["pl_number"], p["depot_code"]))
+        gained = p["transfer_qty"] / rate if rate else 0.0
+        opportunities.append(TransferOpportunity(
+            proposal_id=p["id"], pl_number=p["pl_number"], description=items_by_pl.get(p["pl_number"], ""),
+            from_depot=p["transfer_from_depot"], to_depot=p["depot_code"], quantity=p["transfer_qty"],
+            days_of_cover_gained=gained,
+        ))
+
+    return DepotsOut(cards=cards, transfer_opportunities=opportunities)
+
+
+@router.get("/accuracy")
+def get_accuracy(weeks: int = 12) -> AccuracyOut:
+    """Four figures, a weekly* series for Sanchay vs. the AAC method,
+    largest misses, and accuracy by pattern (Board 3 S6.13 · screen
+    08). *Reads from `sanchay_backtest`'s monthly rolling-origin
+    backtest rows (persisted in `forecaster()` alongside pair_accuracy/
+    drivers) - this build's native cadence is monthly, not weekly, so
+    `weeks` selects the most recent N *months* of backtest history,
+    not literal weeks (logged in DECISIONS.md)."""
+    conn = get_connection()
+    try:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_backtest ORDER BY month")]
+        items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
+        pattern_by_key = {(r["pl_number"], r["depot_code"]): r["pattern"] for r in conn.execute("SELECT pl_number, depot_code, pattern FROM sanchay_item_depot")}
+    finally:
+        conn.close()
+
+    months_present = sorted({r["month"] for r in rows})
+    recent_months = set(months_present[-weeks:]) if weeks > 0 else set(months_present)
+    rows = [r for r in rows if r["month"] in recent_months]
+
+    pairs_scored = len({(r["pl_number"], r["depot_code"]) for r in rows})
+    sanchay_acc = backtest_accuracy([r["actual"] for r in rows], [r["forecast"] for r in rows]) * 100 if rows else 0.0
+    aac_acc = backtest_accuracy([r["actual"] for r in rows], [r["aac_baseline"] for r in rows]) * 100 if rows else 0.0
+
+    by_month: dict[str, list[dict]] = {}
+    for r in rows:
+        by_month.setdefault(r["month"], []).append(r)
+    series = [
+        AccuracyWeekPoint(
+            month=m,
+            sanchay_accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["forecast"] for r in g]) * 100,
+            aac_accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["aac_baseline"] for r in g]) * 100,
+        )
+        for m, g in sorted(by_month.items())
+    ]
+
+    misses = [
+        AccuracyMiss(
+            pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], ""), depot_code=r["depot_code"],
+            month=r["month"], actual=r["actual"], forecast=r["forecast"],
+            abs_error_pct=abs(r["actual"] - r["forecast"]) / r["actual"] * 100,
+        )
+        for r in rows if r["actual"] > 0
+    ]
+    misses.sort(key=lambda m: -m.abs_error_pct)
+
+    by_pattern_rows: dict[str, list[dict]] = {}
+    for r in rows:
+        pattern = pattern_by_key.get((r["pl_number"], r["depot_code"]), "")
+        by_pattern_rows.setdefault(pattern, []).append(r)
+    by_pattern = [
+        PatternAccuracy(pattern=p, accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["forecast"] for r in g]) * 100)
+        for p, g in sorted(by_pattern_rows.items())
+    ]
+
+    return AccuracyOut(
+        weeks=weeks, sanchay_accuracy_pct=sanchay_acc, aac_accuracy_pct=aac_acc, pairs_scored=pairs_scored,
+        series=series, largest_misses=misses[:10], by_pattern=by_pattern,
+    )
+
+
+CRITICALITY_LEVELS = ("safety", "vital", "essential", "desirable")
+
+
+@router.get("/policy")
+def get_policy(data_dir: str = DEFAULT_DATA_DIR) -> PolicyOut:
+    """The live policy.json + its change history (Board 3 S6.14 ·
+    screen 09). Change history reads the audit log directly - no
+    separate change-log table."""
+    policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    history = list_audit(entity_type="policy")
+    return PolicyOut(policy=policy, change_history=history)
+
+
+def _latest_draft(conn) -> dict | None:
+    row = conn.execute("SELECT * FROM sanchay_policy_draft WHERE status = 'draft' ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(row) if row else None
+
+
+@router.put("/policy/draft")
+def save_policy_draft(body: PolicyDraftRequest) -> PolicyDraftOut:
+    """Saves (or updates) the one open draft (Board 3 S6.14). A
+    service level must be one of the 4 service levels this build's
+    fixed z-score table supports (0.99/0.97/0.95/0.90) - there's no
+    inverse-normal-CDF approximation here (Section 0.5 doesn't list
+    scipy), so an arbitrary percentage can't be turned into a z-score
+    (logged in CONTRACT-GAPS.md)."""
+    for level in (body.service_level_by_criticality or {}).values():
+        if level not in Z_BY_SERVICE_LEVEL:
+            raise HTTPException(status_code=422, detail=f"unsupported service level {level} - must be one of {sorted(Z_BY_SERVICE_LEVEL)}")
+
+    conn = get_connection()
+    try:
+        existing = _latest_draft(conn)
+        service_levels = {**(json.loads(existing["service_level_json"]) if existing else {}), **(body.service_level_by_criticality or {})}
+        max_covers = {**(json.loads(existing["max_cover_json"]) if existing else {}), **(body.max_cover_days_by_criticality or {})}
+        now = dt.datetime.now(dt.UTC).isoformat()
+        if existing:
+            conn.execute(
+                "UPDATE sanchay_policy_draft SET service_level_json = ?, max_cover_json = ? WHERE id = ?",
+                (json.dumps(service_levels), json.dumps(max_covers), existing["id"]),
+            )
+            draft_id = existing["id"]
+        else:
+            cur = conn.execute(
+                "INSERT INTO sanchay_policy_draft (service_level_json, max_cover_json, status, created_by, created_at) VALUES (?,?,?,?,?)",
+                (json.dumps(service_levels), json.dumps(max_covers), "draft", body.actor, now),
+            )
+            draft_id = cur.lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+
+    write_audit(body.actor, "policy_draft_saved", "policy", str(draft_id), {"service_level_by_criticality": service_levels, "max_cover_days_by_criticality": max_covers})
+    return PolicyDraftOut(id=draft_id, status="draft", service_level_by_criticality=service_levels, max_cover_days_by_criticality=max_covers, created_at=now)
+
+
+@router.post("/policy/draft/preview")
+def preview_policy_draft(data_dir: str = DEFAULT_DATA_DIR) -> PolicyPreviewOut:
+    """Re-derives safety_stock/reorder_point for every pair from
+    already-stored stock_policy numbers (daily_rate, lead_time,
+    sd_daily) under the draft's overrides - no forecasting, just
+    replaying existing formulas with different inputs (Board 3 S6.14's
+    "preview items changed and stock value")."""
+    base_policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    conn = get_connection()
+    try:
+        draft = _latest_draft(conn)
+        policy_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_stock_policy")]
+        items_by_pl = {r["pl_number"]: dict(r) for r in conn.execute("SELECT * FROM sanchay_items")}
+    finally:
+        conn.close()
+    if draft is None:
+        raise HTTPException(status_code=404, detail="no open draft to preview")
+
+    draft_policy = json.loads(json.dumps(base_policy))
+    for level_name, value in json.loads(draft["service_level_json"]).items():
+        draft_policy["service_level_by_criticality"][level_name]["value"] = value
+    for level_name, value in json.loads(draft["max_cover_json"]).items():
+        draft_policy["max_cover_days_by_criticality"][level_name]["value"] = value
+
+    items_changed, newly_below, before_total, after_total, value_delta = 0, 0, 0.0, 0.0, 0.0
+    for row in policy_rows:
+        item = items_by_pl.get(row["pl_number"])
+        if item is None:
+            continue
+        criticality = item["criticality"]
+        before_total += row["safety_stock"]
+
+        z = z_for_criticality(criticality, draft_policy)
+        new_safety = safety_stock(z, row["lead_time_days"], row["sd_daily"], row["daily_rate"], row["sd_lead_time_days"])
+        max_cover = max_cover_days_for_criticality(criticality, draft_policy)
+        new_rop = reorder_point(row["daily_rate"], row["lead_time_days"], new_safety, max_cover)
+        after_total += new_safety
+
+        if abs(new_safety - row["safety_stock"]) > 1e-6 or abs(new_rop - row["reorder_point"]) > 1e-6:
+            items_changed += 1
+            value_delta += (new_safety - row["safety_stock"]) * item["unit_rate_rs"]
+            if not row["is_exception"] and (row["on_hand"] + row["dues_on_time"]) <= new_rop:
+                newly_below += 1
+
+    pct_change = (after_total - before_total) / before_total if before_total else 0.0
+    return PolicyPreviewOut(
+        items_changed=items_changed, safety_stock_total_before=before_total, safety_stock_total_after=after_total,
+        safety_stock_pct_change=pct_change, items_newly_below_reorder_point=newly_below, stock_value_delta_rs=value_delta,
+    )
+
+
+@router.post("/policy/draft/send")
+def send_policy_draft(body: ReviewedRequest) -> dict:
+    """Marks the open draft sent for approval (Board 3 S6.14). Writes
+    an audit event; doesn't post to core's `inbox` table, since that
+    table is scoped to a run's own consent gate (`run_id NOT NULL`)
+    and this action isn't tied to any run - logged in
+    CONTRACT-GAPS.md."""
+    conn = get_connection()
+    try:
+        draft = _latest_draft(conn)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="no open draft to send")
+        now = dt.datetime.now(dt.UTC).isoformat()
+        conn.execute("UPDATE sanchay_policy_draft SET status = 'sent', sent_at = ? WHERE id = ?", (now, draft["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    write_audit(body.actor, "policy_sent_for_approval", "policy", str(draft["id"]), {})
+    return {"id": draft["id"], "status": "sent"}
+
+
+SOURCE_METADATA = {
+    "imms": {"name": "iMMS", "description": "Stock, AAC, receipts and issues", "method": "Database view", "file": "imms_issues.csv"},
+    "udm": {"name": "UDM", "description": "Issues at the depot counter", "method": "File drop", "file": "udm_ledger.csv"},
+    "ireps": {"name": "IREPS", "description": "Purchase orders and delivery dates", "method": "API", "file": "ireps_orders.csv"},
+}
+
+LINKED_TOOLS = [
+    LinkedTool(name="Purti", description="Real lead time per vendor"),
+    LinkedTool(name="Sankalp", description="Prices the options on a proposal"),
+    LinkedTool(name="Bodham", description="Answers questions with the record attached"),
+]
+
+
+def _count_rows(path: Path) -> int:
+    with path.open(newline="") as f:
+        return sum(1 for _ in csv.reader(f)) - 1
+
+
+@router.get("/sources")
+def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
+    """Source cards, linked tools, and extract history (Board 3 S6.15
+    · screen 10). Sanchay reads nightly extracts only - this never
+    touches a live transaction table and writes nothing back (Board 3
+    S1.XX). Row counts come only from `extract_status.json`/the audit
+    log, never a live file scan: `imms_issues.csv` alone is ~1.2M rows,
+    and this is a view endpoint (< 300ms, S6.20) - counting it live
+    belongs in the explicit `test`/`extract` actions, not every page
+    load."""
+    data_path = Path(data_dir)
+    status_path = data_path / "extract_status.json"
+    status = json.loads(status_path.read_text()) if status_path.exists() else {}
+
+    sources = []
+    for key, meta in SOURCE_METADATA.items():
+        file_path = data_path / meta["file"]
+        connected = file_path.exists()
+        info = status.get(key, {})
+        sources.append(SourceCard(
+            key=key, name=meta["name"], description=meta["description"], method=meta["method"],
+            connected=connected, last_extract=info.get("last_extract"), rows_read=info.get("rows"),
+        ))
+
+    history_entries = list_audit(entity_type="source")
+    extract_history = []
+    for e in history_entries:
+        payload = json.loads(e["payload_json"])
+        extract_history.append(ExtractHistoryRow(
+            ts=e["ts"], source=e["entity_id"], rows=payload.get("rows", 0),
+            duration_sec=payload.get("duration_sec", 0.0), result=payload.get("result", ""),
+            note=payload.get("note", ""),
+        ))
+    return SourcesOut(sources=sources, linked_tools=LINKED_TOOLS, extract_history=extract_history)
+
+
+@router.post("/sources/{name}/test")
+def test_source_connection(name: str, data_dir: str = DEFAULT_DATA_DIR, _: Identity = Depends(require_admin)) -> TestConnectionOut:
+    """Only a local-file existence/readability check - there's no real
+    external connection to test against in this build (database view/
+    file drop/API are all simulated by local CSVs)."""
+    if name not in SOURCE_METADATA:
+        raise HTTPException(status_code=404, detail=f"unknown source: {name}")
+    file_path = Path(data_dir) / SOURCE_METADATA[name]["file"]
+    if not file_path.exists():
+        return TestConnectionOut(source=name, ok=False, rows=None, detail=f"missing file: {file_path.name}")
+    try:
+        rows = _count_rows(file_path)
+        return TestConnectionOut(source=name, ok=True, rows=rows, detail="file is readable")
+    except OSError as exc:
+        return TestConnectionOut(source=name, ok=False, rows=None, detail=str(exc))
+
+
+@router.post("/sources/extract")
+def extract_now(body: ExtractNowRequest, data_dir: str = DEFAULT_DATA_DIR, _: Identity = Depends(require_admin)) -> list[dict]:
+    """Re-reads every source file and writes one audit event per
+    source (Board 3 S6.15's "Run extract now") - no new history
+    table; the audit log is the extract history `get_sources()` reads
+    back. Never writes to `extract_status.json` or any source file:
+    Sanchay "writes nothing back in phase 1" (screen 10's own "Read
+    only" badge)."""
+    data_path = Path(data_dir)
+    results = []
+    for key, meta in SOURCE_METADATA.items():
+        file_path = data_path / meta["file"]
+        start = time.monotonic()
+        try:
+            rows = _count_rows(file_path)
+            result, note = "Done", ""
+        except OSError as exc:
+            rows, result, note = 0, "Failed", str(exc)
+        duration_sec = time.monotonic() - start
+
+        write_audit(body.actor, "source_extracted", "source", key, {"rows": rows, "duration_sec": duration_sec, "result": result, "note": note})
+        results.append({"source": key, "rows": rows, "result": result})
+
+    return results
+
+
+FOLLOW_UP_QUESTIONS = [
+    "Which depots can spare this item?",
+    "How often has this vendor been late?",
+    "What if issues stay at this level?",
+]
+
+
+@router.post("/ask")
+def ask_bodham(body: AskRequest, state: str | None = None) -> AskOut:
+    """Gathers figures/sources in code, then has the LLM phrase them -
+    never the other way round (Board 3 S6.16 · S08). No answer without
+    source records: a pair with no stock policy gets a 404, not a
+    guess. Figures computed in code; the LLM prompt tells it to use
+    only the given numbers, and `core.llm.call_llm`'s own deterministic
+    fallback (no API key) echoes the same figures back plainly, so the
+    product answers either way. `state` (S6.18) returns a fixed
+    fixture instead."""
+    if (fixture := _state_fixture(state, "ask")) is not None:
+        return AskOut(**fixture)
+    conn = get_connection()
+    try:
+        policy = conn.execute(
+            "SELECT * FROM sanchay_stock_policy WHERE pl_number = ? AND depot_code = ?", (body.pl_number, body.depot_code)
+        ).fetchone()
+        if policy is None:
+            raise HTTPException(status_code=404, detail=f"no records for {body.pl_number}/{body.depot_code}")
+        policy = dict(policy)
+        proposal = conn.execute(
+            "SELECT id FROM sanchay_proposal WHERE pl_number = ? AND depot_code = ? ORDER BY id DESC LIMIT 1", (body.pl_number, body.depot_code)
+        ).fetchone()
+        reasons = []
+        if proposal is not None:
+            reasons = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal_reason WHERE proposal_id = ?", (proposal["id"],))]
+    finally:
+        conn.close()
+
+    low, high = days_without_stock(policy["days_of_cover"], policy["lead_time_days"], policy["sd_lead_time_days"])
+    figures = {
+        "on_hand": policy["on_hand"], "days_of_cover": policy["days_of_cover"],
+        "days_without_stock_low": low, "days_without_stock_high": high, "reorder_point": policy["reorder_point"],
+    }
+    sources = [AskSource(source=r["source"], text=r["text"]) for r in reasons] or [
+        AskSource(source="iMMS", text=f"On-hand stock is {policy['on_hand']:.0f} units today, against a reorder point of {policy['reorder_point']:.0f}."),
+    ]
+
+    summary = (
+        f"On hand is {figures['on_hand']:.0f} units, giving {figures['days_of_cover']:.0f} days of cover; "
+        f"without any change, stock runs out in {low:.0f} to {high:.0f} days."
+    )
+    prompt = f"{summary}\nQuestion: {body.question}\nPhrase this plainly for a stores officer, using only the figures given - don't invent numbers."
+    answer, used_llm = call_llm(prompt)
+
+    return AskOut(
+        answer=answer, used_llm=used_llm, figures=figures, sources=sources,
+        follow_ups=FOLLOW_UP_QUESTIONS, proposal_id=proposal["id"] if proposal else None,
+    )

@@ -2,6 +2,12 @@
 line-length = 140
 exclude = ["legacy", ".venv", "web"]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's own Depends()-as-default-argument idiom (B008's docs name
+# this exact pattern as the intended exception) - used by the rights
+# dependency (S6.17).
+extend-immutable-calls = ["fastapi.Depends", "wayam_sanchay.api.current_identity", "wayam_sanchay.api.require_admin"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

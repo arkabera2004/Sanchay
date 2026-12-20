@@ -1,0 +1,23 @@
+{
+  "endpoint": "home",
+  "data": {
+    "week_of": "2026-12-07",
+    "sanchay_accuracy_pct_12w": 0.0,
+    "aac_accuracy_pct_12w": 0.0,
+    "items_checked": 0,
+    "depots_checked": 12,
+    "items_at_risk": 0,
+    "decisions_needed": 0,
+    "under_30_days_count": 0,
+    "run_finished_at": null,
+    "median_days_of_cover": 0.0,
+    "median_days_of_cover_safety": 0.0,
+    "proposals_waiting": 0,
+    "proposals_waiting_demands": 0,
+    "proposals_waiting_transfers": 0,
+    "decide_first": [],
+    "decide_first_more_count": 0,
+    "what_changed_this_week": {"aac_moved_count": 0, "lead_time_grew_vendor_count": 0, "donor_depot_count": 0, "low_confidence_count": 0},
+    "exceptions_by_depot": []
+  }
+}

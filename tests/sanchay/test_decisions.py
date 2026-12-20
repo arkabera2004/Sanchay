@@ -95,3 +95,32 @@ def test_add_comment_writes_audit_and_is_readable(fresh_db):
     assert len(comments) == 1
     assert comments[0]["text"] == "looks right to me"
     assert verify_chain()["ok"] is True
+
+
+def test_decide_proposal_change_overrides_quantities(fresh_db):
+    """"change and approve" (Board 3 S6.09) lets the officer override
+    the drafted transfer/demand quantities before the decision is
+    recorded."""
+    proposal_id = _make_proposal()
+    decide_proposal(proposal_id, "change", reason="donor had less than planned", actor="officer1", transfer_qty=50.0, demand_qty=60.0)
+
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM sanchay_proposal WHERE id = ?", (proposal_id,)).fetchone()
+    finally:
+        conn.close()
+    assert row["transfer_qty"] == 50.0
+    assert row["demand_qty"] == 60.0
+    assert row["status"] == "change"
+
+
+def test_decide_proposal_approve_leaves_quantities_untouched_when_not_given(fresh_db):
+    proposal_id = _make_proposal()
+    decide_proposal(proposal_id, "approve", reason="as drafted", actor="officer1")
+
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM sanchay_proposal WHERE id = ?", (proposal_id,)).fetchone()
+    finally:
+        conn.close()
+    assert row["demand_qty"] == 100.0

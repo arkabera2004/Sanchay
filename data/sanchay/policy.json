@@ -1,0 +1,87 @@
+{
+  "service_level_by_criticality": {
+    "safety": {
+      "value": 0.99,
+      "source": "assumed"
+    },
+    "vital": {
+      "value": 0.97,
+      "source": "assumed"
+    },
+    "essential": {
+      "value": 0.95,
+      "source": "assumed"
+    },
+    "desirable": {
+      "value": 0.9,
+      "source": "assumed"
+    }
+  },
+  "max_cover_days_by_criticality": {
+    "safety": {
+      "value": 180,
+      "source": "to_verify",
+      "cited_as": "SECR, Recoupment of Stock items"
+    },
+    "vital": {
+      "value": 150,
+      "source": "to_verify",
+      "cited_as": "SECR, Recoupment of Stock items"
+    },
+    "essential": {
+      "value": 120,
+      "source": "to_verify",
+      "cited_as": "SECR, Recoupment of Stock items"
+    },
+    "desirable": {
+      "value": 90,
+      "source": "to_verify",
+      "cited_as": "SECR, Recoupment of Stock items"
+    }
+  },
+  "review_period_by_criticality": {
+    "safety": {
+      "value": "weekly",
+      "source": "assumed"
+    },
+    "vital": {
+      "value": "weekly",
+      "source": "assumed"
+    },
+    "essential": {
+      "value": "every two weeks",
+      "source": "assumed"
+    },
+    "desirable": {
+      "value": "monthly",
+      "source": "assumed"
+    }
+  },
+  "lead_time_source": {
+    "value": "purti",
+    "fallback": "purchase_order",
+    "source": "assumed"
+  },
+  "forecast_horizon_months": {
+    "value": 12,
+    "source": "assumed"
+  },
+  "round_order_qty_to": {
+    "value": "pack_size",
+    "source": "assumed"
+  },
+  "smallest_change_worth_raising_pct_of_aac": {
+    "value": 0.1,
+    "source": "assumed"
+  },
+  "aac_baseline": {
+    "value": "average of the last 1-3 fiscal years' consumption",
+    "source": "to_verify",
+    "cited_as": "SECR, Recoupment of Stock items"
+  },
+  "aac_review_annual": {
+    "value": true,
+    "source": "to_verify",
+    "cited_as": "ECR Stores Instruction No. 132"
+  }
+}

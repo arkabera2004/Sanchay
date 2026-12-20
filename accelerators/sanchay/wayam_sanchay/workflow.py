@@ -61,6 +61,7 @@ from wayam_sanchay.store import get_connection
 
 FORECASTER_MAX_FALLBACK_SHARE = 0.05
 HISTORY_MONTHS = 36
+FORECASTER_PARALLEL_MIN_PAIRS = 50
 
 
 def _history_months(as_of: dt.date, n: int = HISTORY_MONTHS) -> list[dt.date]:
@@ -207,10 +208,23 @@ def _forecast_one_pair(key: tuple[str, str], label: str, series: list[float]) ->
 
     band = confidence_band(pair_accuracy, label)
     sd_daily = sd_daily_from_residuals(backtest_rows)
+
+    aac_baseline = sum(series[-24:]) / min(24, len(series)) if series else 0.0
+    if label == "Seasonal" and ctx["seasonal_models"] is not None:
+        pair_months = ctx["seasonal_pairs_by_key"][key].months
+        months_for_backtest = pair_months[len(pair_months) - len(backtest_rows):]
+    else:
+        months_for_backtest = [r["month"] for r in backtest_rows]
+    backtest_out = [
+        {"month": m.isoformat() if hasattr(m, "isoformat") else m, "actual": r["actual"], "forecast": r["forecast"], "aac_baseline": r.get("aac_baseline", aac_baseline)}
+        for m, r in zip(months_for_backtest, backtest_rows, strict=True)
+    ]
+
     return {
         "key": key, "model": result.model, "is_fallback": is_fallback,
         "horizon_months": result.horizon_months, "q10": result.q10, "q50": result.q50, "q90": result.q90,
-        "band": band, "sd_daily": sd_daily,
+        "band": band, "sd_daily": sd_daily, "pair_accuracy": pair_accuracy, "drivers": result.drivers,
+        "backtest": backtest_out,
     }
 
 
@@ -277,14 +291,23 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
         fallback_count = 0
         results_by_key: dict[tuple[str, str], dict] = {}
         init_args = (months, seasonal_models, seasonal_frame, fleet, overhaul, item_categories, seasonal_pairs_by_key, items_by_pl, candidate_texts, candidate_meta, candidate_series)
-        with ProcessPoolExecutor(initializer=_init_forecast_worker, initargs=init_args) as executor:
-            futures = {
-                executor.submit(_forecast_one_pair, (row["pl_number"], row["depot_code"]), row["pattern_label"], series_by_key.get((row["pl_number"], row["depot_code"]), [])): (row["pl_number"], row["depot_code"])
-                for row in profiles
-            }
-            for future in as_completed(futures):
-                res = future.result()
-                results_by_key[res["key"]] = res
+        if len(profiles) >= FORECASTER_PARALLEL_MIN_PAIRS:
+            with ProcessPoolExecutor(initializer=_init_forecast_worker, initargs=init_args) as executor:
+                futures = {
+                    executor.submit(_forecast_one_pair, (row["pl_number"], row["depot_code"]), row["pattern_label"], series_by_key.get((row["pl_number"], row["depot_code"]), [])): (row["pl_number"], row["depot_code"])
+                    for row in profiles
+                }
+                for future in as_completed(futures):
+                    res = future.result()
+                    results_by_key[res["key"]] = res
+        else:
+            # Below the threshold, ProcessPoolExecutor's own worker-spawn
+            # overhead (seconds) costs more than it saves - run in-process
+            # instead. Every pairs_limit test in this suite lands here.
+            _init_forecast_worker(*init_args)
+            for row in profiles:
+                key = (row["pl_number"], row["depot_code"])
+                results_by_key[key] = _forecast_one_pair(key, row["pattern_label"], series_by_key.get(key, []))
 
         for row in profiles:
             key = (row["pl_number"], row["depot_code"])
@@ -299,9 +322,14 @@ def forecaster(ctx: Ctx, data_dir: str, as_of: str, pairs_limit: int | None = No
                     (key[0], key[1], month.isoformat(), res["model"], q10 * shift_factor, q50 * shift_factor, q90 * shift_factor, res["band"], int(res["is_fallback"])),
                 )
             conn.execute(
-                "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily) VALUES (?,?,?)",
-                (key[0], key[1], res["sd_daily"]),
+                "INSERT OR REPLACE INTO sanchay_demand_stats (pl_number, depot_code, sd_daily, pair_accuracy, drivers_json) VALUES (?,?,?,?,?)",
+                (key[0], key[1], res["sd_daily"], res["pair_accuracy"], json.dumps(res["drivers"])),
             )
+            for b in res["backtest"]:
+                conn.execute(
+                    "INSERT OR REPLACE INTO sanchay_backtest (pl_number, depot_code, month, actual, forecast, aac_baseline) VALUES (?,?,?,?,?,?)",
+                    (key[0], key[1], b["month"], b["actual"], b["forecast"], b["aac_baseline"]),
+                )
         conn.commit()
     finally:
         conn.close()
