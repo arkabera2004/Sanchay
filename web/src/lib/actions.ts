@@ -85,12 +85,25 @@ export async function startRun(kind: "weekly" | "nightly" = "weekly") {
   return result;
 }
 
+export type PolicyPreview = {
+  items_changed: number;
+  safety_stock_total_before: number;
+  safety_stock_total_after: number;
+  safety_stock_pct_change: number;
+  items_newly_below_reorder_point: number;
+  stock_value_delta_rs: number;
+};
+
 export async function savePolicyDraft(serviceLevelByCriticality: Record<string, number>) {
   await apiPut("/sanchay/policy/draft", {
     service_level_by_criticality: serviceLevelByCriticality,
     actor: sanchayProduct.identity.actor,
   });
   revalidatePath("/policy");
+}
+
+export async function previewPolicyDraft() {
+  return apiPost<PolicyPreview>("/sanchay/policy/draft/preview", {});
 }
 
 export async function sendPolicyDraft() {

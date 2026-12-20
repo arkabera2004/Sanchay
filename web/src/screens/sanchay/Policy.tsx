@@ -1,0 +1,189 @@
+"use client";
+
+import { useState } from "react";
+import type { PolicyOut } from "@/lib/api";
+import { savePolicyDraft, sendPolicyDraft, previewPolicyDraft, type PolicyPreview } from "@/lib/actions";
+
+const CRITICALITY_META: Record<string, { label: string; description: string; review: string }> = {
+  safety: { label: "Safety", description: "A shortage stops a wagon", review: "Weekly" },
+  vital: { label: "Vital", description: "A stop is costly but not immediate", review: "Weekly" },
+  essential: { label: "Essential", description: "Delay hurts but can be absorbed", review: "Every two weeks" },
+  desirable: { label: "Desirable", description: "Stock can run low for a while", review: "Monthly" },
+};
+
+type ServiceLevelDict = Record<string, { value: number; source: string }>;
+type MaxCoverDict = Record<string, { value: number; source: string }>;
+
+export function Policy({ data }: { data: PolicyOut }) {
+  const serviceLevels = data.policy.service_level_by_criticality as ServiceLevelDict;
+  const maxCovers = data.policy.max_cover_days_by_criticality as MaxCoverDict;
+  const leadTimeSource = (data.policy.lead_time_source as { value: string }).value;
+  const horizon = (data.policy.forecast_horizon_months as { value: number }).value;
+  const roundTo = (data.policy.round_order_qty_to as { value: string }).value;
+  const smallestChange = (data.policy.smallest_change_worth_raising_pct_of_aac as { value: number }).value;
+
+  const [edited, setEdited] = useState<Record<string, number>>(
+    Object.fromEntries(Object.entries(serviceLevels).map(([k, v]) => [k, v.value])),
+  );
+  const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState<PolicyPreview | null>(null);
+  const [sent, setSent] = useState(false);
+
+  async function saveDraft() {
+    setSaving(true);
+    await savePolicyDraft(edited);
+    try {
+      const p = await previewPolicyDraft();
+      setPreview(p);
+    } catch {
+      setPreview(null);
+    }
+    setSaving(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Stock policy</h1>
+          <p className="text-body mt-1">The rules used to set safety stock and reorder points. A change takes effect after the controlling officer approves it.</p>
+        </div>
+        <div className="flex gap-2">
+          <button className="btn-secondary" disabled={saving} onClick={saveDraft}>
+            {saving ? "Saving..." : "Save as draft"}
+          </button>
+          <button
+            className="btn-primary"
+            onClick={async () => {
+              await sendPolicyDraft();
+              setSent(true);
+            }}
+          >
+            Send for approval
+          </button>
+        </div>
+      </div>
+      {sent ? <div className="card px-3 py-2 text-[13px] text-pass">Sent for approval</div> : null}
+
+      <div className="grid grid-cols-[2fr_1fr] gap-4">
+        <div className="flex flex-col gap-4">
+          <div className="card p-5">
+            <h2 className="text-[15px] font-semibold mb-3">Service level by criticality</h2>
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+                  <th className="py-2 font-semibold">Class</th>
+                  <th className="py-2 font-semibold">Service level</th>
+                  <th className="py-2 font-semibold">Review</th>
+                  <th className="py-2 font-semibold">Most cover allowed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(serviceLevels).map(([key, sl]) => {
+                  const meta = CRITICALITY_META[key] ?? { label: key, description: "", review: "-" };
+                  return (
+                    <tr key={key} className="border-t border-line">
+                      <td className="py-3">
+                        <div className="font-medium">{meta.label}</div>
+                        <div className="text-muted text-[12px]">{meta.description}</div>
+                      </td>
+                      <td className="py-3">
+                        <input
+                          type="number"
+                          className="w-20 h-8 px-2 rounded-md border border-line text-[13px]"
+                          value={Math.round(edited[key] * 100)}
+                          onChange={(e) => setEdited((s) => ({ ...s, [key]: Number(e.target.value) / 100 }))}
+                        />
+                        %{" "}
+                        {edited[key] !== sl.value ? <span className="text-amber text-[11px]">was {Math.round(sl.value * 100)}%</span> : null}
+                      </td>
+                      <td className="py-3">{meta.review}</td>
+                      <td className="py-3">{maxCovers[key]?.value ?? "-"} days</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="card p-5">
+            <h2 className="text-[15px] font-semibold mb-3">Lead time used</h2>
+            <div className="flex flex-col gap-2">
+              <label className={`border rounded-lg p-3 flex gap-2 ${leadTimeSource === "purti" ? "border-action bg-action-bg/40" : "border-line"}`}>
+                <input type="radio" checked={leadTimeSource === "purti"} readOnly className="mt-1" />
+                <div>
+                  <div className="font-medium text-[13px]">Real lead time from Purti</div>
+                  <div className="text-muted text-[12px]">Per vendor, with its spread. Updated each week.</div>
+                </div>
+              </label>
+              <label className={`border rounded-lg p-3 flex gap-2 ${leadTimeSource !== "purti" ? "border-action bg-action-bg/40" : "border-line"}`}>
+                <input type="radio" checked={leadTimeSource !== "purti"} readOnly className="mt-1" />
+                <div>
+                  <div className="font-medium text-[13px]">Fixed lead time from the purchase order</div>
+                  <div className="text-muted text-[12px]">The figure assumed today.</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <h2 className="text-[15px] font-semibold mb-3">Forecast horizon and rounding</h2>
+            <dl className="flex flex-col gap-2 text-[13px]">
+              <div className="flex justify-between">
+                <dt className="text-muted">Forecast horizon</dt>
+                <dd>{horizon} months</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted">Round order quantity to</dt>
+                <dd className="capitalize">{String(roundTo).replace("_", " ")}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted">Smallest change worth raising</dt>
+                <dd>{(smallestChange * 100).toFixed(0)}% of AAC</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          {preview ? (
+            <div className="card p-5 bg-amber-bg/40">
+              <h2 className="text-[15px] font-semibold mb-1">If this draft is applied</h2>
+              <div className="text-[13px] text-muted mb-3">{preview.items_changed} items change</div>
+              <dl className="flex flex-col gap-2 text-[13px]">
+                <div className="flex justify-between">
+                  <dt>Safety stock in total</dt>
+                  <dd>{preview.safety_stock_pct_change > 0 ? "+" : ""}{preview.safety_stock_pct_change.toFixed(1)}%</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt>Items newly below reorder point</dt>
+                  <dd>{preview.items_newly_below_reorder_point}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt>Stock value held</dt>
+                  <dd>
+                    {preview.stock_value_delta_rs > 0 ? "+" : ""}Rs {Math.abs(preview.stock_value_delta_rs).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
+                  </dd>
+                </div>
+              </dl>
+              <p className="text-[11px] text-muted mt-2">Preview from last night&apos;s data.</p>
+            </div>
+          ) : null}
+
+          <div className="card p-5">
+            <h2 className="text-[15px] font-semibold mb-3">Change history</h2>
+            <div className="flex flex-col divide-y divide-line">
+              {data.change_history.map((h, i) => (
+                <div key={i} className="py-2 text-[13px]">
+                  <div className="text-muted text-[12px]">{String(h.ts).slice(0, 10)}</div>
+                  <div>{h.action as string}</div>
+                </div>
+              ))}
+              {data.change_history.length === 0 ? <p className="text-muted text-[13px] py-2">No changes yet.</p> : null}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
