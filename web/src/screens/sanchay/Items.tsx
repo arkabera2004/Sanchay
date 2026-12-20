@@ -3,6 +3,7 @@ import type { ItemsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { CoverBar } from "@/components/ui/CoverBar";
+import { ItemsFilterBar } from "@/components/sanchay/ItemsFilterBar";
 
 function formatMoney(n: number) {
   return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -14,7 +15,9 @@ function confidenceTone(band: string): "pass" | "amber" | "fail" {
   return "fail";
 }
 
-export function Items({ data, query }: { data: ItemsOut; query: { page: number; page_size: number } }) {
+type ItemsQuery = { page: number; page_size: number; q?: string; depot?: string; pattern?: string; criticality?: string };
+
+export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
   const totalPages = Math.max(1, Math.ceil(data.total / data.page_size));
   return (
     <div className="flex flex-col gap-4">
@@ -25,6 +28,15 @@ export function Items({ data, query }: { data: ItemsOut; query: { page: number; 
         </div>
       </div>
 
+      <ItemsFilterBar />
+
+      {data.total === 0 ? (
+        <div className="card p-10 flex flex-col items-center gap-2 text-center">
+          <p className="font-semibold">No item matches these filters</p>
+          <p className="text-muted text-[13px]">The PL number may be held at another depot, or isn&apos;t in the item families brought in yet.</p>
+        </div>
+      ) : (
+        <>
       <div className="card overflow-hidden">
         <table className="w-full text-[13px]">
           <thead>
@@ -87,17 +99,29 @@ export function Items({ data, query }: { data: ItemsOut; query: { page: number; 
         </span>
         <div className="flex gap-2">
           {query.page > 1 ? (
-            <Link className="btn-secondary" href={`/items?page=${query.page - 1}`}>
+            <Link className="btn-secondary" href={hrefForPage(query, query.page - 1)}>
               Previous
             </Link>
           ) : null}
           {query.page < totalPages ? (
-            <Link className="btn-secondary" href={`/items?page=${query.page + 1}`}>
+            <Link className="btn-secondary" href={hrefForPage(query, query.page + 1)}>
               Next
             </Link>
           ) : null}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
+}
+
+function hrefForPage(query: ItemsQuery, page: number): string {
+  const params = new URLSearchParams();
+  if (query.q) params.set("q", query.q);
+  if (query.depot) params.set("depot", query.depot);
+  if (query.pattern) params.set("pattern", query.pattern);
+  if (query.criticality) params.set("criticality", query.criticality);
+  params.set("page", String(page));
+  return `/items?${params.toString()}`;
 }
