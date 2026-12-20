@@ -52,23 +52,23 @@ export function Depots({ data }: { data: DepotsOut }) {
         <table className="w-full text-[13px]">
           <thead>
             <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
-              <th className="py-2 font-semibold">Item</th>
-              <th className="py-2 font-semibold">From</th>
-              <th className="py-2 font-semibold">To</th>
-              <th className="py-2 font-semibold text-right">Quantity</th>
-              <th className="py-2 font-semibold text-right">Days of cover gained</th>
-              <th className="py-2 font-semibold" />
+              <th className="py-2 px-2 font-semibold">Item</th>
+              <th className="py-2 px-2 font-semibold">From</th>
+              <th className="py-2 px-2 font-semibold">To</th>
+              <th className="py-2 px-2 font-semibold text-right">Quantity</th>
+              <th className="py-2 px-2 font-semibold text-right">Days of cover gained</th>
+              <th className="py-2 px-2 font-semibold" />
             </tr>
           </thead>
           <tbody>
             {data.transfer_opportunities.map((t) => (
               <tr key={t.proposal_id} className="border-t border-line">
-                <td className="py-2.5">{t.description}</td>
-                <td className="py-2.5">{t.from_depot}</td>
-                <td className="py-2.5">{t.to_depot}</td>
-                <td className="py-2.5 text-right">{t.quantity.toLocaleString("en-IN")}</td>
-                <td className="py-2.5 text-right text-pass">+{t.days_of_cover_gained.toFixed(0)} days</td>
-                <td className="py-2.5 text-right">
+                <td className="py-2.5 px-2">{t.description}</td>
+                <td className="py-2.5 px-2">{t.from_depot}</td>
+                <td className="py-2.5 px-2">{t.to_depot}</td>
+                <td className="py-2.5 px-2 text-right">{t.quantity.toLocaleString("en-IN")}</td>
+                <td className="py-2.5 px-2 text-right text-pass">+{t.days_of_cover_gained.toFixed(0)} days</td>
+                <td className="py-2.5 px-2 text-right">
                   <Link href={`/proposals/${t.proposal_id}`} className="btn-secondary inline-block">
                     Open proposal
                   </Link>

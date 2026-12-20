@@ -66,25 +66,25 @@ export function Sources({ data }: { data: SourcesOut }) {
         <table className="w-full text-[13px]">
           <thead>
             <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
-              <th className="py-2 font-semibold">Time</th>
-              <th className="py-2 font-semibold">Source</th>
-              <th className="py-2 font-semibold text-right">Rows</th>
-              <th className="py-2 font-semibold text-right">Duration</th>
-              <th className="py-2 font-semibold">Result</th>
-              <th className="py-2 font-semibold">Note</th>
+              <th className="py-2 px-2 font-semibold">Time</th>
+              <th className="py-2 px-2 font-semibold">Source</th>
+              <th className="py-2 px-2 font-semibold text-right">Rows</th>
+              <th className="py-2 px-2 font-semibold text-right">Duration</th>
+              <th className="py-2 px-2 font-semibold">Result</th>
+              <th className="py-2 px-2 font-semibold">Note</th>
             </tr>
           </thead>
           <tbody>
             {data.extract_history.map((h, i) => (
               <tr key={i} className="border-t border-line">
-                <td className="py-2.5">{h.ts}</td>
-                <td className="py-2.5">{h.source}</td>
-                <td className="py-2.5 text-right">{h.rows.toLocaleString("en-IN")}</td>
-                <td className="py-2.5 text-right">{h.duration_sec.toFixed(0)}s</td>
-                <td className="py-2.5">
+                <td className="py-2.5 px-2">{h.ts}</td>
+                <td className="py-2.5 px-2">{h.source}</td>
+                <td className="py-2.5 px-2 text-right">{h.rows.toLocaleString("en-IN")}</td>
+                <td className="py-2.5 px-2 text-right">{h.duration_sec.toFixed(0)}s</td>
+                <td className="py-2.5 px-2">
                   <Chip tone={h.result === "Done" ? "pass" : "fail"}>{h.result}</Chip>
                 </td>
-                <td className="py-2.5 text-muted">{h.note}</td>
+                <td className="py-2.5 px-2 text-muted">{h.note}</td>
               </tr>
             ))}
           </tbody>

@@ -72,10 +72,10 @@ export function Policy({ data }: { data: PolicyOut }) {
             <table className="w-full text-[13px]">
               <thead>
                 <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
-                  <th className="py-2 font-semibold">Class</th>
-                  <th className="py-2 font-semibold">Service level</th>
-                  <th className="py-2 font-semibold">Review</th>
-                  <th className="py-2 font-semibold">Most cover allowed</th>
+                  <th className="py-2 px-2 font-semibold">Class</th>
+                  <th className="py-2 px-2 font-semibold">Service level</th>
+                  <th className="py-2 px-2 font-semibold">Review</th>
+                  <th className="py-2 px-2 font-semibold">Most cover allowed</th>
                 </tr>
               </thead>
               <tbody>
@@ -83,11 +83,11 @@ export function Policy({ data }: { data: PolicyOut }) {
                   const meta = CRITICALITY_META[key] ?? { label: key, description: "", review: "-" };
                   return (
                     <tr key={key} className="border-t border-line">
-                      <td className="py-3">
+                      <td className="py-3 px-2">
                         <div className="font-medium">{meta.label}</div>
                         <div className="text-muted text-[12px]">{meta.description}</div>
                       </td>
-                      <td className="py-3">
+                      <td className="py-3 px-2">
                         <input
                           type="number"
                           className="w-20 h-8 px-2 rounded-md border border-line text-[13px]"
@@ -97,8 +97,8 @@ export function Policy({ data }: { data: PolicyOut }) {
                         %{" "}
                         {edited[key] !== sl.value ? <span className="text-amber text-[11px]">was {Math.round(sl.value * 100)}%</span> : null}
                       </td>
-                      <td className="py-3">{meta.review}</td>
-                      <td className="py-3">{maxCovers[key]?.value ?? "-"} days</td>
+                      <td className="py-3 px-2">{meta.review}</td>
+                      <td className="py-3 px-2">{maxCovers[key]?.value ?? "-"} days</td>
                     </tr>
                   );
                 })}

@@ -107,29 +107,29 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
         <table className="w-full text-[13px]">
           <thead>
             <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
-              <th className="py-2 font-semibold">Pattern</th>
-              <th className="py-2 font-semibold text-right">Items</th>
-              <th className="py-2 font-semibold">Model used</th>
-              <th className="py-2 font-semibold text-right">Sanchay accuracy</th>
-              <th className="py-2 font-semibold text-right">AAC method</th>
-              <th className="py-2 font-semibold text-right">Difference</th>
+              <th className="py-2 px-2 font-semibold">Pattern</th>
+              <th className="py-2 px-2 font-semibold text-right">Items</th>
+              <th className="py-2 px-2 font-semibold">Model used</th>
+              <th className="py-2 px-2 font-semibold text-right">Sanchay accuracy</th>
+              <th className="py-2 px-2 font-semibold text-right">AAC method</th>
+              <th className="py-2 px-2 font-semibold text-right">Difference</th>
             </tr>
           </thead>
           <tbody>
             {data.by_pattern.map((p) => (
               <tr key={p.pattern} className="border-t border-line">
-                <td className="py-2.5">
+                <td className="py-2.5 px-2">
                   <Chip>{p.pattern}</Chip>
                 </td>
-                <td className="py-2.5 text-right">{p.pairs_scored.toLocaleString("en-IN")}</td>
-                <td className="py-2.5 text-muted">{MODEL_BY_PATTERN[p.pattern] ?? "-"}</td>
-                <td className="py-2.5">
+                <td className="py-2.5 px-2 text-right">{p.pairs_scored.toLocaleString("en-IN")}</td>
+                <td className="py-2.5 px-2 text-muted">{MODEL_BY_PATTERN[p.pattern] ?? "-"}</td>
+                <td className="py-2.5 px-2">
                   <div className="flex justify-end">
                     <AccuracyBar pct={p.accuracy_pct} />
                   </div>
                 </td>
-                <td className="py-2.5 text-right">{p.pattern === "New" ? "No AAC yet" : `${p.aac_accuracy_pct.toFixed(0)}%`}</td>
-                <td className="py-2.5 text-right text-pass">
+                <td className="py-2.5 px-2 text-right">{p.pattern === "New" ? "No AAC yet" : `${p.aac_accuracy_pct.toFixed(0)}%`}</td>
+                <td className="py-2.5 px-2 text-right text-pass">
                   {p.pattern === "New" ? "Nothing to compare" : `+${(p.accuracy_pct - p.aac_accuracy_pct).toFixed(0)}`}
                 </td>
               </tr>

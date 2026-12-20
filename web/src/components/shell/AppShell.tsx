@@ -1,7 +1,8 @@
 import { Sidebar } from "./Sidebar";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
+import { getSnapshot } from "@/lib/api";
 
-export function AppShell({
+export async function AppShell({
   children,
   counts,
   title,
@@ -10,9 +11,10 @@ export function AppShell({
   counts?: Partial<Record<string, number>>;
   title?: string;
 }) {
+  const snapshot = await getSnapshot();
   return (
     <div className="flex h-screen w-screen overflow-hidden">
-      <Sidebar counts={counts} />
+      <Sidebar counts={counts} asOf={snapshot.as_of} />
       <div className="flex flex-col flex-1 min-w-0">
         <header
           className="flex items-center justify-between border-b border-line bg-white px-6 shrink-0"
