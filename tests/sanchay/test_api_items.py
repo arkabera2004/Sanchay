@@ -46,6 +46,17 @@ def test_items_search_matches_pl_with_or_without_space(seeded_run):
     assert any(r["pl_number"] == target for r in body["rows"])
 
 
+def test_items_search_matches_multi_word_description(seeded_run):
+    all_rows = client.get("/sanchay/items", params={"workspace": "default", "data_dir": DATA_DIR, "page_size": 1000}).json()["rows"]
+    multi_word = next((r for r in all_rows if " " in r["description"]), None)
+    if multi_word is None:
+        pytest.skip("no multi-word item description in this small sample")
+
+    res = client.get("/sanchay/items", params={"workspace": "default", "data_dir": DATA_DIR, "q": multi_word["description"]})
+    body = res.json()
+    assert any(r["pl_number"] == multi_word["pl_number"] and r["depot_code"] == multi_word["depot_code"] for r in body["rows"])
+
+
 def test_items_depot_and_pattern_filters(seeded_run):
     all_rows = client.get("/sanchay/items", params={"workspace": "default", "data_dir": DATA_DIR, "page_size": 1000}).json()["rows"]
     depot = all_rows[0]["depot_code"]

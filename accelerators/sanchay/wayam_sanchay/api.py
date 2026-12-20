@@ -488,14 +488,21 @@ def get_items(
         # fetch them for the page_size rows actually being returned,
         # not all 2,840 pairs (this endpoint must answer in < 300ms
         # even after a full run - S6.20).
-        needle = q.replace(" ", "").lower() if q else None
+        # PL numbers are matched with spaces stripped from both sides (so
+        # "30102217" finds "3010 2217"); the description is a normal,
+        # space-sensitive text search - stripping spaces from a multi-word
+        # query like "wear plate" would turn it into "wearplate", which
+        # never matches "Wear plate" (fixed: these were wrongly sharing
+        # one stripped needle).
+        needle_pl = q.replace(" ", "").lower() if q else None
+        needle_text = q.lower() if q else None
         candidates = []
         for row in policy_rows:
             pl, dep = row["pl_number"], row["depot_code"]
             item = items_by_pl.get(pl, {})
             item_depot = item_depot_rows.get((pl, dep), {})
 
-            if needle and needle not in pl.replace(" ", "").lower() and needle not in item.get("description", "").lower():
+            if needle_pl and needle_pl not in pl.replace(" ", "").lower() and needle_text not in item.get("description", "").lower():
                 continue
             if depot and dep != depot:
                 continue
