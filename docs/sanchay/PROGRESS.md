@@ -1,16 +1,24 @@
 # Progress / resume point
 
-**Stage 5S and Stage 6 (API views, S6.01-S6.21) are both done on
-`sanchay/stage-06` and pushed. All 21 Board 3 endpoints exist, rights/
-fixture-mode/performance gates are met, and two real contract gaps
-found while closing out Stage 6 were fixed this session: `GET
-/sanchay/home`'s 12-week accuracy figure, and the New-pattern
-similar-item block on `GET /sanchay/items/{pl}/{depot}` (see
-CONTRACT-GAPS.md - both were previously deferred pending other work
-that has since landed). See STAGE-06.md for full evidence. Next: the
-Part A final gate (rebuild-from-zero + timing verification), then
-open/merge the PR into `sanchay/integration`, then Stage 7 (frontend
-screens) is a separate session - see the "Known scale note" below.**
+**Stage 7 (the frontend, Board 2) is done on `sanchay/stage-07` and
+pushed - all 11 screens, all 13 states, design tokens, and the server-
+action mutation layer, built and verified interactively in Chrome
+against a real full weekly run (not just fixture data). See
+STAGE-07.md for the full list of real bugs this pass found and fixed
+(several in already-merged Stage 6 backend code, not just the new
+frontend) and the logged scope cuts (native Select/Checkbox/Radio
+instead of custom components, no lakh/crore money formatting, no
+keyboard shortcuts). Next: open/merge the PR into `sanchay/
+integration`, then Stage 8 (Bodham hardening, golden tape) is a
+separate session.
+
+Stage 5S and Stage 6 (API views, S6.01-S6.21) were done on
+`sanchay/stage-06`, merged via PR #15. All 21 Board 3 endpoints exist,
+rights/fixture-mode/performance gates are met, and two real contract
+gaps found while closing out Stage 6 were fixed: `GET /sanchay/home`'s
+12-week accuracy figure, and the New-pattern similar-item block on
+`GET /sanchay/items/{pl}/{depot}` (see CONTRACT-GAPS.md). See
+STAGE-06.md for full evidence.**
 
 Stage 0 complete (legacy move, branch setup — see DECISIONS.md for the
 branch-naming workaround). Stage 1 complete and merged (`core/` shim: step
@@ -252,6 +260,24 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   verification into STAGE-04.md and discarded the 4 scratch files.
   Next: PLAN.md's Part A final gate (rebuild-from-zero + timing
   verification), then PR `sanchay/stage-06` -> `sanchay/integration`.
+
+- 2026-12-21: Built Stage 7 (the frontend) on `sanchay/stage-07`, cut
+  from `sanchay/integration` after Stage 6's PR #15 merged. 24
+  commits: scaffold, design tokens, server-action mutation layer, all
+  11 screens, all 13 states. Unlike prior stages, verified mostly by
+  clicking through the real app in Chrome against a live full weekly
+  run rather than relying on `tsc`/`eslint` alone - found and fixed
+  ~11 real bugs this way, two of them in already-merged Stage 6
+  backend code (proposal status literal mismatch, multi-word search
+  broken by space-stripping). Full list and before/after evidence in
+  STAGE-07.md. `pytest tests/sanchay -q` -> 297 passed (3 new backend
+  regression tests from the gaps found); `ruff check .` and
+  `npx tsc --noEmit`/`npx eslint .` all clean. Logged scope cuts:
+  native Select/Checkbox/Radio/Toast instead of Board 2's custom
+  components, no lakh/crore money formatting, no keyboard shortcuts,
+  Weekly run has no true live polling (core has no async runner).
+  Next: open and merge PR `sanchay/stage-07` -> `sanchay/integration`,
+  then Stage 8 (Bodham hardening, golden tape) is a separate session.
 
 ## Known scale note
 
