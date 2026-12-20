@@ -8,9 +8,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { Banner } from "@/components/ui/Banner";
 
-const UNDO_WINDOW_MS = 30 * 60 * 1000;
-
-export function DecisionPanel({ proposal }: { proposal: ProposalDetailOut }) {
+export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: ProposalDetailOut; withinUndoWindow: boolean }) {
   const router = useRouter();
   const [transferQty, setTransferQty] = useState(proposal.transfer_qty);
   const [demandQty, setDemandQty] = useState(proposal.demand_qty);
@@ -40,8 +38,7 @@ export function DecisionPanel({ proposal }: { proposal: ProposalDetailOut }) {
   }
 
   if (proposal.status !== "pending") {
-    const decidedAt = proposal.decided_at ? new Date(proposal.decided_at).getTime() : 0;
-    const withinUndo = Date.now() - decidedAt < UNDO_WINDOW_MS;
+    const withinUndo = withinUndoWindow;
     return (
       <div className="flex flex-col gap-3">
         <Banner tone={proposal.status === "approved" ? "pass" : "fail"} title={`Decision: ${proposal.status}`}>

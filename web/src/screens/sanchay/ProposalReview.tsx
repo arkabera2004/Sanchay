@@ -3,6 +3,7 @@ import type { ProposalDetailOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { OptionTiles } from "@/components/sanchay/OptionTiles";
 import { DecisionPanel } from "@/components/sanchay/DecisionPanel";
+import { isWithinWindowOf } from "@/lib/time";
 
 const STATUS_TONE: Record<string, "amber" | "pass" | "fail" | "neutral"> = {
   pending: "amber",
@@ -10,7 +11,10 @@ const STATUS_TONE: Record<string, "amber" | "pass" | "fail" | "neutral"> = {
   rejected: "fail",
 };
 
+const UNDO_WINDOW_MS = 30 * 60 * 1000;
+
 export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
+  const withinUndoWindow = proposal.decided_at ? isWithinWindowOf(proposal.decided_at, UNDO_WINDOW_MS) : false;
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -85,7 +89,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
         </div>
 
         <div className="flex flex-col gap-4">
-          <DecisionPanel proposal={proposal} />
+          <DecisionPanel proposal={proposal} withinUndoWindow={withinUndoWindow} />
 
           <div className="card p-5">
             <h2 className="text-[15px] font-semibold mb-3">Timeline</h2>
