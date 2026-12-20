@@ -1,0 +1,127 @@
+import Link from "next/link";
+import type { ItemsOut } from "@/lib/api";
+import { Chip } from "@/components/ui/Chip";
+import { Sparkline } from "@/components/ui/Sparkline";
+import { CoverBar } from "@/components/ui/CoverBar";
+import { ItemsFilterBar } from "@/components/sanchay/ItemsFilterBar";
+
+function formatMoney(n: number) {
+  return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+}
+
+function confidenceTone(band: string): "pass" | "amber" | "fail" {
+  if (band === "High") return "pass";
+  if (band === "Medium") return "amber";
+  return "fail";
+}
+
+type ItemsQuery = { page: number; page_size: number; q?: string; depot?: string; pattern?: string; criticality?: string };
+
+export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
+  const totalPages = Math.max(1, Math.ceil(data.total / data.page_size));
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Items</h1>
+          <p className="text-body mt-1">{data.total.toLocaleString("en-IN")} item-depot pairs</p>
+        </div>
+      </div>
+
+      <ItemsFilterBar />
+
+      {data.total === 0 ? (
+        <div className="card p-10 flex flex-col items-center gap-2 text-center">
+          <p className="font-semibold">No item matches these filters</p>
+          <p className="text-muted text-[13px]">The PL number may be held at another depot, or isn&apos;t in the item families brought in yet.</p>
+        </div>
+      ) : (
+        <>
+      <div className="card overflow-hidden">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="bg-surface text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+              <th className="px-4 h-9 font-semibold">Item</th>
+              <th className="px-4 h-9 font-semibold">Depot</th>
+              <th className="px-4 h-9 font-semibold">Pattern</th>
+              <th className="px-4 h-9 font-semibold">12 months</th>
+              <th className="px-4 h-9 font-semibold text-right">AAC on record</th>
+              <th className="px-4 h-9 font-semibold text-right">Proposed AAC</th>
+              <th className="px-4 h-9 font-semibold">Cover</th>
+              <th className="px-4 h-9 font-semibold">Confidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row) => (
+              <tr key={`${row.pl_number}|${row.depot_code}`} className="border-t border-line hover:bg-surface-2">
+                <td className="px-4 py-2.5">
+                  <Link href={`/items/${encodeURIComponent(row.pl_number)}/${row.depot_code}`} className="hover:underline">
+                    {row.description}
+                  </Link>
+                  <div className="text-muted text-[12px]">PL {row.pl_number}</div>
+                </td>
+                <td className="px-4 py-2.5">{row.depot_code}</td>
+                <td className="px-4 py-2.5">
+                  <Chip>{row.pattern}</Chip>
+                </td>
+                <td className="px-4 py-2.5">
+                  <Sparkline values={row.sparkline} />
+                </td>
+                <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatMoney(row.aac_on_record) : "Not set"}</td>
+                <td className="px-4 py-2.5 text-right">
+                  <span
+                    className={
+                      row.aac_change_pct && row.aac_change_pct > 0.1
+                        ? "text-fail"
+                        : row.aac_change_pct && row.aac_change_pct < -0.1
+                          ? "text-pass"
+                          : "text-ink"
+                    }
+                  >
+                    {formatMoney(row.proposed_aac)}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5">
+                  <CoverBar days={row.days_of_cover} />
+                </td>
+                <td className="px-4 py-2.5">
+                  <Chip tone={confidenceTone(row.confidence_band)}>{row.confidence_band}</Chip>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between text-[12px] text-muted">
+        <span>
+          Showing page {data.page} of {totalPages}
+        </span>
+        <div className="flex gap-2">
+          {query.page > 1 ? (
+            <Link className="btn-secondary" href={hrefForPage(query, query.page - 1)}>
+              Previous
+            </Link>
+          ) : null}
+          {query.page < totalPages ? (
+            <Link className="btn-secondary" href={hrefForPage(query, query.page + 1)}>
+              Next
+            </Link>
+          ) : null}
+        </div>
+      </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function hrefForPage(query: ItemsQuery, page: number): string {
+  const params = new URLSearchParams();
+  if (query.q) params.set("q", query.q);
+  if (query.depot) params.set("depot", query.depot);
+  if (query.pattern) params.set("pattern", query.pattern);
+  if (query.criticality) params.set("criticality", query.criticality);
+  params.set("page", String(page));
+  return `/items?${params.toString()}`;
+}

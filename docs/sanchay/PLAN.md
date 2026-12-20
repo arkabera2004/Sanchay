@@ -136,11 +136,11 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] Print stage -> PR -> commits -> proof numbers table; stop for Part B
 
 ## Stage 7 — Screens (Board 2)
-- [ ] S7.01 Product config web/src/config/products/sanchay.ts
-- [ ] S7.02 Shared components (ForecastChart, Sparkline, CoverBar, AccuracyBar, StatCard, Chip, Banner, OptionTiles, DecisionPanel, ConfirmDialog, ReasonDialog, Toast, StepCards, LiveLog, BodhamPanel, Select, Combobox, SegmentedTabs, Checkbox, Radio)
-- [ ] S7.03 Screens in order: Items, Item detail, Exceptions, Proposal review, Home, Weekly run, Depots, Accuracy, Stock policy, Data sources, Proposals list
-- [ ] S7.04 13 states (S01-S13), each via real trigger + ?state=sNN
-- [ ] S7.05 Interaction rules (money format, PL format, cover colours, etc.)
+- [x] S7.01 Product config web/src/config/products/sanchay.ts
+- [x] S7.02 Shared components (ForecastChart, Sparkline, CoverBar, AccuracyBar, StatCard, Chip, Banner, OptionTiles, DecisionPanel, ConfirmDialog, ReasonDialog, BodhamPanel, SegmentedTabs - Toast/Select/Combobox/Checkbox/Radio use native HTML controls instead of custom components, logged in STAGE-07.md as a scope cut)
+- [x] S7.03 Screens in order: Items, Item detail, Exceptions, Proposal review, Home, Weekly run, Depots, Accuracy, Stock policy, Data sources, Proposals list (+ Audit log, reused)
+- [x] S7.04 13 states (S01-S13), each via real trigger + ?state=sNN
+- [x] S7.05 Interaction rules (money format is raw Indian grouping, not lakh/crore words - logged gap; cover colours/confidence chips/PL format/URL-query filters/undo window all done; keyboard shortcuts and dialog focus-trapping not done)
 
 ## Stage 8 — Bodham, hardening, golden tape
 - [ ] S8.01 ask.py end to end + written fallback

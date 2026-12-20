@@ -298,7 +298,9 @@ class AccuracyMiss(BaseModel):
 
 class PatternAccuracy(BaseModel):
     pattern: str
+    pairs_scored: int
     accuracy_pct: float
+    aac_accuracy_pct: float
 
 
 class AccuracyOut(BaseModel):
@@ -306,6 +308,8 @@ class AccuracyOut(BaseModel):
     sanchay_accuracy_pct: float
     aac_accuracy_pct: float
     pairs_scored: int
+    bias_pct: float
+    low_confidence_count: int
     series: list[AccuracyWeekPoint]
     largest_misses: list[AccuracyMiss]
     by_pattern: list[PatternAccuracy]
