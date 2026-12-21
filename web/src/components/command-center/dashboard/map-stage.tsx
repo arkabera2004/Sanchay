@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Crosshair, Layers, Minus, Plus } from "lucide-react";
+import { Crosshair, Layers, Minus, Plus } from "../icons";
 import { IconButton } from "../ui/icon-button";
 
 export interface MapStageProps {

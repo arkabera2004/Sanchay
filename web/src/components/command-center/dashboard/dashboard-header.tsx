@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Home, Menu, PanelRightOpen } from "lucide-react";
+import { Home, Menu, PanelRightOpen } from "../icons";
 import { IconButton } from "../ui/icon-button";
 
 export interface DashboardHeaderProps {

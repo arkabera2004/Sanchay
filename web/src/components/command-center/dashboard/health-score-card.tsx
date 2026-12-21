@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpRight, ChevronDown, Info } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Info } from "../icons";
 import type { FleetHealthData } from "../data";
 
 export interface HealthScoreCardProps {

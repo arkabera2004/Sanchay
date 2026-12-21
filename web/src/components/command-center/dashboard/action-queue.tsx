@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Search, X } from "lucide-react";
+import { Search, X } from "../icons";
 import type { FilterDefinition, FilterKey } from "../data";
 import { FilterChip } from "../ui/filter-chip";
 import { IconButton } from "../ui/icon-button";

@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "../icons";
 
 export interface MetricCardProps {
   label: string;
@@ -7,7 +7,7 @@ export interface MetricCardProps {
   unit?: string;
   delta?: string;
   tone?: "normal" | "warning" | "critical";
-  icon?: LucideIcon;
+  icon?: IconComponent;
   className?: string;
 }
 

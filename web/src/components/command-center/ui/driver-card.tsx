@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Phone, MessageSquare, Sparkles } from "lucide-react";
+import { Phone, MessageSquare, Sparkles } from "../icons";
 import { IconButton } from "./icon-button";
 
 export interface DriverCardProps {

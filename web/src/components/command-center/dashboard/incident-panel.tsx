@@ -10,7 +10,7 @@ import {
   UserRound,
   X,
   Zap,
-} from "lucide-react";
+} from "../icons";
 import type { ActionQueueRow } from "../data";
 import { DriverCard } from "../ui/driver-card";
 import { IconButton } from "../ui/icon-button";
