@@ -75,3 +75,9 @@ body {
   align-items: center;
   gap: 4px;
 }
+
+/* Board 2: "every control has a visible focus ring in the action colour" */
+:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}

@@ -4,6 +4,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { CoverBar } from "@/components/ui/CoverBar";
 import { ItemsFilterBar } from "@/components/sanchay/ItemsFilterBar";
+import { TableKeyNav } from "@/components/ui/TableKeyNav";
 
 function formatMoney(n: number) {
   return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -37,7 +38,8 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
         </div>
       ) : (
         <>
-      <div className="card overflow-hidden">
+      <TableKeyNav containerId="items-table" />
+      <div className="card overflow-hidden" id="items-table">
         <table className="w-full text-[13px]">
           <thead>
             <tr className="bg-surface text-[11px] uppercase tracking-[0.04em] text-muted text-left">
@@ -53,7 +55,11 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
           </thead>
           <tbody>
             {data.rows.map((row) => (
-              <tr key={`${row.pl_number}|${row.depot_code}`} className="border-t border-line hover:bg-surface-2">
+              <tr
+                key={`${row.pl_number}|${row.depot_code}`}
+                data-row-href={`/items/${encodeURIComponent(row.pl_number)}/${row.depot_code}`}
+                className="border-t border-line hover:bg-surface-2"
+              >
                 <td className="px-4 py-2.5">
                   <Link href={`/items/${encodeURIComponent(row.pl_number)}/${row.depot_code}`} className="hover:underline">
                     {row.description}
