@@ -16,19 +16,19 @@ export function DashboardHeader({
       <div className="min-w-0">
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-[11.5px] leading-none text-muted"
+          className="cc-type-caption flex items-center gap-1.5 text-cc-tertiary"
         >
           <Home
-            className="h-3 w-3 shrink-0 text-icon-muted"
+            className="h-3 w-3 shrink-0 text-cc-icon-quaternary"
             strokeWidth={1.6}
             aria-hidden="true"
           />
-          <span aria-hidden="true" className="text-muted">
+          <span aria-hidden="true" className="text-cc-quaternary">
             /
           </span>
-          <span className="text-tertiary">Dashboard</span>
+          <span className="text-cc-tertiary">Dashboard</span>
         </nav>
-        <h1 className="mt-1.5 text-[28px] font-normal leading-[32px] tracking-[-0.03em] text-primary sm:text-[32px] sm:leading-[36px]">
+        <h1 className="cc-type-display-page mt-1.5 text-cc-primary">
           Dashboard
         </h1>
       </div>
