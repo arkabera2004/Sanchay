@@ -17,12 +17,12 @@ anything described here is finished.
 
 Check `docs/sanchay/PROGRESS.md` for the live resume point and
 `docs/sanchay/PLAN.md` for the full task checklist (every task across all 8
-build stages, checked off as it lands). As of this writing: Stage 0 (setup),
-Stage 1 (scaffold — the API skeleton and the `core` workflow shim) and
-Stage 2 (the synthetic data generator — run `python data/sanchay/generate.py`
-to produce it) are merged. Stage 3 (intake and the demand profiler) has not
-started. Stages 4-6 (forecasting/policy/API) and 7-8 (the web frontend)
-have not started either — `web/` does not exist yet.
+build stages, checked off as it lands). As of this writing: Stages 0-7 are
+merged — the full backend (data generator, intake/profiler, forecasters,
+stock policy/cover/planner, the `/sanchay/*` API) and the full frontend
+(`web/`, all 11 screens, all 13 states) both exist and run end to end.
+Stage 8 (Bodham hardening, golden tape, Playwright, fresh-clone/doc checks)
+is in progress — see `docs/sanchay/stages/STAGE-08.md`.
 
 Each stage's own report lives in `docs/sanchay/stages/STAGE-0N.md` (what was
 built, proof numbers, what's still open) and is merged into
@@ -80,8 +80,7 @@ legacy/            everything from this repo before the rebuild (an earlier,
 
 ## Running it
 
-Requires Python 3.12+. (Node/npm will also be needed once `web/` exists in
-Stage 7 — not yet.)
+Requires Python 3.12+ and Node 20+. Four commands, backend then frontend:
 
 ```bash
 # 1. One-time setup
@@ -90,32 +89,38 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e accelerators/sanchay
 
-# 2. Generate the synthetic dataset (deterministic, seed 73; ~1-2 min)
+# 2. Generate the synthetic dataset (deterministic, seed 73; ~6s)
 python data/sanchay/generate.py
-# writes CSVs + as_of.json into data/sanchay/ (gitignored)
+# writes CSVs + as_of.json/policy.json into data/sanchay/ (CSVs gitignored)
 
-# 3. Run the API
-uvicorn api.main:app --port 8020 --reload
-# NOTE: port 8000 is already used by an unrelated project on this machine —
-# see docs/sanchay/DECISIONS.md. Use 8020 for this project specifically.
+# 3. Run the API, then a full weekly run (~5-9 min on a 4-core laptop)
+uvicorn api.main:app --port 8010 --reload
+curl -X POST "http://127.0.0.1:8010/sanchay/runs?sync=true" \
+  -H "Content-Type: application/json" -H "X-Role: admin" \
+  -d '{"workspace": "default", "params": {"data_dir": "'"$(pwd)"'/data/sanchay", "as_of": "2026-12-07"}}'
 
-# 4. Run the tests
-ruff check .
-pytest tests/sanchay -q
+# 4. Run the frontend
+cd web && npm install && npm run dev
+# open http://localhost:3000
 ```
+
+Port 8000 is already used by an unrelated project on this machine (see
+`docs/sanchay/DECISIONS.md`) - 8010 is this project's own port, matching
+`web/.env.local`'s `NEXT_PUBLIC_SANCHAY_API_BASE`.
+
+See `docs/sanchay/TESTING.md` for how to run the backend/frontend test
+suites, the golden-tape replay, and the Playwright e2e suite.
 
 Once running, a few endpoints to sanity-check against:
 
 | Endpoint | What it shows |
 |---|---|
 | `GET /health` | `{"status": "ok", "modules": ["sanchay"]}` |
-| `GET /runs` | Workflow run history (empty until a run is triggered — Stage 6) |
+| `GET /runs` | Workflow run history |
 | `GET /audit` | The hash-chained audit trail of every officer decision |
 | `GET /audit/verify` | `{"ok": true, ...}` — confirms no audit entry has been tampered with |
-
-The `/sanchay/*` endpoints themselves (snapshot, items, exceptions,
-proposals, etc.) are added through Stage 6 — check `docs/sanchay/PLAN.md`
-for which ones exist right now.
+| `GET /sanchay/home` | The Monday brief's four figures and decide-first list |
+| `GET /docs` | Full OpenAPI listing of every `/sanchay/*` route |
 
 ## If you're picking this up cold
 

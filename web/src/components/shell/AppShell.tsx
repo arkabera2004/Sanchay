@@ -1,4 +1,5 @@
 import { Sidebar } from "./Sidebar";
+import { SearchBox } from "./SearchBox";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
 import { getSnapshot } from "@/lib/api";
 
@@ -21,10 +22,7 @@ export async function AppShell({
           style={{ height: "var(--topbar-height)" }}
         >
           <div className="flex items-center gap-2 text-[13px]">
-            <input
-              placeholder="Search PL number or item"
-              className="w-72 h-7 px-2 rounded-md border border-line text-[12px] focus:outline-none focus:ring-2 focus:ring-action/30"
-            />
+            <SearchBox />
           </div>
           <div className="flex items-center gap-2">
             <button className="btn-secondary">Ask Bodham</button>
