@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpRight, ChevronDown, Info } from "../icons";
 import type { FleetHealthData } from "../data";
+import { AppIcon } from "../ui/app-icon";
 
 export interface HealthScoreCardProps {
   data: FleetHealthData;
@@ -30,9 +30,9 @@ export function HealthScoreCard({
             type="button"
             aria-label="About health score"
             title="Composite score across active fleet telemetry"
-            className="text-cc-icon-tertiary transition-colors duration-150 hover:text-cc-icon-secondary cursor-pointer"
+            className="inline-flex items-center justify-center text-cc-icon-tertiary transition-colors duration-150 hover:text-cc-icon-secondary cursor-pointer"
           >
-            <Info className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <AppIcon name="info" size="sm" />
           </button>
         </div>
 
@@ -43,14 +43,16 @@ export function HealthScoreCard({
             aria-haspopup="listbox"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="cc-type-caption inline-flex h-[26px] items-center gap-1 rounded-[8px] border border-cc-muted bg-cc-raised px-2 font-medium text-cc-secondary transition-colors duration-150 hover:border-cc-default hover:bg-cc-raised-2 hover:text-cc-primary cursor-pointer"
+            className="cc-type-caption inline-flex h-[26px] items-center gap-1.5 rounded-[8px] border border-cc-muted bg-cc-raised px-2 font-medium text-cc-secondary transition-colors duration-150 hover:border-cc-default hover:bg-cc-raised-2 hover:text-cc-primary cursor-pointer"
           >
             <span>{period}</span>
-            <ChevronDown
-              className={`h-3 w-3 text-cc-icon-tertiary transition-transform duration-150 ${
+            <AppIcon
+              name="chevronDown"
+              size="xs"
+              tone="tertiary"
+              className={`transition-transform duration-150 ${
                 menuOpen ? "rotate-180" : ""
               }`}
-              strokeWidth={1.7}
             />
           </button>
           {menuOpen ? (
@@ -88,8 +90,8 @@ export function HealthScoreCard({
           {data.score}
           <span className="ml-0.5 text-[20px] text-cc-secondary">%</span>
         </span>
-        <span className="cc-type-caption inline-flex items-center gap-0.5 rounded-full border border-cc-success-stroke bg-cc-success-bg px-1.5 py-0.5 tabular-nums font-medium leading-none text-cc-success">
-          <ArrowUpRight className="h-3 w-3 text-cc-success-icon" strokeWidth={1.9} aria-hidden="true" />
+        <span className="cc-type-caption inline-flex items-center gap-1 rounded-full border border-cc-success-stroke bg-cc-success-bg px-1.5 py-0.5 tabular-nums font-medium leading-none text-cc-success">
+          <AppIcon name="trendUp" size="xs" tone="success" />
           <span>{data.delta}</span>
         </span>
       </div>
@@ -119,7 +121,7 @@ export function HealthScoreCard({
         className="cc-type-label-sm mt-3 inline-flex h-[32px] w-full items-center justify-between rounded-[9px] border border-cc-muted bg-cc-action-secondary px-3 text-cc-action-secondary-content transition-colors duration-150 hover:border-cc-default hover:bg-cc-action-secondary-hover cursor-pointer"
       >
         <span>See all assets</span>
-        <ArrowUpRight className="h-3.5 w-3.5 text-cc-icon-tertiary" strokeWidth={1.6} />
+        <AppIcon name="arrowRight" size="xs" tone="tertiary" />
       </button>
     </div>
   );

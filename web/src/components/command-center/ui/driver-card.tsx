@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Phone, MessageSquare, Sparkles } from "../icons";
+import { AppIcon } from "./app-icon";
 import { IconButton } from "./icon-button";
 
 export interface DriverCardProps {
@@ -45,33 +45,25 @@ export function DriverCard({
             <div className="cc-type-label-md truncate text-cc-primary">
               {name}
             </div>
-            <div className="cc-type-caption mt-0.5 flex items-center gap-1 truncate text-cc-tertiary">
-              <Sparkles
-                className="h-3 w-3 shrink-0 text-cc-icon-secondary"
-                strokeWidth={1.7}
-                aria-hidden="true"
-              />
+            <div className="cc-type-caption mt-0.5 flex items-center gap-1.5 truncate text-cc-tertiary">
+              <AppIcon name="sparkle" size="xs" tone="secondary" />
               <span className="truncate">{statusText}</span>
             </div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <IconButton
+            icon="message"
+            label={`Message ${name}`}
             size="sm"
-            variant="outline"
-            aria-label={`Message ${name}`}
-            className="text-cc-icon-tertiary"
-          >
-            <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.6} />
-          </IconButton>
+            variant="ghost"
+          />
           <IconButton
+            icon="phone"
+            label={`Call ${name}`}
             size="sm"
-            variant="outline"
-            aria-label={`Call ${name}`}
-            className="text-cc-icon-tertiary"
-          >
-            <Phone className="h-3.5 w-3.5" strokeWidth={1.6} />
-          </IconButton>
+            variant="ghost"
+          />
         </div>
       </div>
     </div>

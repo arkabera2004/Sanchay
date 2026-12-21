@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Home, Menu, PanelRightOpen } from "../icons";
+import { AppIcon } from "../ui/app-icon";
 import { IconButton } from "../ui/icon-button";
 
 export interface DashboardHeaderProps {
@@ -18,11 +18,7 @@ export function DashboardHeader({
           aria-label="Breadcrumb"
           className="cc-type-caption flex items-center gap-1.5 text-cc-tertiary"
         >
-          <Home
-            className="h-3 w-3 shrink-0 text-cc-icon-quaternary"
-            strokeWidth={1.6}
-            aria-hidden="true"
-          />
+          <AppIcon name="home" size="xs" tone="quaternary" />
           <span aria-hidden="true" className="text-cc-quaternary">
             /
           </span>
@@ -36,24 +32,22 @@ export function DashboardHeader({
       {/* Responsive-only shell controls; hidden on desktop so the header stays uncluttered */}
       <div className="flex items-center gap-2 xl:hidden">
         <IconButton
+          icon="menu"
+          label="Open navigation menu"
           size="md"
           shape="rounded"
-          variant="surface"
+          variant="subtle"
           onClick={onOpenSidebar}
-          aria-label="Open navigation menu"
           className="lg:hidden"
-        >
-          <Menu className="h-4 w-4" strokeWidth={1.6} />
-        </IconButton>
+        />
         <IconButton
+          icon="panel"
+          label="Open incident details panel"
           size="md"
           shape="rounded"
-          variant="surface"
+          variant="subtle"
           onClick={onOpenIncidentPanel}
-          aria-label="Open incident details panel"
-        >
-          <PanelRightOpen className="h-4 w-4" strokeWidth={1.6} />
-        </IconButton>
+        />
       </div>
     </header>
   );

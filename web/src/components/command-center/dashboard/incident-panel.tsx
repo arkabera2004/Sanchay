@@ -1,17 +1,9 @@
 "use client";
 
 import * as React from "react";
-import {
-  Droplets,
-  FileWarning,
-  Gauge,
-  MapPin,
-  Thermometer,
-  UserRound,
-  X,
-  Zap,
-} from "../icons";
 import type { ActionQueueRow } from "../data";
+import type { IconName } from "../icons";
+import { AppIcon } from "../ui/app-icon";
 import { DriverCard } from "../ui/driver-card";
 import { IconButton } from "../ui/icon-button";
 import { MetricCard } from "../ui/metric-card";
@@ -23,12 +15,12 @@ export interface IncidentPanelProps {
   onCloseMobile?: () => void;
 }
 
-const METRIC_ICONS = {
-  temp: Thermometer,
-  volt: Zap,
-  coolant: Droplets,
-  speed: Gauge,
-} as const;
+const METRIC_ICONS: Record<string, IconName> = {
+  temp: "temperature",
+  volt: "voltage",
+  coolant: "coolant",
+  speed: "gauge",
+};
 
 export function IncidentPanel({
   incident,
@@ -56,25 +48,20 @@ export function IncidentPanel({
             <StatusBadge status={incident.priority} compact />
           </div>
           <p className="cc-type-caption mt-2 flex items-center gap-1.5 text-cc-tertiary">
-            <MapPin
-              className="h-3.5 w-3.5 shrink-0 text-cc-icon-tertiary"
-              strokeWidth={1.6}
-              aria-hidden="true"
-            />
+            <AppIcon name="location" size="sm" tone="tertiary" />
             <span className="truncate">Incident detected: {incident.location}</span>
           </p>
         </div>
 
         <IconButton
+          icon="close"
+          label="Close incident panel"
           size="sm"
           variant="ghost"
           shape="rounded"
-          aria-label="Close incident panel"
           onClick={onCloseMobile}
           className="xl:hidden"
-        >
-          <X className="h-4 w-4" strokeWidth={1.6} />
-        </IconButton>
+        />
       </div>
 
       {/* Scrollable interior sections */}
@@ -246,21 +233,17 @@ export function IncidentPanel({
 
           {/* 2x2 metric grid */}
           <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {incident.metrics.map((metric) => {
-              const Icon =
-                METRIC_ICONS[metric.id as keyof typeof METRIC_ICONS] ?? Gauge;
-              return (
-                <MetricCard
-                  key={metric.id}
-                  label={metric.label}
-                  value={metric.value}
-                  unit={metric.unit}
-                  delta={metric.delta}
-                  tone={metric.tone}
-                  icon={Icon}
-                />
-              );
-            })}
+            {incident.metrics.map((metric) => (
+              <MetricCard
+                key={metric.id}
+                label={metric.label}
+                value={metric.value}
+                unit={metric.unit}
+                delta={metric.delta}
+                tone={metric.tone}
+                icon={METRIC_ICONS[metric.id] ?? "gauge"}
+              />
+            ))}
           </div>
         </div>
       </div>
@@ -284,14 +267,14 @@ export function IncidentPanel({
             type="button"
             className="cc-type-label-sm inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] border border-cc-muted bg-cc-action-secondary px-2.5 text-cc-action-secondary-content transition-colors duration-150 hover:border-cc-default hover:bg-cc-action-secondary-hover cursor-pointer"
           >
-            <UserRound className="h-3.5 w-3.5 text-cc-icon-tertiary" strokeWidth={1.6} />
+            <AppIcon name="user" size="sm" tone="tertiary" />
             <span>View Profile</span>
           </button>
           <button
             type="button"
             className="cc-type-label-sm inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] border border-cc-muted bg-cc-action-secondary px-2.5 text-cc-action-secondary-content transition-colors duration-150 hover:border-cc-default hover:bg-cc-action-secondary-hover cursor-pointer"
           >
-            <FileWarning className="h-3.5 w-3.5 text-cc-icon-tertiary" strokeWidth={1.6} />
+            <AppIcon name="claim" size="sm" tone="tertiary" />
             <span>Insurance Claim</span>
           </button>
         </div>

@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Search, X } from "../icons";
 import type { FilterDefinition, FilterKey } from "../data";
+import { AppIcon } from "../ui/app-icon";
 import { FilterChip } from "../ui/filter-chip";
 import { IconButton } from "../ui/icon-button";
 
@@ -50,12 +50,8 @@ export function ActionQueue({
         {/* Restrained search trigger / expandable input */}
         <div className="flex items-center gap-2">
           {searchOpen || searchQuery ? (
-            <div className="flex h-[30px] items-center gap-1.5 rounded-full border border-cc-default bg-cc-raised px-2.5 transition-colors duration-150 focus-within:border-cc-active">
-              <Search
-                className="h-3.5 w-3.5 shrink-0 text-cc-icon-tertiary"
-                strokeWidth={1.6}
-                aria-hidden="true"
-              />
+            <div className="flex h-8 items-center gap-1.5 rounded-full border border-cc-default bg-cc-raised px-2.5 transition-colors duration-150 focus-within:border-cc-active">
+              <AppIcon name="search" size="sm" tone="tertiary" />
               <input
                 ref={inputRef}
                 type="search"
@@ -72,21 +68,20 @@ export function ActionQueue({
                   onSearchChange("");
                   setSearchOpen(false);
                 }}
-                className="text-cc-icon-tertiary transition-colors duration-150 hover:text-cc-icon-primary cursor-pointer"
+                className="inline-flex items-center justify-center text-cc-icon-tertiary transition-colors duration-150 hover:text-cc-icon-primary cursor-pointer"
               >
-                <X className="h-3 w-3" strokeWidth={1.7} />
+                <AppIcon name="close" size="xs" />
               </button>
             </div>
           ) : (
             <IconButton
+              icon="search"
+              label="Search action queue"
               size="sm"
-              variant="surface"
-              aria-label="Search action queue"
+              variant="subtle"
+              iconSize="md"
               onClick={() => setSearchOpen(true)}
-              className="h-[30px] w-[30px]"
-            >
-              <Search className="h-3.5 w-3.5" strokeWidth={1.6} />
-            </IconButton>
+            />
           )}
         </div>
       </div>

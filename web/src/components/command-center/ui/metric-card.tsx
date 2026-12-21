@@ -1,5 +1,6 @@
 import * as React from "react";
-import type { IconComponent } from "../icons";
+import type { IconName } from "../icons";
+import { AppIcon } from "./app-icon";
 
 export interface MetricCardProps {
   label: string;
@@ -7,7 +8,7 @@ export interface MetricCardProps {
   unit?: string;
   delta?: string;
   tone?: "normal" | "warning" | "critical";
-  icon?: IconComponent;
+  icon?: IconName;
   className?: string;
 }
 
@@ -29,7 +30,7 @@ export function MetricCard({
   unit,
   delta,
   tone = "normal",
-  icon: Icon,
+  icon,
   className = "",
 }: MetricCardProps) {
   return (
@@ -40,11 +41,11 @@ export function MetricCard({
         <span className="cc-type-caption uppercase tracking-[0.06em] text-cc-tertiary">
           {label}
         </span>
-        {Icon ? (
-          <Icon
-            className="h-3.5 w-3.5 shrink-0 text-cc-icon-tertiary transition-colors duration-150 group-hover:text-cc-icon-secondary"
-            strokeWidth={1.6}
-            aria-hidden="true"
+        {icon ? (
+          <AppIcon
+            name={icon}
+            size="sm"
+            className="text-cc-icon-tertiary transition-colors duration-150 group-hover:text-cc-icon-secondary"
           />
         ) : null}
       </div>

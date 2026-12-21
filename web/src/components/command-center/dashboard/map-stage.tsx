@@ -1,5 +1,4 @@
 import * as React from "react";
-import { Crosshair, Layers, Minus, Plus } from "../icons";
 import { IconButton } from "../ui/icon-button";
 
 export interface MapStageProps {
@@ -112,40 +111,36 @@ export function MapStage({
       <div className="absolute bottom-3 right-3 z-10 flex flex-row items-center gap-1.5 sm:bottom-4 sm:right-4 sm:flex-col">
         <div className="flex flex-row overflow-hidden rounded-[10px] border border-cc-muted bg-cc-container sm:flex-col">
           <IconButton
+            icon="zoomIn"
+            label="Zoom in map"
             size="sm"
             variant="ghost"
             shape="rounded"
-            aria-label="Zoom in map"
             className="rounded-none border-r border-cc-muted sm:border-b sm:border-r-0"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
-          </IconButton>
+          />
           <IconButton
+            icon="zoomOut"
+            label="Zoom out map"
             size="sm"
             variant="ghost"
             shape="rounded"
-            aria-label="Zoom out map"
             className="rounded-none"
-          >
-            <Minus className="h-3.5 w-3.5" strokeWidth={1.7} />
-          </IconButton>
+          />
         </div>
         <IconButton
+          icon="target"
+          label="Recenter map"
           size="sm"
-          variant="surface"
+          variant="subtle"
           shape="rounded"
-          aria-label="Recenter map"
-        >
-          <Crosshair className="h-3.5 w-3.5" strokeWidth={1.6} />
-        </IconButton>
+        />
         <IconButton
+          icon="layers"
+          label="Toggle map layers"
           size="sm"
-          variant="surface"
+          variant="subtle"
           shape="rounded"
-          aria-label="Toggle map layers"
-        >
-          <Layers className="h-3.5 w-3.5" strokeWidth={1.6} />
-        </IconButton>
+        />
       </div>
     </section>
   );

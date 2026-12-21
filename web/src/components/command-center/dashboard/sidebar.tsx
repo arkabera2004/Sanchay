@@ -1,28 +1,19 @@
 "use client";
 
 import * as React from "react";
-import {
-  CalendarDays,
-  Car,
-  FileText,
-  LayoutDashboard,
-  Moon,
-  Settings,
-  TriangleAlert,
-  Wrench,
-  X,
-  type IconComponent,
-} from "../icons";
+import type { IconName } from "../icons";
+import { AppIcon } from "../ui/app-icon";
+import { IconButton } from "../ui/icon-button";
 
 export interface SidebarItemProps {
-  icon: IconComponent;
+  icon: IconName;
   label: string;
   active?: boolean;
   onClick?: () => void;
 }
 
 export function SidebarItem({
-  icon: Icon,
+  icon,
   label,
   active = false,
   onClick,
@@ -34,17 +25,13 @@ export function SidebarItem({
       aria-label={label}
       aria-current={active ? "page" : undefined}
       title={label}
-      className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out active:scale-[0.96] disabled:pointer-events-none disabled:bg-cc-action-secondary-disabled disabled:text-cc-icon-quaternary cursor-pointer ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out active:scale-[0.96] disabled:pointer-events-none disabled:bg-cc-action-secondary-disabled disabled:text-cc-icon-quaternary cursor-pointer ${
         active
           ? "bg-cc-action-primary text-cc-icon-on-color hover:bg-cc-action-primary-hover focus-visible:bg-cc-action-primary-focused"
           : "bg-cc-action text-cc-icon-tertiary hover:bg-cc-raised-2 hover:text-cc-icon-secondary focus-visible:bg-cc-action-secondary-focused"
       }`}
     >
-      <Icon
-        className="h-[17px] w-[17px]"
-        strokeWidth={active ? 1.9 : 1.6}
-        aria-hidden="true"
-      />
+      <AppIcon name={icon} size="lg" />
     </button>
   );
 }
@@ -52,21 +39,21 @@ export function SidebarItem({
 interface NavEntry {
   id: string;
   label: string;
-  icon: IconComponent;
+  icon: IconName;
 }
 
 const PRIMARY_NAV: NavEntry[] = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "vehicles", label: "Vehicles", icon: Car },
-  { id: "alerts", label: "Alerts", icon: TriangleAlert },
-  { id: "calendar", label: "Calendar", icon: CalendarDays },
-  { id: "maintenance", label: "Maintenance", icon: Wrench },
-  { id: "documents", label: "Documents", icon: FileText },
+  { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { id: "vehicles", label: "Vehicles", icon: "vehicle" },
+  { id: "alerts", label: "Alerts", icon: "warning" },
+  { id: "calendar", label: "Calendar", icon: "calendar" },
+  { id: "maintenance", label: "Maintenance", icon: "maintenance" },
+  { id: "documents", label: "Documents", icon: "document" },
 ];
 
 const UTILITY_NAV: NavEntry[] = [
-  { id: "theme", label: "Appearance", icon: Moon },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "theme", label: "Appearance", icon: "theme" },
+  { id: "settings", label: "Settings", icon: "settings" },
 ];
 
 /**
@@ -178,14 +165,14 @@ export function Sidebar({
           />
           <div className="relative z-10 flex h-full">
             {navContent}
-            <button
-              type="button"
+            <IconButton
+              icon="close"
+              label="Close sidebar"
+              size="sm"
+              variant="subtle"
               onClick={onCloseMobile}
-              aria-label="Close sidebar"
-              className="ml-2 mt-4 flex h-8 w-8 items-center justify-center rounded-full border border-cc-default bg-cc-raised text-cc-icon-secondary transition-colors duration-150 hover:text-cc-icon-primary cursor-pointer"
-            >
-              <X className="h-4 w-4" strokeWidth={1.6} />
-            </button>
+              className="ml-2 mt-4"
+            />
           </div>
         </div>
       ) : null}
