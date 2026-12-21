@@ -1,7 +1,12 @@
 /* Command Center stylesheet
  * Imports the 2-tier neutral token system (`tokens.css`) and exposes readable
  * Tailwind v4 semantic utilities without colliding with Sanchay's light theme.
+ *
+ * Scopes utility scanning to `components/command-center` and omits preflight so
+ * Sanchay's `globals.css` remains untouched and resets are never duplicated.
  */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("../../components/command-center");
 @import "./tokens.css";
 
 @theme inline {
