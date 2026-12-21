@@ -14,23 +14,23 @@ const CONFIG: Record<
 > = {
   critical: {
     text: "Critical",
-    container: "border-critical-stroke bg-critical-subtle text-critical",
-    dot: "bg-critical",
+    container: "border-cc-error-stroke bg-cc-error-bg text-cc-error",
+    dot: "bg-cc-error-icon",
   },
   warning: {
     text: "Warning",
-    container: "border-warning-stroke bg-warning-subtle text-warning",
-    dot: "bg-warning",
+    container: "border-cc-warning-stroke bg-cc-warning-bg text-cc-warning",
+    dot: "bg-cc-warning-icon",
   },
   info: {
     text: "Info",
-    container: "border-info-stroke bg-info-subtle text-info",
-    dot: "bg-info",
+    container: "border-cc-info-stroke bg-cc-info-bg text-cc-info",
+    dot: "bg-cc-info-icon",
   },
   success: {
     text: "Healthy",
-    container: "border-success-stroke bg-success-subtle text-success",
-    dot: "bg-success",
+    container: "border-cc-success-stroke bg-cc-success-bg text-cc-success",
+    dot: "bg-cc-success-icon",
   },
 };
 
@@ -43,8 +43,8 @@ export function StatusBadge({
   const cfg = CONFIG[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-medium leading-none tracking-[0.015em] whitespace-nowrap ${
-        compact ? "h-[20px] px-2 text-[10.5px]" : "h-[22px] px-2.5 text-[11px]"
+      className={`cc-type-caption inline-flex items-center gap-1.5 rounded-full border font-medium leading-none whitespace-nowrap ${
+        compact ? "h-[20px] px-2" : "h-[22px] px-2.5"
       } ${cfg.container} ${className}`}
     >
       <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${cfg.dot}`} />
