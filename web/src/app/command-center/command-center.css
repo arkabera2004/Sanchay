@@ -1,0 +1,150 @@
+/* Scoped design foundation for the dark automotive / telemetry command center.
+ * All tokens are scoped to `.cc-theme` so existing Sanchay light-mode routes remain unaffected.
+ */
+
+.cc-theme {
+  /* Core dark neutral palette */
+  --background: #090b0c;
+  --surface-0: #0c0e10;
+  --surface-1: #111314;
+  --surface-2: #16181a;
+  --surface-3: #1c1f21;
+  --surface-elevated: #1f2225;
+  --surface-hover: rgba(255, 255, 255, 0.045);
+  --surface-active: rgba(255, 255, 255, 0.08);
+
+  /* Borders & metallic inner sheen */
+  --border-subtle: rgba(255, 255, 255, 0.055);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --border-highlight: rgba(255, 255, 255, 0.18);
+
+  /* Typography hierarchy */
+  --text-primary: rgba(255, 255, 255, 0.94);
+  --text-secondary: rgba(255, 255, 255, 0.6);
+  --text-tertiary: rgba(255, 255, 255, 0.44);
+  --text-muted: rgba(255, 255, 255, 0.34);
+
+  /* Restrained semantic status colors */
+  --status-critical: #e5484d;
+  --status-critical-soft: rgba(229, 72, 77, 0.12);
+  --status-critical-border: rgba(229, 72, 77, 0.28);
+
+  --status-warning: #e08a2f;
+  --status-warning-soft: rgba(224, 138, 47, 0.12);
+  --status-warning-border: rgba(224, 138, 47, 0.28);
+
+  --status-info: #94a3b8;
+  --status-info-soft: rgba(148, 163, 184, 0.1);
+  --status-info-border: rgba(148, 163, 184, 0.22);
+
+  --status-success: #34b27b;
+  --status-success-soft: rgba(52, 178, 123, 0.12);
+  --status-success-border: rgba(52, 178, 123, 0.26);
+
+  /* Active bright control (sidebar active / primary CTA) */
+  --cta-bg: #f3f4f6;
+  --cta-bg-hover: #ffffff;
+  --cta-text: #090b0c;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+
+  /* Restrained shadows */
+  --shadow-subtle: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -16px rgba(0, 0, 0, 0.7);
+  --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.05) inset, 0 14px 36px -20px rgba(0, 0, 0, 0.85);
+  --shadow-floating: 0 1px 0 0 rgba(255, 255, 255, 0.06) inset, 0 16px 40px -18px rgba(0, 0, 0, 0.82);
+
+  /* Layout dimensions */
+  --cc-sidebar-width: 68px;
+  --cc-panel-width: 324px;
+
+  background-color: var(--background);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  color-scheme: dark;
+}
+
+/* Override Sanchay's light-mode global focus outline inside the command center */
+.cc-theme :focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.42);
+  outline-offset: 2px;
+}
+
+/* Subtle metallic card surface */
+.cc-surface-card {
+  background: linear-gradient(180deg, rgba(25, 27, 29, 0.92) 0%, rgba(17, 19, 20, 0.95) 100%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-subtle);
+}
+
+.cc-surface-glass {
+  background: linear-gradient(180deg, rgba(20, 22, 24, 0.84) 0%, rgba(14, 16, 17, 0.9) 100%);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-floating);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Restrained monochrome dark map placeholder texture */
+.cc-map-backdrop {
+  background-color: #0c0e10;
+  background-image:
+    radial-gradient(ellipse 68% 60% at 62% 48%, rgba(255, 255, 255, 0.032) 0%, rgba(9, 11, 12, 0) 70%),
+    radial-gradient(circle at 24% 72%, rgba(255, 255, 255, 0.022) 0%, transparent 45%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+}
+
+/* Segmented health bar widths matching Healthy: 296, Warning: 3, Critical: 1 (total 300) */
+.cc-seg-healthy {
+  width: 98.67%;
+}
+
+.cc-seg-warning {
+  width: 1%;
+  min-width: 10px;
+}
+
+.cc-seg-critical {
+  width: 0.33%;
+  min-width: 6px;
+}
+
+/* Minimal checkbox checkmark matching dark telemetry palette */
+.cc-theme input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M2.5 6.2L4.9 8.6L9.5 3.6' stroke='%23090b0c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 10px 10px;
+}
+
+/* Minimal dark scrollbar matching mission-control aesthetic */
+.cc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+.cc-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.cc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cc-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+.cc-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+}
