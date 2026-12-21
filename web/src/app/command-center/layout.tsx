@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Michroma } from "next/font/google";
+import { config } from "@fortawesome/fontawesome-svg-core";
+import "@fortawesome/fontawesome-svg-core/styles.css";
 import "./command-center.css";
+
+config.autoAddCss = false;
 
 const geist = Geist({
   variable: "--font-cc-geist",
