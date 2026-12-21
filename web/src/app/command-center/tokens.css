@@ -1,0 +1,177 @@
+/* ============================================================================
+ * COMMAND CENTER — 2-TIER COLOR TOKEN ARCHITECTURE
+ *
+ *   TIER 1: Reference Tokens (--ref-*)  -> What a color IS (raw palette)
+ *   TIER 2: Semantic Tokens             -> What a color DOES (UI role)
+ *   COMPONENTS                          -> Consume Tier 2 semantic tokens / Tailwind utilities
+ *
+ * Scoped strictly to `.cc-theme` so Sanchay's existing light-mode routes and
+ * `web/src/app/globals.css` remain completely untouched.
+ * ============================================================================ */
+
+.cc-theme {
+  /* --------------------------------------------------------------------------
+   * TIER 1 — REFERENCE TOKENS (Neutral Grayscale — zero blue tint)
+   * -------------------------------------------------------------------------- */
+  --ref-gray-0: #ffffff;
+  --ref-gray-50: #f4f4f4;
+  --ref-gray-100: #e5e5e5;
+  --ref-gray-200: #d4d4d4;
+  --ref-gray-300: #b8b8b8;
+  --ref-gray-400: #969696;
+  --ref-gray-500: #737373;
+  --ref-gray-600: #525252;
+  --ref-gray-700: #383838;
+  --ref-gray-800: #252525;
+  --ref-gray-850: #1c1c1c;
+  --ref-gray-900: #151515;
+  --ref-gray-925: #111111;
+  --ref-gray-950: #0b0b0b;
+  --ref-gray-975: #070707;
+  --ref-gray-1000: #000000;
+
+  /* --------------------------------------------------------------------------
+   * TIER 1 — REFERENCE TOKENS (Feedback / Status — restrained & desaturated)
+   * -------------------------------------------------------------------------- */
+  /* Success */
+  --ref-green-400: #4fc16e;
+  --ref-green-500: #31a354;
+
+  /* Info */
+  --ref-blue-400: #4c9aff;
+  --ref-blue-500: #2979ff;
+
+  /* Warning */
+  --ref-orange-400: #ff9f43;
+  --ref-orange-500: #f47b20;
+
+  /* Critical / Error */
+  --ref-red-400: #ff5a52;
+  --ref-red-500: #e83b36;
+
+  /* Highlight */
+  --ref-yellow-400: #f4c94c;
+  --ref-yellow-500: #d9a81e;
+
+  /* --------------------------------------------------------------------------
+   * TIER 2 — SEMANTIC TOKENS (Dark-mode-first default)
+   * -------------------------------------------------------------------------- */
+
+  /* Page */
+  --page-background: var(--ref-gray-1000);
+  --page-background-subtle: var(--ref-gray-975);
+
+  /* Surface hierarchy */
+  --surface-primary: var(--ref-gray-950);
+  --surface-secondary: var(--ref-gray-925);
+  --surface-tertiary: var(--ref-gray-900);
+  --surface-elevated: var(--ref-gray-850);
+  --surface-hover: var(--ref-gray-850);
+  --surface-active: var(--ref-gray-800);
+  --surface-disabled: var(--ref-gray-950);
+
+  /* Text hierarchy */
+  --text-primary: var(--ref-gray-50);
+  --text-secondary: var(--ref-gray-300);
+  --text-tertiary: var(--ref-gray-400);
+  --text-muted: var(--ref-gray-500);
+  --text-disabled: var(--ref-gray-600);
+  --text-on-color: var(--ref-gray-0);
+  --text-on-light: var(--ref-gray-950);
+
+  /* Icon hierarchy */
+  --icon-primary: var(--ref-gray-100);
+  --icon-secondary: var(--ref-gray-400);
+  --icon-tertiary: var(--ref-gray-500);
+  --icon-muted: var(--ref-gray-600);
+  --icon-disabled: var(--ref-gray-700);
+  --icon-on-light: var(--ref-gray-950);
+
+  /* Stroke / Border hierarchy (translucent so outlines recede naturally) */
+  --stroke-subtle: rgba(255, 255, 255, 0.06);
+  --stroke-default: rgba(255, 255, 255, 0.1);
+  --stroke-strong: rgba(255, 255, 255, 0.16);
+  --stroke-hover: rgba(255, 255, 255, 0.22);
+  --stroke-focus: rgba(255, 255, 255, 0.36);
+
+  /* Actions (light-gray -> dark contrast CTA; no blue SaaS accent) */
+  --action-primary: var(--ref-gray-50);
+  --action-primary-hover: var(--ref-gray-100);
+  --action-primary-active: var(--ref-gray-200);
+  --action-primary-text: var(--ref-gray-950);
+
+  --action-secondary: var(--surface-tertiary);
+  --action-secondary-hover: var(--surface-elevated);
+  --action-secondary-text: var(--text-primary);
+
+  --action-disabled: var(--surface-disabled);
+
+  /* Feedback */
+  --feedback-success: var(--ref-green-400);
+  --feedback-success-subtle: rgba(79, 193, 110, 0.12);
+  --feedback-success-stroke: rgba(79, 193, 110, 0.26);
+
+  --feedback-info: var(--ref-blue-400);
+  --feedback-info-subtle: rgba(76, 154, 255, 0.12);
+  --feedback-info-stroke: rgba(76, 154, 255, 0.26);
+
+  --feedback-warning: var(--ref-orange-400);
+  --feedback-warning-subtle: rgba(255, 159, 67, 0.12);
+  --feedback-warning-stroke: rgba(255, 159, 67, 0.28);
+
+  --feedback-critical: var(--ref-red-400);
+  --feedback-critical-subtle: rgba(255, 90, 82, 0.12);
+  --feedback-critical-stroke: rgba(255, 90, 82, 0.28);
+
+  --feedback-highlight: var(--ref-yellow-400);
+  --feedback-highlight-subtle: rgba(244, 201, 76, 0.12);
+
+  /* Structural overlay scrims (used for modal/drawer backdrops) */
+  --overlay-scrim: rgba(0, 0, 0, 0.72);
+}
+
+/* Future-ready light semantic mapping (activated by adding `.cc-theme-light`).
+ * Components consume Tier 2 semantic tokens, so no component rewrites are needed.
+ */
+.cc-theme.cc-theme-light {
+  --page-background: var(--ref-gray-50);
+  --page-background-subtle: var(--ref-gray-100);
+
+  --surface-primary: var(--ref-gray-0);
+  --surface-secondary: var(--ref-gray-50);
+  --surface-tertiary: var(--ref-gray-100);
+  --surface-elevated: var(--ref-gray-0);
+  --surface-hover: var(--ref-gray-100);
+  --surface-active: var(--ref-gray-200);
+  --surface-disabled: var(--ref-gray-100);
+
+  --text-primary: var(--ref-gray-950);
+  --text-secondary: var(--ref-gray-700);
+  --text-tertiary: var(--ref-gray-600);
+  --text-muted: var(--ref-gray-500);
+  --text-disabled: var(--ref-gray-400);
+  --text-on-color: var(--ref-gray-0);
+  --text-on-light: var(--ref-gray-950);
+
+  --icon-primary: var(--ref-gray-900);
+  --icon-secondary: var(--ref-gray-600);
+  --icon-tertiary: var(--ref-gray-500);
+  --icon-muted: var(--ref-gray-400);
+  --icon-disabled: var(--ref-gray-300);
+  --icon-on-light: var(--ref-gray-950);
+
+  --stroke-subtle: rgba(0, 0, 0, 0.06);
+  --stroke-default: rgba(0, 0, 0, 0.12);
+  --stroke-strong: rgba(0, 0, 0, 0.18);
+  --stroke-hover: rgba(0, 0, 0, 0.28);
+  --stroke-focus: rgba(0, 0, 0, 0.45);
+
+  --action-primary: var(--ref-gray-950);
+  --action-primary-hover: var(--ref-gray-850);
+  --action-primary-active: var(--ref-gray-800);
+  --action-primary-text: var(--ref-gray-50);
+  --action-secondary: var(--surface-tertiary);
+  --action-secondary-hover: var(--ref-gray-200);
+  --action-secondary-text: var(--text-primary);
+  --action-disabled: var(--surface-disabled);
+}

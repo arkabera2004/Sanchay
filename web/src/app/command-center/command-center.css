@@ -1,62 +1,87 @@
-/* Scoped design foundation for the dark automotive / telemetry command center.
- * All tokens are scoped to `.cc-theme` so existing Sanchay light-mode routes remain unaffected.
+/* Command Center stylesheet
+ * Imports the 2-tier neutral token system (`tokens.css`) and exposes readable
+ * Tailwind v4 semantic utilities without colliding with Sanchay's light theme.
  */
+@import "./tokens.css";
+
+@theme inline {
+  /* Page */
+  --color-page: var(--page-background);
+  --color-page-subtle: var(--page-background-subtle);
+
+  /* Surface */
+  --color-surface-primary: var(--surface-primary);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-tertiary: var(--surface-tertiary);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
+  --color-surface-disabled: var(--surface-disabled);
+
+  /* Text (note: `text-muted` is scoped inside `.cc-theme` below to protect Sanchay) */
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-tertiary: var(--text-tertiary);
+  --color-disabled: var(--text-disabled);
+  --color-on-color: var(--text-on-color);
+  --color-on-light: var(--text-on-light);
+
+  /* Icon */
+  --color-icon-primary: var(--icon-primary);
+  --color-icon-secondary: var(--icon-secondary);
+  --color-icon-tertiary: var(--icon-tertiary);
+  --color-icon-muted: var(--icon-muted);
+  --color-icon-disabled: var(--icon-disabled);
+  --color-icon-on-light: var(--icon-on-light);
+
+  /* Stroke / Border */
+  --color-stroke-subtle: var(--stroke-subtle);
+  --color-stroke-default: var(--stroke-default);
+  --color-stroke-strong: var(--stroke-strong);
+  --color-stroke-hover: var(--stroke-hover);
+  --color-stroke-focus: var(--stroke-focus);
+  --color-subtle: var(--stroke-subtle);
+  --color-default: var(--stroke-default);
+  --color-strong: var(--stroke-strong);
+
+  /* Actions */
+  --color-action-primary: var(--action-primary);
+  --color-action-primary-hover: var(--action-primary-hover);
+  --color-action-primary-active: var(--action-primary-active);
+  --color-action-primary-text: var(--action-primary-text);
+  --color-action-secondary: var(--action-secondary);
+  --color-action-secondary-hover: var(--action-secondary-hover);
+  --color-action-secondary-text: var(--action-secondary-text);
+  --color-action-disabled: var(--action-disabled);
+
+  /* Feedback */
+  --color-success: var(--feedback-success);
+  --color-success-subtle: var(--feedback-success-subtle);
+  --color-success-stroke: var(--feedback-success-stroke);
+
+  --color-info: var(--feedback-info);
+  --color-info-subtle: var(--feedback-info-subtle);
+  --color-info-stroke: var(--feedback-info-stroke);
+
+  --color-warning: var(--feedback-warning);
+  --color-warning-subtle: var(--feedback-warning-subtle);
+  --color-warning-stroke: var(--feedback-warning-stroke);
+
+  --color-critical: var(--feedback-critical);
+  --color-critical-subtle: var(--feedback-critical-subtle);
+  --color-critical-stroke: var(--feedback-critical-stroke);
+
+  --color-highlight: var(--feedback-highlight);
+  --color-highlight-subtle: var(--feedback-highlight-subtle);
+
+  /* Overlay */
+  --color-scrim: var(--overlay-scrim);
+}
 
 .cc-theme {
-  /* Core layered dark neutral palette (continuous app frame) */
-  --app-bg: #080a0b;
-  --sidebar-bg: #0c0e0f;
-  --surface: #111314;
-  --background: var(--app-bg);
-  --surface-0: #0c0e0f;
-  --surface-1: #111314;
-  --surface-2: #16181a;
-  --surface-3: #1c1f21;
-  --surface-elevated: #1f2225;
-  --surface-hover: rgba(255, 255, 255, 0.045);
-  --surface-active: rgba(255, 255, 255, 0.08);
-
-  /* Sidebar rail item states (restrained, no glow / no heavy shadows) */
-  --sidebar-item-bg: rgba(255, 255, 255, 0.06);
-  --sidebar-item-bg-hover: rgba(255, 255, 255, 0.11);
-  --sidebar-item-icon: rgba(255, 255, 255, 0.5);
-  --sidebar-item-icon-hover: rgba(255, 255, 255, 0.86);
-  --sidebar-item-active-bg: #f1f1f1;
-  --sidebar-item-active-icon: #151515;
-
-  /* Borders & metallic inner sheen */
-  --border-subtle: rgba(255, 255, 255, 0.055);
-  --border: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.12);
-  --border-highlight: rgba(255, 255, 255, 0.18);
-
-  /* Typography hierarchy */
-  --text-primary: rgba(255, 255, 255, 0.94);
-  --text-secondary: rgba(255, 255, 255, 0.6);
-  --text-tertiary: rgba(255, 255, 255, 0.44);
-  --text-muted: rgba(255, 255, 255, 0.34);
-
-  /* Restrained semantic status colors */
-  --status-critical: #e5484d;
-  --status-critical-soft: rgba(229, 72, 77, 0.12);
-  --status-critical-border: rgba(229, 72, 77, 0.28);
-
-  --status-warning: #e08a2f;
-  --status-warning-soft: rgba(224, 138, 47, 0.12);
-  --status-warning-border: rgba(224, 138, 47, 0.28);
-
-  --status-info: #94a3b8;
-  --status-info-soft: rgba(148, 163, 184, 0.1);
-  --status-info-border: rgba(148, 163, 184, 0.22);
-
-  --status-success: #34b27b;
-  --status-success-soft: rgba(52, 178, 123, 0.12);
-  --status-success-border: rgba(52, 178, 123, 0.26);
-
-  /* Active bright control (sidebar active / primary CTA) */
-  --cta-bg: #f3f4f6;
-  --cta-bg-hover: #ffffff;
-  --cta-text: #090b0c;
+  /* Layout dimensions */
+  --cc-sidebar-width: 68px;
+  --cc-panel-width: 324px;
 
   /* Radii */
   --radius-xs: 6px;
@@ -66,16 +91,7 @@
   --radius-xl: 16px;
   --radius-pill: 9999px;
 
-  /* Restrained shadows */
-  --shadow-subtle: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -16px rgba(0, 0, 0, 0.7);
-  --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.05) inset, 0 14px 36px -20px rgba(0, 0, 0, 0.85);
-  --shadow-floating: 0 1px 0 0 rgba(255, 255, 255, 0.06) inset, 0 16px 40px -18px rgba(0, 0, 0, 0.82);
-
-  /* Layout dimensions */
-  --cc-sidebar-width: 68px;
-  --cc-panel-width: 324px;
-
-  background-color: var(--app-bg);
+  background-color: var(--page-background);
   color: var(--text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   color-scheme: dark;
@@ -83,36 +99,37 @@
   overflow: hidden;
 }
 
+/* Scoped utility so `text-muted` uses the neutral dark token inside `/command-center`
+ * without overriding Sanchay's light-mode `--color-muted` token.
+ */
+.cc-theme .text-muted {
+  color: var(--text-muted);
+}
+
 /* Override Sanchay's light-mode global focus outline inside the command center */
 .cc-theme :focus-visible {
-  outline: 1px solid rgba(255, 255, 255, 0.42);
+  outline: 1px solid var(--stroke-focus);
   outline-offset: 2px;
 }
 
-/* Subtle metallic card surface */
+/* Neutral surface helpers (no heavy shadows, no ordinary UI gradients) */
 .cc-surface-card {
-  background: linear-gradient(180deg, rgba(25, 27, 29, 0.92) 0%, rgba(17, 19, 20, 0.95) 100%);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-subtle);
+  background-color: var(--surface-secondary);
+  border: 1px solid var(--stroke-subtle);
 }
 
-.cc-surface-glass {
-  background: linear-gradient(180deg, rgba(20, 22, 24, 0.84) 0%, rgba(14, 16, 17, 0.9) 100%);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-floating);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+.cc-surface-floating {
+  background-color: var(--surface-primary);
+  border: 1px solid var(--stroke-default);
 }
 
-/* Restrained monochrome dark map placeholder texture */
+/* Restrained neutral map stage backdrop */
 .cc-map-backdrop {
-  background-color: #0c0e10;
+  background-color: var(--page-background-subtle);
   background-image:
-    radial-gradient(ellipse 68% 60% at 62% 48%, rgba(255, 255, 255, 0.032) 0%, rgba(9, 11, 12, 0) 70%),
-    radial-gradient(circle at 24% 72%, rgba(255, 255, 255, 0.022) 0%, transparent 45%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+    linear-gradient(to right, var(--stroke-subtle) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--stroke-subtle) 1px, transparent 1px);
+  background-size: 56px 56px;
 }
 
 /* Segmented health bar widths matching Healthy: 296, Warning: 3, Critical: 1 (total 300) */
@@ -130,18 +147,18 @@
   min-width: 6px;
 }
 
-/* Minimal checkbox checkmark matching dark telemetry palette */
+/* Minimal checkbox checkmark matching neutral dark palette */
 .cc-theme input[type="checkbox"]:checked {
-  background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M2.5 6.2L4.9 8.6L9.5 3.6' stroke='%23090b0c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+  background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M2.5 6.2L4.9 8.6L9.5 3.6' stroke='%230b0b0b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
   background-position: center;
   background-repeat: no-repeat;
   background-size: 10px 10px;
 }
 
-/* Minimal dark scrollbar matching mission-control aesthetic */
+/* Minimal dark scrollbar */
 .cc-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  scrollbar-color: var(--stroke-strong) transparent;
 }
 
 .cc-scroll::-webkit-scrollbar {
@@ -154,10 +171,10 @@
 }
 
 .cc-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: var(--stroke-default);
   border-radius: 9999px;
 }
 
 .cc-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.22);
+  background-color: var(--stroke-strong);
 }
