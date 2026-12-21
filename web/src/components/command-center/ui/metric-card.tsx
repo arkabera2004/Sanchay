@@ -12,15 +12,15 @@ export interface MetricCardProps {
 }
 
 const VALUE_TONE_CLASSES: Record<NonNullable<MetricCardProps["tone"]>, string> = {
-  normal: "text-[var(--text-primary)]",
-  warning: "text-[#f0b46b]",
-  critical: "text-[#f48488]",
+  normal: "text-primary",
+  warning: "text-warning",
+  critical: "text-critical",
 };
 
 const DELTA_TONE_CLASSES: Record<NonNullable<MetricCardProps["tone"]>, string> = {
-  normal: "text-[var(--text-muted)]",
-  warning: "text-[#d99442]",
-  critical: "text-[#df676b]",
+  normal: "text-muted",
+  warning: "text-warning",
+  critical: "text-critical",
 };
 
 export function MetricCard({
@@ -34,15 +34,15 @@ export function MetricCard({
 }: MetricCardProps) {
   return (
     <div
-      className={`group rounded-[12px] border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2.5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)] ${className}`}
+      className={`group rounded-[12px] border border-subtle bg-surface-secondary px-3 py-2.5 transition-colors duration-150 hover:border-default hover:bg-surface-tertiary ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)]">
+        <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted">
           {label}
         </span>
         {Icon ? (
           <Icon
-            className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--text-secondary)]"
+            className="h-3.5 w-3.5 shrink-0 text-icon-muted transition-colors duration-150 group-hover:text-icon-secondary"
             strokeWidth={1.6}
             aria-hidden="true"
           />
@@ -56,7 +56,7 @@ export function MetricCard({
             {value}
           </span>
           {unit ? (
-            <span className="text-[11px] font-normal text-[var(--text-tertiary)]">
+            <span className="text-[11px] font-normal text-tertiary">
               {unit}
             </span>
           ) : null}

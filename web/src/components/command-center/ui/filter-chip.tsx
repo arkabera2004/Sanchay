@@ -10,9 +10,9 @@ export interface FilterChipProps
 }
 
 const DOT_CLASSES: Record<PriorityLevel, string> = {
-  critical: "bg-[var(--status-critical)]",
-  warning: "bg-[var(--status-warning)]",
-  info: "bg-[var(--status-info)]",
+  critical: "bg-critical",
+  warning: "bg-warning",
+  info: "bg-info",
 };
 
 export function FilterChip({
@@ -28,10 +28,10 @@ export function FilterChip({
     <button
       type={type}
       aria-pressed={selected}
-      className={`group inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium leading-none tracking-[0.01em] whitespace-nowrap transition-all duration-150 ease-out cursor-pointer ${
+      className={`group inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium leading-none tracking-[0.01em] whitespace-nowrap transition-colors duration-150 ease-out cursor-pointer ${
         selected
-          ? "border-[var(--border-highlight)] bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[0_1px_0_0_rgba(255,255,255,0.06)_inset]"
-          : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"
+          ? "border-strong bg-surface-elevated text-primary"
+          : "border-subtle bg-surface-primary text-secondary hover:border-default hover:bg-surface-tertiary hover:text-primary"
       } ${className}`}
       {...props}
     >
@@ -46,8 +46,8 @@ export function FilterChip({
         <span
           className={`tabular-nums text-[10.5px] font-medium transition-colors duration-150 ${
             selected
-              ? "text-[var(--text-secondary)]"
-              : "text-[var(--text-muted)] group-hover:text-[var(--text-tertiary)]"
+              ? "text-secondary"
+              : "text-muted group-hover:text-tertiary"
           }`}
         >
           {count}

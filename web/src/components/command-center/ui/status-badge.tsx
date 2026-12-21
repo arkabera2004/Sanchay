@@ -14,27 +14,23 @@ const CONFIG: Record<
 > = {
   critical: {
     text: "Critical",
-    container:
-      "border-[var(--status-critical-border)] bg-[var(--status-critical-soft)] text-[#f28185]",
-    dot: "bg-[var(--status-critical)]",
+    container: "border-critical-stroke bg-critical-subtle text-critical",
+    dot: "bg-critical",
   },
   warning: {
     text: "Warning",
-    container:
-      "border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] text-[#efb065]",
-    dot: "bg-[var(--status-warning)]",
+    container: "border-warning-stroke bg-warning-subtle text-warning",
+    dot: "bg-warning",
   },
   info: {
     text: "Info",
-    container:
-      "border-[var(--status-info-border)] bg-[var(--status-info-soft)] text-[#b8c2cf]",
-    dot: "bg-[var(--status-info)]",
+    container: "border-info-stroke bg-info-subtle text-info",
+    dot: "bg-info",
   },
   success: {
     text: "Healthy",
-    container:
-      "border-[var(--status-success-border)] bg-[var(--status-success-soft)] text-[#6bd1a2]",
-    dot: "bg-[var(--status-success)]",
+    container: "border-success-stroke bg-success-subtle text-success",
+    dot: "bg-success",
   },
 };
 

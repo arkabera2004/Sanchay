@@ -16,11 +16,11 @@ const SIZE_CLASSES: Record<NonNullable<IconButtonProps["size"]>, string> = {
 
 const VARIANT_CLASSES: Record<NonNullable<IconButtonProps["variant"]>, string> = {
   ghost:
-    "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]",
+    "bg-transparent text-icon-secondary hover:bg-surface-hover hover:text-icon-primary",
   surface:
-    "bg-[var(--surface-2)] text-[var(--text-secondary)] border border-[var(--border)] hover:bg-[var(--surface-3)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+    "bg-surface-secondary text-icon-secondary border border-subtle hover:bg-surface-elevated hover:border-default hover:text-icon-primary",
   outline:
-    "bg-transparent text-[var(--text-secondary)] border border-[var(--border)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+    "bg-transparent text-icon-secondary border border-subtle hover:bg-surface-hover hover:border-default hover:text-icon-primary",
 };
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
@@ -38,14 +38,14 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
   ) {
     const shapeClass = shape === "circle" ? "rounded-full" : "rounded-[10px]";
     const stateClass = active
-      ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border border-transparent hover:bg-[var(--cta-bg-hover)] hover:text-[var(--cta-text)] shadow-[0_2px_10px_-2px_rgba(255,255,255,0.28)]"
+      ? "bg-action-primary text-on-light border border-transparent hover:bg-action-primary-hover hover:text-on-light"
       : VARIANT_CLASSES[variant];
 
     return (
       <button
         ref={ref}
         type={type}
-        className={`inline-flex shrink-0 items-center justify-center transition-all duration-200 ease-out active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 cursor-pointer ${SIZE_CLASSES[size]} ${shapeClass} ${stateClass} ${className}`}
+        className={`inline-flex shrink-0 items-center justify-center transition-colors duration-150 ease-out active:scale-[0.96] disabled:pointer-events-none disabled:bg-action-disabled disabled:text-disabled cursor-pointer ${SIZE_CLASSES[size]} ${shapeClass} ${stateClass} ${className}`}
         {...props}
       />
     );
