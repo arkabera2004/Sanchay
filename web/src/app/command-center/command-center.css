@@ -1,6 +1,7 @@
 /* Command Center stylesheet
- * Imports the 2-tier neutral token system (`tokens.css`) and exposes readable
- * Tailwind v4 semantic utilities without colliding with Sanchay's light theme.
+ * Imports the 2-tier design-system tokens (`tokens.css`) and exposes ALL
+ * Tailwind v4 semantic utilities under a strict `cc-` prefix so nothing can
+ * ever collide with Sanchay's light-mode classes across route navigation.
  *
  * Scopes utility scanning to `components/command-center` and omits preflight so
  * Sanchay's `globals.css` remains untouched and resets are never duplicated.
@@ -10,77 +11,81 @@
 @import "./tokens.css";
 
 @theme inline {
-  /* Page */
-  --color-page: var(--page-background);
-  --color-page-subtle: var(--page-background-subtle);
-
   /* Surface */
-  --color-surface-primary: var(--surface-primary);
-  --color-surface-secondary: var(--surface-secondary);
-  --color-surface-tertiary: var(--surface-tertiary);
-  --color-surface-elevated: var(--surface-elevated);
-  --color-surface-hover: var(--surface-hover);
-  --color-surface-active: var(--surface-active);
-  --color-surface-disabled: var(--surface-disabled);
+  --color-cc-page: var(--surface-page-background);
+  --color-cc-container: var(--surface-container);
+  --color-cc-raised: var(--surface-raised);
+  --color-cc-raised-2: var(--surface-raised-x2);
+  --color-cc-action: var(--surface-action);
+  --color-cc-scrollbar: var(--surface-scroll-bar);
+  --color-cc-scrim: var(--overlay-scrim);
 
-  /* Text (note: `text-muted` is scoped inside `.cc-theme` below to protect Sanchay) */
-  --color-primary: var(--text-primary);
-  --color-secondary: var(--text-secondary);
-  --color-tertiary: var(--text-tertiary);
-  --color-disabled: var(--text-disabled);
-  --color-on-color: var(--text-on-color);
-  --color-on-light: var(--text-on-light);
+  /* Text */
+  --color-cc-primary: var(--text-primary);
+  --color-cc-secondary: var(--text-secondary);
+  --color-cc-tertiary: var(--text-tertiary);
+  --color-cc-quaternary: var(--text-quaternary);
+  --color-cc-on-color: var(--text-on-color);
 
   /* Icon */
-  --color-icon-primary: var(--icon-primary);
-  --color-icon-secondary: var(--icon-secondary);
-  --color-icon-tertiary: var(--icon-tertiary);
-  --color-icon-muted: var(--icon-muted);
-  --color-icon-disabled: var(--icon-disabled);
-  --color-icon-on-light: var(--icon-on-light);
+  --color-cc-icon-primary: var(--icon-primary);
+  --color-cc-icon-secondary: var(--icon-secondary);
+  --color-cc-icon-tertiary: var(--icon-tertiary);
+  --color-cc-icon-quaternary: var(--icon-quaternary);
+  --color-cc-icon-on-color: var(--icon-on-color);
 
   /* Stroke / Border */
-  --color-stroke-subtle: var(--stroke-subtle);
-  --color-stroke-default: var(--stroke-default);
-  --color-stroke-strong: var(--stroke-strong);
-  --color-stroke-hover: var(--stroke-hover);
-  --color-stroke-focus: var(--stroke-focus);
-  --color-subtle: var(--stroke-subtle);
-  --color-default: var(--stroke-default);
-  --color-strong: var(--stroke-strong);
+  --color-cc-default: var(--stroke-default);
+  --color-cc-active: var(--stroke-active);
+  --color-cc-muted: var(--stroke-muted);
+  --color-cc-disabled: var(--stroke-disabled);
+  --color-cc-stroke-on-color: var(--stroke-on-color);
+  --color-cc-focus: var(--stroke-focus);
 
-  /* Actions */
-  --color-action-primary: var(--action-primary);
-  --color-action-primary-hover: var(--action-primary-hover);
-  --color-action-primary-active: var(--action-primary-active);
-  --color-action-primary-text: var(--action-primary-text);
-  --color-action-secondary: var(--action-secondary);
-  --color-action-secondary-hover: var(--action-secondary-hover);
-  --color-action-secondary-text: var(--action-secondary-text);
-  --color-action-disabled: var(--action-disabled);
+  /* Action Surface */
+  --color-cc-action-primary: var(--action-primary-default);
+  --color-cc-action-primary-hover: var(--action-primary-hover);
+  --color-cc-action-primary-focused: var(--action-primary-focused);
+  --color-cc-action-primary-disabled: var(--action-primary-disabled);
+  --color-cc-action-primary-content: var(--action-primary-content);
 
-  /* Feedback */
-  --color-success: var(--feedback-success);
-  --color-success-subtle: var(--feedback-success-subtle);
-  --color-success-stroke: var(--feedback-success-stroke);
+  --color-cc-action-secondary: var(--action-secondary-default);
+  --color-cc-action-secondary-hover: var(--action-secondary-hover);
+  --color-cc-action-secondary-focused: var(--action-secondary-focused);
+  --color-cc-action-secondary-disabled: var(--action-secondary-disabled);
+  --color-cc-action-secondary-content: var(--action-secondary-content);
 
-  --color-info: var(--feedback-info);
-  --color-info-subtle: var(--feedback-info-subtle);
-  --color-info-stroke: var(--feedback-info-stroke);
+  --color-cc-action-tertiary: var(--action-tertiary-default);
+  --color-cc-action-tertiary-hover: var(--action-tertiary-hover);
+  --color-cc-action-tertiary-focused: var(--action-tertiary-focused);
+  --color-cc-action-tertiary-disabled: var(--action-tertiary-disabled);
+  --color-cc-action-tertiary-content: var(--action-tertiary-content);
 
-  --color-warning: var(--feedback-warning);
-  --color-warning-subtle: var(--feedback-warning-subtle);
-  --color-warning-stroke: var(--feedback-warning-stroke);
+  /* Feedback (success / info / neutral / warning / error) */
+  --color-cc-success: var(--feedback-success-content);
+  --color-cc-success-icon: var(--feedback-success-icon);
+  --color-cc-success-stroke: var(--feedback-success-stroke);
+  --color-cc-success-bg: var(--feedback-success-background);
 
-  --color-critical: var(--feedback-critical);
-  --color-critical-subtle: var(--feedback-critical-subtle);
-  --color-critical-stroke: var(--feedback-critical-stroke);
+  --color-cc-info: var(--feedback-info-content);
+  --color-cc-info-icon: var(--feedback-info-icon);
+  --color-cc-info-stroke: var(--feedback-info-stroke);
+  --color-cc-info-bg: var(--feedback-info-background);
 
-  --color-highlight: var(--feedback-highlight);
-  --color-highlight-subtle: var(--feedback-highlight-subtle);
+  --color-cc-neutral: var(--feedback-neutral-content);
+  --color-cc-neutral-icon: var(--feedback-neutral-icon);
+  --color-cc-neutral-stroke: var(--feedback-neutral-stroke);
+  --color-cc-neutral-bg: var(--feedback-neutral-background);
 
-  /* Overlay */
-  --color-scrim: var(--overlay-scrim);
+  --color-cc-warning: var(--feedback-warning-content);
+  --color-cc-warning-icon: var(--feedback-warning-icon);
+  --color-cc-warning-stroke: var(--feedback-warning-stroke);
+  --color-cc-warning-bg: var(--feedback-warning-background);
+
+  --color-cc-error: var(--feedback-error-content);
+  --color-cc-error-icon: var(--feedback-error-icon);
+  --color-cc-error-stroke: var(--feedback-error-stroke);
+  --color-cc-error-bg: var(--feedback-error-background);
 }
 
 .cc-theme {
@@ -96,19 +101,11 @@
   --radius-xl: 16px;
   --radius-pill: 9999px;
 
-  background-color: var(--page-background);
+  background-color: var(--surface-page-background);
   color: var(--text-primary);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   color-scheme: dark;
   height: 100vh;
   overflow: hidden;
-}
-
-/* Scoped utility so `text-muted` uses the neutral dark token inside `/command-center`
- * without overriding Sanchay's light-mode `--color-muted` token.
- */
-.cc-theme .text-muted {
-  color: var(--text-muted);
 }
 
 /* Override Sanchay's light-mode global focus outline inside the command center */
@@ -117,23 +114,23 @@
   outline-offset: 2px;
 }
 
-/* Neutral surface helpers (no heavy shadows, no ordinary UI gradients) */
+/* Restrained surface helpers (no heavy shadows, no ordinary UI gradients) */
 .cc-surface-card {
-  background-color: var(--surface-secondary);
-  border: 1px solid var(--stroke-subtle);
+  background-color: var(--surface-raised);
+  border: 1px solid var(--stroke-muted);
 }
 
 .cc-surface-floating {
-  background-color: var(--surface-primary);
+  background-color: var(--surface-container);
   border: 1px solid var(--stroke-default);
 }
 
 /* Restrained neutral map stage backdrop */
 .cc-map-backdrop {
-  background-color: var(--page-background-subtle);
+  background-color: var(--surface-container);
   background-image:
-    linear-gradient(to right, var(--stroke-subtle) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--stroke-subtle) 1px, transparent 1px);
+    linear-gradient(to right, var(--stroke-disabled) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--stroke-disabled) 1px, transparent 1px);
   background-size: 56px 56px;
 }
 
@@ -154,16 +151,16 @@
 
 /* Minimal checkbox checkmark matching neutral dark palette */
 .cc-theme input[type="checkbox"]:checked {
-  background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M2.5 6.2L4.9 8.6L9.5 3.6' stroke='%230b0b0b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+  background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M2.5 6.2L4.9 8.6L9.5 3.6' stroke='%23000000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
   background-position: center;
   background-repeat: no-repeat;
   background-size: 10px 10px;
 }
 
-/* Minimal dark scrollbar */
+/* Minimal dark scrollbar using semantic scrollbar surface token */
 .cc-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--stroke-strong) transparent;
+  scrollbar-color: var(--surface-scroll-bar) transparent;
 }
 
 .cc-scroll::-webkit-scrollbar {
@@ -176,10 +173,10 @@
 }
 
 .cc-scroll::-webkit-scrollbar-thumb {
-  background-color: var(--stroke-default);
+  background-color: var(--surface-scroll-bar);
   border-radius: 9999px;
 }
 
 .cc-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: var(--stroke-strong);
+  background-color: var(--stroke-active);
 }
