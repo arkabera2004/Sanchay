@@ -66,7 +66,7 @@ export function DashboardShell() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[var(--background)] text-[var(--text-primary)]">
+    <div className="flex h-screen w-screen overflow-hidden bg-[var(--app-bg)] text-[var(--text-primary)]">
       {/* Left vertical icon navigation */}
       <Sidebar
         activeId={activeNav}
@@ -76,7 +76,7 @@ export function DashboardShell() {
       />
 
       {/* Center primary command workspace */}
-      <main className="cc-scroll flex-1 min-w-0 overflow-y-auto px-4 sm:px-6 lg:px-7">
+      <main className="cc-scroll flex-1 min-w-0 overflow-y-auto bg-[var(--app-bg)] px-4 sm:px-6 lg:px-7">
         <div className="mx-auto max-w-[1280px]">
           <DashboardHeader
             onOpenSidebar={() => setSidebarOpen(true)}
@@ -89,7 +89,7 @@ export function DashboardShell() {
           >
             <HealthScoreCard
               data={FLEET_HEALTH}
-              onSeeAllAssets={() => setActiveNav("fleet")}
+              onSeeAllAssets={() => setActiveNav("vehicles")}
             />
           </MapStage>
 
