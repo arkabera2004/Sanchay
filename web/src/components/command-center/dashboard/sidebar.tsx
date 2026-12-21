@@ -34,10 +34,10 @@ export function SidebarItem({
       aria-label={label}
       aria-current={active ? "page" : undefined}
       title={label}
-      className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out active:scale-[0.96] disabled:pointer-events-none disabled:bg-surface-disabled disabled:text-icon-disabled cursor-pointer ${
+      className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out active:scale-[0.96] disabled:pointer-events-none disabled:bg-cc-action-secondary-disabled disabled:text-cc-icon-quaternary cursor-pointer ${
         active
-          ? "bg-action-primary text-icon-on-light hover:bg-action-primary-hover"
-          : "bg-surface-secondary text-icon-secondary hover:bg-surface-elevated hover:text-icon-primary"
+          ? "bg-cc-action-primary text-cc-icon-on-color hover:bg-cc-action-primary-hover focus-visible:bg-cc-action-primary-focused"
+          : "bg-cc-action text-cc-icon-tertiary hover:bg-cc-raised-2 hover:text-cc-icon-secondary focus-visible:bg-cc-action-secondary-focused"
       }`}
     >
       <Icon
@@ -78,11 +78,11 @@ function BrandMark() {
     <div
       aria-label="Command Center"
       title="Command Center"
-      className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border border-default bg-surface-secondary"
+      className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border border-cc-default bg-cc-raised"
     >
       <svg
         viewBox="0 0 24 24"
-        className="h-[18px] w-[18px] text-icon-primary"
+        className="h-[18px] w-[18px] text-cc-icon-primary"
         fill="none"
         aria-hidden="true"
       >
@@ -117,7 +117,7 @@ export function Sidebar({
   const navContent = (
     <aside
       aria-label="Primary navigation"
-      className="flex h-full w-[var(--cc-sidebar-width)] flex-col items-center border-r border-subtle bg-surface-primary py-5"
+      className="flex h-full w-[var(--cc-sidebar-width)] flex-col items-center border-r border-cc-muted bg-cc-container py-5"
     >
       {/* Top abstract brand mark */}
       <BrandMark />
@@ -145,7 +145,7 @@ export function Sidebar({
       <div className="flex-1" aria-hidden="true" />
 
       {/* Bottom utility controls */}
-      <div className="flex flex-col items-center gap-2.5 border-t border-subtle pt-4">
+      <div className="flex flex-col items-center gap-2.5 border-t border-cc-muted pt-4">
         {UTILITY_NAV.map((item) => (
           <SidebarItem
             key={item.id}
@@ -174,7 +174,7 @@ export function Sidebar({
             type="button"
             aria-label="Close navigation"
             onClick={onCloseMobile}
-            className="absolute inset-0 bg-scrim cursor-pointer"
+            className="absolute inset-0 bg-cc-scrim cursor-pointer"
           />
           <div className="relative z-10 flex h-full">
             {navContent}
@@ -182,7 +182,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close sidebar"
-              className="ml-2 mt-4 flex h-8 w-8 items-center justify-center rounded-full border border-default bg-surface-tertiary text-icon-secondary transition-colors duration-150 hover:text-icon-primary cursor-pointer"
+              className="ml-2 mt-4 flex h-8 w-8 items-center justify-center rounded-full border border-cc-default bg-cc-raised text-cc-icon-secondary transition-colors duration-150 hover:text-cc-icon-primary cursor-pointer"
             >
               <X className="h-4 w-4" strokeWidth={1.6} />
             </button>
