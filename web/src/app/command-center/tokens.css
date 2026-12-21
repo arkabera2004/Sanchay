@@ -264,4 +264,52 @@
 
   /* Structural overlay scrim */
   --overlay-scrim: rgba(0, 0, 0, 0.72);
+
+  /* --------------------------------------------------------------------------
+   * TYPOGRAPHY — FAMILY TOKENS (scoped to `.cc-theme`)
+   * -------------------------------------------------------------------------- */
+  --font-cc-display: var(--font-cc-michroma), "Michroma", sans-serif;
+  --font-cc-sans: var(--font-cc-geist), "Geist", ui-sans-serif, system-ui, sans-serif;
+
+  /* --------------------------------------------------------------------------
+   * TYPOGRAPHY — MICHROMA DISPLAY SCALE (weight 400)
+   * -------------------------------------------------------------------------- */
+  --display-6xl-size: 64px;
+  --display-6xl-line: 1.05;
+  --display-5xl-size: 52px;
+  --display-5xl-line: 1.08;
+  --display-4xl-size: 42px;
+  --display-4xl-line: 1.1;
+  --display-3xl-size: 34px;
+  --display-3xl-line: 1.12;
+  --display-2xl-size: 28px;
+  --display-2xl-line: 1.15;
+  --display-xl-size: 22px;
+  --display-xl-line: 1.2;
+  --display-lg-size: 18px;
+  --display-lg-line: 1.25;
+  --display-base-size: 14px;
+  --display-base-line: 1.4;
+
+  /* --------------------------------------------------------------------------
+   * TYPOGRAPHY — GEIST UI SCALE
+   * -------------------------------------------------------------------------- */
+  --text-5xl-size: 48px;
+  --text-5xl-line: 52px;
+  --text-4xl-size: 40px;
+  --text-4xl-line: 44px;
+  --text-3xl-size: 32px;
+  --text-3xl-line: 38px;
+  --text-2xl-size: 24px;
+  --text-2xl-line: 30px;
+  --text-xl-size: 20px;
+  --text-xl-line: 26px;
+  --text-lg-size: 18px;
+  --text-lg-line: 24px;
+  --text-base-size: 16px;
+  --text-base-line: 24px;
+  --text-sm-size: 14px;
+  --text-sm-line: 20px;
+  --text-xs-size: 12px;
+  --text-xs-line: 16px;
 }

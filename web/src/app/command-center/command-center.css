@@ -11,6 +11,10 @@
 @import "./tokens.css";
 
 @theme inline {
+  /* Fonts */
+  --font-cc-display: var(--font-cc-michroma), "Michroma", sans-serif;
+  --font-cc-sans: var(--font-cc-geist), "Geist", ui-sans-serif, system-ui, sans-serif;
+
   /* Surface */
   --color-cc-page: var(--surface-page-background);
   --color-cc-container: var(--surface-container);
@@ -103,9 +107,120 @@
 
   background-color: var(--surface-page-background);
   color: var(--text-primary);
+  font-family: var(--font-cc-sans);
   color-scheme: dark;
   height: 100vh;
   overflow: hidden;
+}
+
+/* Application semantic typography utilities (strictly prefixed `cc-`) */
+@layer components {
+  .cc-type-display-page {
+    font-family: var(--font-cc-display);
+    font-size: var(--display-3xl-size);
+    font-weight: 400;
+    line-height: var(--display-3xl-line);
+    letter-spacing: -0.03em;
+  }
+
+  .cc-type-display-metric-xl {
+    font-family: var(--font-cc-display);
+    font-size: var(--display-5xl-size);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cc-type-display-metric {
+    font-family: var(--font-cc-display);
+    font-size: var(--display-3xl-size);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cc-type-display-id {
+    font-family: var(--font-cc-display);
+    font-size: var(--display-base-size);
+    font-weight: 400;
+    line-height: var(--display-base-line);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cc-type-heading-lg {
+    font-family: var(--font-cc-sans);
+    font-size: var(--text-2xl-size);
+    font-weight: 600;
+    line-height: var(--text-2xl-line);
+    letter-spacing: -0.015em;
+  }
+
+  .cc-type-heading-md {
+    font-family: var(--font-cc-sans);
+    font-size: var(--text-lg-size);
+    font-weight: 600;
+    line-height: var(--text-lg-line);
+    letter-spacing: -0.01em;
+  }
+
+  .cc-type-heading-sm {
+    font-family: var(--font-cc-sans);
+    font-size: var(--text-base-size);
+    font-weight: 600;
+    line-height: 22px;
+    letter-spacing: -0.01em;
+  }
+
+  .cc-type-body-lg {
+    font-family: var(--font-cc-sans);
+    font-size: var(--text-base-size);
+    font-weight: 400;
+    line-height: var(--text-base-line);
+    letter-spacing: -0.01em;
+  }
+
+  .cc-type-body-md {
+    font-family: var(--font-cc-sans);
+    font-size: var(--text-sm-size);
+    font-weight: 400;
+    line-height: var(--text-sm-line);
+    letter-spacing: -0.01em;
+  }
+
+  .cc-type-body-sm {
+    font-family: var(--font-cc-sans);
+    font-size: var(--text-xs-size);
+    font-weight: 400;
+    line-height: var(--text-xs-line);
+    letter-spacing: -0.01em;
+  }
+
+  .cc-type-label-md {
+    font-family: var(--font-cc-sans);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    letter-spacing: 0;
+  }
+
+  .cc-type-label-sm {
+    font-family: var(--font-cc-sans);
+    font-size: var(--text-xs-size);
+    font-weight: 500;
+    line-height: var(--text-xs-line);
+    letter-spacing: 0;
+  }
+
+  .cc-type-caption {
+    font-family: var(--font-cc-sans);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 16px;
+    letter-spacing: 0;
+  }
 }
 
 /* Override Sanchay's light-mode global focus outline inside the command center */
