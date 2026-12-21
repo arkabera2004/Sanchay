@@ -3,9 +3,12 @@
  */
 
 .cc-theme {
-  /* Core dark neutral palette */
-  --background: #090b0c;
-  --surface-0: #0c0e10;
+  /* Core layered dark neutral palette (continuous app frame) */
+  --app-bg: #080a0b;
+  --sidebar-bg: #0c0e0f;
+  --surface: #111314;
+  --background: var(--app-bg);
+  --surface-0: #0c0e0f;
   --surface-1: #111314;
   --surface-2: #16181a;
   --surface-3: #1c1f21;
@@ -13,9 +16,17 @@
   --surface-hover: rgba(255, 255, 255, 0.045);
   --surface-active: rgba(255, 255, 255, 0.08);
 
+  /* Sidebar rail item states (restrained, no glow / no heavy shadows) */
+  --sidebar-item-bg: rgba(255, 255, 255, 0.06);
+  --sidebar-item-bg-hover: rgba(255, 255, 255, 0.11);
+  --sidebar-item-icon: rgba(255, 255, 255, 0.5);
+  --sidebar-item-icon-hover: rgba(255, 255, 255, 0.86);
+  --sidebar-item-active-bg: #f1f1f1;
+  --sidebar-item-active-icon: #151515;
+
   /* Borders & metallic inner sheen */
   --border-subtle: rgba(255, 255, 255, 0.055);
-  --border: rgba(255, 255, 255, 0.075);
+  --border: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.12);
   --border-highlight: rgba(255, 255, 255, 0.18);
 
@@ -64,10 +75,12 @@
   --cc-sidebar-width: 68px;
   --cc-panel-width: 324px;
 
-  background-color: var(--background);
+  background-color: var(--app-bg);
   color: var(--text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   color-scheme: dark;
+  height: 100vh;
+  overflow: hidden;
 }
 
 /* Override Sanchay's light-mode global focus outline inside the command center */
