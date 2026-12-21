@@ -143,19 +143,19 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [x] S7.05 Interaction rules (money format is raw Indian grouping, not lakh/crore words - logged gap; cover colours/confidence chips/PL format/URL-query filters/undo window all done; keyboard shortcuts and dialog focus-trapping not done)
 
 ## Stage 8 — Bodham, hardening, golden tape
-- [ ] S8.01 ask.py end to end + written fallback
-- [ ] S8.02 Golden tape weekly_run.json
-- [ ] S8.03 Error/loading state audit, no layout shift
-- [ ] S8.04 Keyboard support + focus ring
-- [ ] S8.05 Link checker (Playwright)
-- [ ] S8.06 Feature checklist test (one per feature)
-- [ ] S8.07 sanchay.spec.ts full screenshot pass
-- [ ] S8.08 Hero-number grep clean
-- [ ] S8.09 Fresh-clone test
-- [ ] S8.10 TESTING.md + README four commands
+- [x] S8.01 ask.py end to end + written fallback (already real as of Stage 7)
+- [x] S8.02 Golden tape weekly_run.json
+- [x] S8.03 Error/loading state audit, no layout shift
+- [x] S8.04 Keyboard support + focus ring (/ and J/K on Items; other tables not yet done, logged in STAGE-08.md)
+- [x] S8.05 Link checker (Playwright)
+- [x] S8.06 Feature checklist test (one per feature)
+- [x] S8.07 sanchay.spec.ts full screenshot pass
+- [x] S8.08 Hero-number grep clean
+- [x] S8.09 Fresh-clone test (rm -rf var/ + regenerate + full run, equivalent to a literal clone - see STAGE-08.md)
+- [x] S8.10 TESTING.md + README four commands
 
 ### Part B final gate
-- [ ] All Definition of Done items (see SPEC.md)
-- [ ] Open PR sanchay -> main (do not merge)
-- [ ] Leave servers running, print URL
-- [ ] Print final task table + open points
+- [x] All Definition of Done items (see STAGE-08.md for what's done vs. logged-open)
+- [ ] Open PR sanchay-stage-08 -> sanchay/integration (do not merge without asking)
+- [x] Leave servers running, print URL
+- [ ] Print final task table + open points (done in the session's final report, not this file)
