@@ -12,15 +12,15 @@ export interface MetricCardProps {
 }
 
 const VALUE_TONE_CLASSES: Record<NonNullable<MetricCardProps["tone"]>, string> = {
-  normal: "text-primary",
-  warning: "text-warning",
-  critical: "text-critical",
+  normal: "text-cc-primary",
+  warning: "text-cc-warning",
+  critical: "text-cc-error",
 };
 
 const DELTA_TONE_CLASSES: Record<NonNullable<MetricCardProps["tone"]>, string> = {
-  normal: "text-muted",
-  warning: "text-warning",
-  critical: "text-critical",
+  normal: "text-cc-tertiary",
+  warning: "text-cc-warning",
+  critical: "text-cc-error",
 };
 
 export function MetricCard({
@@ -34,36 +34,34 @@ export function MetricCard({
 }: MetricCardProps) {
   return (
     <div
-      className={`group rounded-[12px] border border-subtle bg-surface-secondary px-3 py-2.5 transition-colors duration-150 hover:border-default hover:bg-surface-tertiary ${className}`}
+      className={`group rounded-[12px] border border-cc-muted bg-cc-raised px-3 py-2.5 transition-colors duration-150 hover:border-cc-default hover:bg-cc-raised-2 ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted">
+        <span className="cc-type-caption uppercase tracking-[0.06em] text-cc-tertiary">
           {label}
         </span>
         {Icon ? (
           <Icon
-            className="h-3.5 w-3.5 shrink-0 text-icon-muted transition-colors duration-150 group-hover:text-icon-secondary"
+            className="h-3.5 w-3.5 shrink-0 text-cc-icon-tertiary transition-colors duration-150 group-hover:text-cc-icon-secondary"
             strokeWidth={1.6}
             aria-hidden="true"
           />
         ) : null}
       </div>
       <div className="mt-1.5 flex items-baseline justify-between gap-1.5">
-        <div className="flex items-baseline gap-0.5 tabular-nums">
+        <div className="flex items-baseline gap-1 tabular-nums">
           <span
-            className={`text-[18px] font-medium leading-none tracking-[-0.02em] ${VALUE_TONE_CLASSES[tone]}`}
+            className={`cc-type-heading-md leading-none ${VALUE_TONE_CLASSES[tone]}`}
           >
             {value}
           </span>
           {unit ? (
-            <span className="text-[11px] font-normal text-tertiary">
-              {unit}
-            </span>
+            <span className="cc-type-caption text-cc-tertiary">{unit}</span>
           ) : null}
         </div>
         {delta ? (
           <span
-            className={`tabular-nums text-[10px] font-medium leading-none ${DELTA_TONE_CLASSES[tone]}`}
+            className={`cc-type-caption tabular-nums font-medium leading-none ${DELTA_TONE_CLASSES[tone]}`}
           >
             {delta}
           </span>
