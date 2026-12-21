@@ -10,9 +10,9 @@ export interface FilterChipProps
 }
 
 const DOT_CLASSES: Record<PriorityLevel, string> = {
-  critical: "bg-critical",
-  warning: "bg-warning",
-  info: "bg-info",
+  critical: "bg-cc-error-icon",
+  warning: "bg-cc-warning-icon",
+  info: "bg-cc-info-icon",
 };
 
 export function FilterChip({
@@ -28,10 +28,10 @@ export function FilterChip({
     <button
       type={type}
       aria-pressed={selected}
-      className={`group inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium leading-none tracking-[0.01em] whitespace-nowrap transition-colors duration-150 ease-out cursor-pointer ${
+      className={`group cc-type-label-sm inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 leading-none whitespace-nowrap transition-colors duration-150 ease-out cursor-pointer ${
         selected
-          ? "border-strong bg-surface-elevated text-primary"
-          : "border-subtle bg-surface-primary text-secondary hover:border-default hover:bg-surface-tertiary hover:text-primary"
+          ? "border-cc-active bg-cc-raised-2 text-cc-primary"
+          : "border-cc-muted bg-cc-container text-cc-secondary hover:border-cc-default hover:bg-cc-raised hover:text-cc-primary"
       } ${className}`}
       {...props}
     >
@@ -44,10 +44,10 @@ export function FilterChip({
       <span>{label}</span>
       {typeof count === "number" ? (
         <span
-          className={`tabular-nums text-[10.5px] font-medium transition-colors duration-150 ${
+          className={`cc-type-caption tabular-nums transition-colors duration-150 ${
             selected
-              ? "text-secondary"
-              : "text-muted group-hover:text-tertiary"
+              ? "text-cc-secondary"
+              : "text-cc-tertiary group-hover:text-cc-secondary"
           }`}
         >
           {count}
