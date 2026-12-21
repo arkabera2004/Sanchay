@@ -44,20 +44,20 @@ export function IncidentPanel({
   const panelBody = (
     <aside
       aria-label="Incident details"
-      className="flex h-full w-full flex-col border-l border-subtle bg-surface-primary xl:w-[var(--cc-panel-width)]"
+      className="flex h-full w-full flex-col border-l border-cc-muted bg-cc-container xl:w-[var(--cc-panel-width)]"
     >
       {/* Top header */}
-      <div className="flex items-start justify-between gap-3 border-b border-subtle px-4 pb-3.5 pt-5">
+      <div className="flex items-start justify-between gap-3 border-b border-cc-muted px-4 pb-3.5 pt-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="tabular-nums text-[15px] font-medium leading-[20px] tracking-[-0.015em] text-primary">
+            <h2 className="cc-type-display-id text-cc-primary">
               {incident.asset}: Incident
             </h2>
             <StatusBadge status={incident.priority} compact />
           </div>
-          <p className="mt-2 flex items-center gap-1.5 text-[11.5px] leading-[16px] text-tertiary">
+          <p className="cc-type-caption mt-2 flex items-center gap-1.5 text-cc-tertiary">
             <MapPin
-              className="h-3.5 w-3.5 shrink-0 text-icon-muted"
+              className="h-3.5 w-3.5 shrink-0 text-cc-icon-tertiary"
               strokeWidth={1.6}
               aria-hidden="true"
             />
@@ -81,9 +81,9 @@ export function IncidentPanel({
       <div className="cc-scroll flex-1 overflow-y-auto px-4 py-4">
         {/* Vehicle preview area */}
         <div className="cc-surface-card relative overflow-hidden rounded-[14px] px-3 py-4">
-          <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.09em] text-muted">
+          <div className="cc-type-caption flex items-center justify-between font-medium uppercase tracking-[0.09em] text-cc-quaternary">
             <span>Telemetry Preview</span>
-            <span className="tabular-nums text-tertiary">{incident.asset}</span>
+            <span className="tabular-nums text-cc-tertiary">{incident.asset}</span>
           </div>
 
           {/* Minimalist monochrome automotive silhouette wireframe */}
@@ -95,11 +95,11 @@ export function IncidentPanel({
               fill="none"
             >
               {/* Soft floor shadow */}
-              <ellipse cx="150" cy="88" rx="124" ry="7" fill="var(--surface-tertiary)" />
+              <ellipse cx="150" cy="88" rx="124" ry="7" fill="var(--surface-raised-x2)" />
               {/* Sleek side profile facing right: rear trunk left -> long hood right */}
               <path
                 d="M28 71 L28 56 C28 50 32 45 40 43 L62 40 L94 23 C106 17 124 15 148 15 C172 15 190 21 208 38 L254 44 C269 46 277 52 278 61 L278 69 C278 73 275 76 270 76 L248 76 M204 76 L98 76 M52 76 L34 76 C30 76 28 74 28 71 Z"
-                fill="var(--surface-primary)"
+                fill="var(--surface-container)"
                 stroke="var(--icon-secondary)"
                 strokeWidth="1.35"
                 strokeLinecap="round"
@@ -108,8 +108,8 @@ export function IncidentPanel({
               {/* Greenhouse / cabin glazing */}
               <path
                 d="M78 39 L100 26 C112 20 128 19 148 19 C168 19 183 24 198 39 L78 39 Z"
-                fill="var(--surface-tertiary)"
-                stroke="var(--stroke-hover)"
+                fill="var(--surface-raised-x2)"
+                stroke="var(--stroke-active)"
                 strokeWidth="1"
                 strokeLinejoin="round"
               />
@@ -119,7 +119,7 @@ export function IncidentPanel({
                 y1="19"
                 x2="138"
                 y2="39"
-                stroke="var(--stroke-hover)"
+                stroke="var(--stroke-active)"
                 strokeWidth="1"
               />
               <path
@@ -137,8 +137,8 @@ export function IncidentPanel({
                     r="16"
                     fill={
                       incident.priority === "critical"
-                        ? "var(--feedback-critical-subtle)"
-                        : "var(--feedback-warning-subtle)"
+                        ? "var(--feedback-error-background)"
+                        : "var(--feedback-warning-background)"
                     }
                   />
                   <circle
@@ -147,12 +147,12 @@ export function IncidentPanel({
                     r="9"
                     fill={
                       incident.priority === "critical"
-                        ? "var(--feedback-critical-subtle)"
-                        : "var(--feedback-warning-subtle)"
+                        ? "var(--feedback-error-background)"
+                        : "var(--feedback-warning-background)"
                     }
                     stroke={
                       incident.priority === "critical"
-                        ? "var(--feedback-critical-stroke)"
+                        ? "var(--feedback-error-stroke)"
                         : "var(--feedback-warning-stroke)"
                     }
                     strokeWidth="1"
@@ -163,8 +163,8 @@ export function IncidentPanel({
                     r="2.4"
                     fill={
                       incident.priority === "critical"
-                        ? "var(--feedback-critical)"
-                        : "var(--feedback-warning)"
+                        ? "var(--feedback-error-icon)"
+                        : "var(--feedback-warning-icon)"
                     }
                   />
                 </g>
@@ -172,7 +172,7 @@ export function IncidentPanel({
               {/* Rear taillight bar & front LED headlight */}
               <path
                 d="M28 50 L36 50"
-                stroke="var(--feedback-critical)"
+                stroke="var(--feedback-error-icon)"
                 strokeWidth="1.75"
                 strokeLinecap="round"
                 opacity="0.75"
@@ -185,19 +185,19 @@ export function IncidentPanel({
               />
               {/* Front & rear wheels */}
               <g>
-                <circle cx="75" cy="76" r="16" fill="var(--surface-primary)" stroke="var(--icon-secondary)" strokeWidth="1.4" />
-                <circle cx="75" cy="76" r="8" stroke="var(--stroke-strong)" strokeWidth="1" />
+                <circle cx="75" cy="76" r="16" fill="var(--surface-container)" stroke="var(--icon-secondary)" strokeWidth="1.4" />
+                <circle cx="75" cy="76" r="8" stroke="var(--stroke-default)" strokeWidth="1" />
                 <circle cx="75" cy="76" r="2.2" fill="var(--icon-tertiary)" />
-                <circle cx="226" cy="76" r="16" fill="var(--surface-primary)" stroke="var(--icon-secondary)" strokeWidth="1.4" />
-                <circle cx="226" cy="76" r="8" stroke="var(--stroke-strong)" strokeWidth="1" />
+                <circle cx="226" cy="76" r="16" fill="var(--surface-container)" stroke="var(--icon-secondary)" strokeWidth="1.4" />
+                <circle cx="226" cy="76" r="8" stroke="var(--stroke-default)" strokeWidth="1" />
                 <circle cx="226" cy="76" r="2.2" fill="var(--icon-tertiary)" />
               </g>
             </svg>
           </div>
 
-          <div className="mt-1 flex items-center justify-between border-t border-subtle pt-2.5 text-[10.5px] text-muted">
+          <div className="cc-type-caption mt-1 flex items-center justify-between border-t border-cc-muted pt-2.5 text-cc-quaternary">
             <span>Unit class: EV-Utility</span>
-            <span className="tabular-nums text-tertiary">
+            <span className="tabular-nums text-cc-tertiary">
               Updated {incident.time}
             </span>
           </div>
@@ -205,7 +205,7 @@ export function IncidentPanel({
 
         {/* Driver section */}
         <div className="mt-4">
-          <div className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">
+          <div className="cc-type-caption mb-2 font-medium uppercase tracking-[0.08em] text-cc-quaternary">
             Driver
           </div>
           <DriverCard
@@ -218,26 +218,28 @@ export function IncidentPanel({
         {/* Telemetry Data section */}
         <div className="mt-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">
+            <h3 className="cc-type-caption font-medium uppercase tracking-[0.08em] text-cc-quaternary">
               Telemetry Data
             </h3>
-            <span className="tabular-nums text-[10.5px] text-muted">Live</span>
+            <span className="cc-type-caption tabular-nums text-cc-quaternary">
+              Live
+            </span>
           </div>
 
           {/* Primary Issue box */}
           <div
             className={`mt-2 rounded-[10px] border px-3 py-2.5 ${
               incident.priority === "critical"
-                ? "border-critical-stroke bg-critical-subtle"
+                ? "border-cc-error-stroke bg-cc-error-bg"
                 : incident.priority === "warning"
-                  ? "border-warning-stroke bg-warning-subtle"
-                  : "border-subtle bg-surface-secondary"
+                  ? "border-cc-warning-stroke bg-cc-warning-bg"
+                  : "border-cc-muted bg-cc-raised"
             }`}
           >
-            <div className="text-[10px] font-medium uppercase tracking-[0.07em] text-secondary">
+            <div className="cc-type-caption font-medium uppercase tracking-[0.07em] text-cc-secondary">
               Primary Issue:
             </div>
-            <p className="mt-0.5 text-[12px] font-medium leading-[17px] text-primary">
+            <p className="cc-type-label-sm mt-0.5 text-cc-primary">
               {incident.summary}
             </p>
           </div>
@@ -264,14 +266,14 @@ export function IncidentPanel({
       </div>
 
       {/* Bottom pinned actions */}
-      <div className="border-t border-subtle bg-surface-primary p-4">
+      <div className="border-t border-cc-muted bg-cc-container p-4">
         <button
           type="button"
           onClick={() => setEvacuationConfirmed(true)}
-          className={`inline-flex h-[40px] w-full items-center justify-center rounded-[10px] text-[12.5px] font-medium tracking-[0.005em] transition-colors duration-150 active:scale-[0.985] cursor-pointer ${
+          className={`cc-type-label-md inline-flex h-[40px] w-full items-center justify-center rounded-[10px] transition-colors duration-150 active:scale-[0.985] cursor-pointer ${
             evacuationConfirmed
-              ? "border border-success-stroke bg-success-subtle text-success"
-              : "bg-action-primary text-action-primary-text hover:bg-action-primary-hover active:bg-action-primary-active"
+              ? "border border-cc-success-stroke bg-cc-success-bg text-cc-success"
+              : "bg-cc-action-primary text-cc-action-primary-content hover:bg-cc-action-primary-hover focus-visible:bg-cc-action-primary-focused"
           }`}
         >
           {evacuationConfirmed ? "Evacuation Dispatched" : "Confirm Evacuation"}
@@ -280,16 +282,16 @@ export function IncidentPanel({
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button
             type="button"
-            className="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] border border-subtle bg-action-secondary px-2.5 text-[11.5px] font-medium text-action-secondary-text transition-colors duration-150 hover:border-default hover:bg-action-secondary-hover cursor-pointer"
+            className="cc-type-label-sm inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] border border-cc-muted bg-cc-action-secondary px-2.5 text-cc-action-secondary-content transition-colors duration-150 hover:border-cc-default hover:bg-cc-action-secondary-hover cursor-pointer"
           >
-            <UserRound className="h-3.5 w-3.5 text-icon-muted" strokeWidth={1.6} />
+            <UserRound className="h-3.5 w-3.5 text-cc-icon-tertiary" strokeWidth={1.6} />
             <span>View Profile</span>
           </button>
           <button
             type="button"
-            className="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] border border-subtle bg-action-secondary px-2.5 text-[11.5px] font-medium text-action-secondary-text transition-colors duration-150 hover:border-default hover:bg-action-secondary-hover cursor-pointer"
+            className="cc-type-label-sm inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] border border-cc-muted bg-cc-action-secondary px-2.5 text-cc-action-secondary-content transition-colors duration-150 hover:border-cc-default hover:bg-cc-action-secondary-hover cursor-pointer"
           >
-            <FileWarning className="h-3.5 w-3.5 text-icon-muted" strokeWidth={1.6} />
+            <FileWarning className="h-3.5 w-3.5 text-cc-icon-tertiary" strokeWidth={1.6} />
             <span>Insurance Claim</span>
           </button>
         </div>
@@ -309,7 +311,7 @@ export function IncidentPanel({
             type="button"
             aria-label="Close incident details overlay"
             onClick={onCloseMobile}
-            className="absolute inset-0 bg-scrim cursor-pointer"
+            className="absolute inset-0 bg-cc-scrim cursor-pointer"
           />
           <div className="relative z-10 h-full w-full max-w-[360px]">
             {panelBody}
