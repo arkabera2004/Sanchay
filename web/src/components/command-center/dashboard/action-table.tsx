@@ -43,15 +43,15 @@ export function ActionTable({
   return (
     <div className="cc-scroll max-h-[360px] overflow-auto">
       <table className="w-full min-w-[700px] border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-[var(--surface-1)]/95 backdrop-blur-sm">
-          <tr className="border-b border-[var(--border)] text-[10.5px] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)]">
+        <thead className="sticky top-0 z-10 bg-surface-secondary">
+          <tr className="border-b border-subtle text-[10.5px] font-medium uppercase tracking-[0.07em] text-muted">
             <th scope="col" className="w-10 py-2.5 pl-4 pr-2">
               <input
                 type="checkbox"
                 checked={allChecked}
                 onChange={toggleAll}
                 aria-label="Select all incidents"
-                className="h-3.5 w-3.5 appearance-none rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors duration-150 checked:border-[var(--cta-bg)] checked:bg-[var(--cta-bg)] cursor-pointer"
+                className="h-3.5 w-3.5 appearance-none rounded-[4px] border border-default bg-surface-tertiary transition-colors duration-150 checked:border-action-primary checked:bg-action-primary cursor-pointer"
               />
             </th>
             <th scope="col" className="w-[104px] whitespace-nowrap px-3 py-2.5">
@@ -71,12 +71,12 @@ export function ActionTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--border-subtle)] text-[12px]">
+        <tbody className="divide-y divide-subtle text-[12px]">
           {rows.length === 0 ? (
             <tr>
               <td
                 colSpan={6}
-                className="px-4 py-8 text-center text-[12px] text-[var(--text-muted)]"
+                className="px-4 py-8 text-center text-[12px] text-muted"
               >
                 No queue items match the selected filter.
               </td>
@@ -92,9 +92,7 @@ export function ActionTable({
                   onClick={() => onSelectRow(row.id)}
                   data-selected={isSelected ? "true" : "false"}
                   className={`group cursor-pointer transition-colors duration-150 ${
-                    isSelected
-                      ? "bg-[var(--surface-active)]"
-                      : "hover:bg-[var(--surface-hover)]"
+                    isSelected ? "bg-surface-active" : "hover:bg-surface-hover"
                   }`}
                 >
                   <td
@@ -106,26 +104,26 @@ export function ActionTable({
                       checked={isChecked}
                       onChange={() => toggleOne(row.id)}
                       aria-label={`Select ${row.asset}`}
-                      className="h-3.5 w-3.5 appearance-none rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors duration-150 checked:border-[var(--cta-bg)] checked:bg-[var(--cta-bg)] cursor-pointer"
+                      className="h-3.5 w-3.5 appearance-none rounded-[4px] border border-default bg-surface-tertiary transition-colors duration-150 checked:border-action-primary checked:bg-action-primary cursor-pointer"
                     />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <StatusBadge status={row.priority} compact />
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums font-medium tracking-[0.01em] text-[var(--text-primary)]">
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums font-medium tracking-[0.01em] text-primary">
                     {row.asset}
                   </td>
-                  <td className="max-w-[360px] truncate px-3 py-2 text-[var(--text-secondary)] transition-colors duration-150 group-hover:text-[var(--text-primary)]">
+                  <td className="max-w-[360px] truncate px-3 py-2 text-secondary transition-colors duration-150 group-hover:text-primary">
                     {row.description}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[11.5px] text-[var(--text-muted)]">
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[11.5px] text-muted">
                     {row.time}
                   </td>
-                  <td className="whitespace-nowrap py-2 pl-3 pr-4 text-[var(--text-secondary)]">
+                  <td className="whitespace-nowrap py-2 pl-3 pr-4 text-secondary">
                     <div className="flex items-center gap-2">
                       <span
                         aria-hidden="true"
-                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[9.5px] font-medium text-[var(--text-tertiary)]"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-tertiary text-[9.5px] font-medium text-tertiary"
                       >
                         {row.driver
                           .split(" ")

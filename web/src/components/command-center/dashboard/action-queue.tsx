@@ -39,10 +39,10 @@ export function ActionQueue({
       {/* Header row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-[15px] font-medium leading-[20px] tracking-[-0.01em] text-[var(--text-primary)]">
+          <h2 className="text-[15px] font-medium leading-[20px] tracking-[-0.01em] text-primary">
             Action Needed Queue
           </h2>
-          <span className="tabular-nums text-[13px] font-normal text-[var(--text-muted)]">
+          <span className="tabular-nums text-[13px] font-normal text-muted">
             ({totalCount})
           </span>
         </div>
@@ -50,9 +50,9 @@ export function ActionQueue({
         {/* Restrained search trigger / expandable input */}
         <div className="flex items-center gap-2">
           {searchOpen || searchQuery ? (
-            <div className="flex h-[30px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-1)] px-2.5 transition-colors duration-150 focus-within:border-[var(--border-highlight)]">
+            <div className="flex h-[30px] items-center gap-1.5 rounded-full border border-default bg-surface-secondary px-2.5 transition-colors duration-150 focus-within:border-stroke-focus">
               <Search
-                className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+                className="h-3.5 w-3.5 shrink-0 text-icon-muted"
                 strokeWidth={1.6}
                 aria-hidden="true"
               />
@@ -63,7 +63,7 @@ export function ActionQueue({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Filter asset, issue, driver..."
                 aria-label="Search action queue"
-                className="w-[180px] bg-transparent text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:w-[210px]"
+                className="w-[180px] bg-transparent text-[11.5px] text-primary placeholder:text-muted focus:outline-none sm:w-[210px]"
               />
               <button
                 type="button"
@@ -72,7 +72,7 @@ export function ActionQueue({
                   onSearchChange("");
                   setSearchOpen(false);
                 }}
-                className="text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--text-primary)] cursor-pointer"
+                className="text-icon-muted transition-colors duration-150 hover:text-icon-primary cursor-pointer"
               >
                 <X className="h-3 w-3" strokeWidth={1.7} />
               </button>
@@ -110,7 +110,7 @@ export function ActionQueue({
       </div>
 
       {/* Table container */}
-      <div className="mt-3 overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface-0)]">
+      <div className="mt-3 overflow-hidden rounded-[14px] border border-subtle bg-surface-primary">
         {children}
       </div>
     </section>
