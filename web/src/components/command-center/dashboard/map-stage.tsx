@@ -21,7 +21,7 @@ export function MapStage({
   return (
     <section
       aria-label="Fleet telemetry map stage"
-      className="relative min-h-[340px] overflow-hidden rounded-[16px] border border-subtle cc-map-backdrop pb-12 sm:min-h-[364px] sm:pb-0 lg:min-h-[376px]"
+      className="relative min-h-[340px] overflow-hidden rounded-[16px] border border-cc-muted cc-map-backdrop pb-12 sm:min-h-[364px] sm:pb-0 lg:min-h-[376px]"
     >
       {/* Subtle neutral vector corridor layer ready to be replaced by Mapbox */}
       <svg
@@ -42,14 +42,14 @@ export function MapStage({
         {/* Primary highway highlight corridor */}
         <path
           d="M280 460 C 460 370, 620 300, 760 220 C 875 154, 1010 120, 1210 96"
-          stroke="var(--stroke-strong)"
+          stroke="var(--stroke-active)"
           strokeWidth="2"
         />
 
         {/* Subtle topographic rings around active incident */}
-        <circle cx="760" cy="220" r="34" stroke="var(--feedback-critical-stroke)" strokeWidth="1" />
-        <circle cx="760" cy="220" r="68" stroke="var(--feedback-critical-stroke)" strokeWidth="1" strokeDasharray="4 6" opacity="0.45" />
-        <circle cx="760" cy="220" r="108" stroke="var(--stroke-subtle)" strokeWidth="1" />
+        <circle cx="760" cy="220" r="34" stroke="var(--feedback-error-stroke)" strokeWidth="1" />
+        <circle cx="760" cy="220" r="68" stroke="var(--feedback-error-stroke)" strokeWidth="1" strokeDasharray="4 6" opacity="0.45" />
+        <circle cx="760" cy="220" r="108" stroke="var(--stroke-muted)" strokeWidth="1" />
 
         {/* Muted background fleet nodes */}
         <g fill="var(--icon-tertiary)">
@@ -64,14 +64,14 @@ export function MapStage({
 
         {/* Restrained warning fleet markers */}
         <g>
-          <circle cx="595" cy="146" r="8" fill="var(--feedback-warning-subtle)" />
-          <circle cx="595" cy="146" r="3.2" fill="var(--feedback-warning)" />
-          <circle cx="910" cy="236" r="8" fill="var(--feedback-warning-subtle)" />
-          <circle cx="910" cy="236" r="3.2" fill="var(--feedback-warning)" />
+          <circle cx="595" cy="146" r="8" fill="var(--feedback-warning-background)" />
+          <circle cx="595" cy="146" r="3.2" fill="var(--feedback-warning-icon)" />
+          <circle cx="910" cy="236" r="8" fill="var(--feedback-warning-background)" />
+          <circle cx="910" cy="236" r="3.2" fill="var(--feedback-warning-icon)" />
         </g>
 
         {/* Subtle sector grid labels */}
-        <g fill="var(--text-disabled)" fontSize="9.5" letterSpacing="0.14em">
+        <g fill="var(--text-quaternary)" fontSize="9.5" letterSpacing="0.14em">
           <text x="532" y="92">SECTOR 04-N</text>
           <text x="955" y="102">M7 CORRIDOR</text>
           <text x="915" y="420">47.4979° N · 19.0402° E</text>
@@ -81,15 +81,17 @@ export function MapStage({
       {/* Focused critical incident pin positioned in the clear right-center area */}
       <div className="pointer-events-none absolute left-[58%] top-[44%] hidden -translate-x-1/2 -translate-y-1/2 sm:flex sm:items-center sm:gap-2.5 md:left-[63%]">
         <span className="relative flex h-4 w-4 items-center justify-center">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-critical-subtle" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-critical ring-2 ring-page" />
+          <span className="absolute inline-flex h-full w-full rounded-full bg-cc-error-bg" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cc-error-icon ring-2 ring-cc-page" />
         </span>
-        <div className="rounded-[10px] border border-critical-stroke bg-surface-primary px-2.5 py-1.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium leading-none tracking-[0.01em] text-primary tabular-nums">
-            <span>{activeAsset}</span>
-            <span className="text-[10px] font-normal text-critical">Critical</span>
+        <div className="rounded-[10px] border border-cc-error-stroke bg-cc-container px-2.5 py-1.5">
+          <div className="flex items-center gap-2 leading-none">
+            <span className="cc-type-caption font-cc-display text-cc-primary tabular-nums">
+              {activeAsset}
+            </span>
+            <span className="cc-type-caption text-cc-error">Critical</span>
           </div>
-          <div className="mt-1 text-[10px] leading-none text-tertiary">
+          <div className="cc-type-caption mt-1 leading-none text-cc-tertiary">
             {activeLocation}
           </div>
         </div>
@@ -99,22 +101,22 @@ export function MapStage({
       <div className="relative z-10 p-3.5 sm:p-4 lg:p-5">{children}</div>
 
       {/* Bottom-left minimal map readiness label */}
-      <div className="pointer-events-none absolute bottom-3.5 left-4 z-10 hidden items-center gap-2 rounded-full border border-subtle bg-surface-primary px-2.5 py-1 text-[10.5px] text-muted sm:flex">
-        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
+      <div className="cc-type-caption pointer-events-none absolute bottom-3.5 left-4 z-10 hidden items-center gap-2 rounded-full border border-cc-muted bg-cc-container px-2.5 py-1 text-cc-tertiary sm:flex">
+        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-cc-success-icon" />
         <span>Live telemetry grid</span>
-        <span aria-hidden="true" className="text-disabled">·</span>
+        <span aria-hidden="true" className="text-cc-quaternary">·</span>
         <span className="tabular-nums">300 units</span>
       </div>
 
       {/* Bottom-right map control cluster */}
       <div className="absolute bottom-3 right-3 z-10 flex flex-row items-center gap-1.5 sm:bottom-4 sm:right-4 sm:flex-col">
-        <div className="flex flex-row overflow-hidden rounded-[10px] border border-subtle bg-surface-primary sm:flex-col">
+        <div className="flex flex-row overflow-hidden rounded-[10px] border border-cc-muted bg-cc-container sm:flex-col">
           <IconButton
             size="sm"
             variant="ghost"
             shape="rounded"
             aria-label="Zoom in map"
-            className="rounded-none border-r border-subtle sm:border-b sm:border-r-0"
+            className="rounded-none border-r border-cc-muted sm:border-b sm:border-r-0"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
           </IconButton>
