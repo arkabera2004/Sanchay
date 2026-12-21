@@ -1,0 +1,177 @@
+{
+  "captured_from_run_id": "04bfbe1b-4d1c-4599-8191-6cd256359a96",
+  "run_status": "paused",
+  "home": {
+    "week_of": null,
+    "sanchay_accuracy_pct_12w": 76.82328880612577,
+    "aac_accuracy_pct_12w": 75.09526065760448,
+    "items_checked": 2840,
+    "depots_checked": 12,
+    "items_at_risk": 345,
+    "decisions_needed": 345,
+    "under_30_days_count": 112,
+    "run_finished_at": null,
+    "median_days_of_cover": 205.04047128759288,
+    "median_days_of_cover_safety": 203.1818181818182,
+    "proposals_waiting": 345,
+    "proposals_waiting_demands": 251,
+    "proposals_waiting_transfers": 331,
+    "decide_first": [
+      {
+        "proposal_id": 29,
+        "pl_number": "3010 9580",
+        "description": "Composition brake block",
+        "depot_code": "WD-I",
+        "days_left": 0.0,
+        "criticality": "vital",
+        "tags": [
+          "Under 30 days",
+          "Safety item",
+          "Transfer possible"
+        ]
+      },
+      {
+        "proposal_id": 54,
+        "pl_number": "3011 8616",
+        "description": "Roller bearing, cartridge type",
+        "depot_code": "WD-G",
+        "days_left": 0.0,
+        "criticality": "vital",
+        "tags": [
+          "Under 30 days",
+          "Safety item",
+          "Transfer possible"
+        ]
+      },
+      {
+        "proposal_id": 56,
+        "pl_number": "3011 8658",
+        "description": "Bearing adapter",
+        "depot_code": "WD-D",
+        "days_left": 0.0,
+        "criticality": "vital",
+        "tags": [
+          "Under 30 days",
+          "Safety item",
+          "Transfer possible"
+        ]
+      },
+      {
+        "proposal_id": 66,
+        "pl_number": "3012 1292",
+        "description": "Suspension spring",
+        "depot_code": "WD-A",
+        "days_left": 0.0,
+        "criticality": "vital",
+        "tags": [
+          "Under 30 days",
+          "Safety item",
+          "Transfer possible",
+          "Waiting on order",
+          "Low confidence"
+        ]
+      },
+      {
+        "proposal_id": 98,
+        "pl_number": "3013 4210",
+        "description": "Rubber buffer pad",
+        "depot_code": "WD-H",
+        "days_left": 0.0,
+        "criticality": "safety",
+        "tags": [
+          "Under 30 days",
+          "Safety item",
+          "Transfer possible",
+          "Waiting on order",
+          "Low confidence"
+        ]
+      }
+    ],
+    "decide_first_more_count": 340,
+    "what_changed_this_week": {
+      "aac_moved_count": 1802,
+      "lead_time_grew_vendor_count": 126,
+      "donor_depot_count": 12,
+      "low_confidence_count": 74
+    },
+    "exceptions_by_depot": [
+      {
+        "depot_code": "WD-A",
+        "count": 47
+      },
+      {
+        "depot_code": "WD-J",
+        "count": 33
+      },
+      {
+        "depot_code": "WD-C",
+        "count": 32
+      },
+      {
+        "depot_code": "WD-D",
+        "count": 28
+      },
+      {
+        "depot_code": "WD-F",
+        "count": 27
+      },
+      {
+        "depot_code": "WD-L",
+        "count": 26
+      },
+      {
+        "depot_code": "WD-K",
+        "count": 26
+      },
+      {
+        "depot_code": "WD-I",
+        "count": 26
+      },
+      {
+        "depot_code": "WD-H",
+        "count": 26
+      },
+      {
+        "depot_code": "WD-B",
+        "count": 25
+      },
+      {
+        "depot_code": "WD-E",
+        "count": 25
+      },
+      {
+        "depot_code": "WD-G",
+        "count": 24
+      }
+    ]
+  },
+  "exceptions_summary": {
+    "under_30_days": 112,
+    "safety": 191,
+    "transfer_possible": 344,
+    "waiting_on_order": 16,
+    "low_confidence": 74
+  },
+  "exceptions_total": 345,
+  "accuracy": {
+    "weeks": 12,
+    "sanchay_accuracy_pct": 76.82328880612577,
+    "aac_accuracy_pct": 75.09526065760448,
+    "pairs_scored": 2840,
+    "bias_pct": -1.7470733352156316,
+    "low_confidence_count": 561
+  },
+  "hero_proposal": {
+    "id": 4,
+    "pl_number": "3010 2217",
+    "depot_code": "WD-A",
+    "transfer_qty": 300.0,
+    "transfer_from_depot": "WD-G",
+    "demand_qty": 0.0,
+    "status": "pending",
+    "created_at": "2026-12-07",
+    "decided_by": null,
+    "decided_at": null,
+    "decision_reason": null
+  }
+}
