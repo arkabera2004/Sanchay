@@ -66,7 +66,7 @@ export function DashboardShell() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-page text-primary">
+    <div className="flex h-screen w-screen overflow-hidden bg-cc-page text-cc-primary">
       {/* Left vertical icon navigation */}
       <Sidebar
         activeId={activeNav}
@@ -76,7 +76,7 @@ export function DashboardShell() {
       />
 
       {/* Center primary command workspace */}
-      <main className="cc-scroll flex-1 min-w-0 overflow-y-auto bg-page px-4 sm:px-6 lg:px-7">
+      <main className="cc-scroll flex-1 min-w-0 overflow-y-auto bg-cc-page px-4 sm:px-6 lg:px-7">
         <div className="mx-auto max-w-[1280px]">
           <DashboardHeader
             onOpenSidebar={() => setSidebarOpen(true)}
