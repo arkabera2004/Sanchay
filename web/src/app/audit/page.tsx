@@ -1,10 +1,12 @@
 import { AppShell } from "@/components/shell/AppShell";
-import { StubPage } from "@/components/shell/StubPage";
+import { AuditLog } from "@/screens/sanchay/AuditLog";
+import { getAudit } from "@/lib/api";
 
-export default function Page() {
+export default async function AuditPage() {
+  const entries = await getAudit();
   return (
     <AppShell>
-      <StubPage title="Audit log" />
+      <AuditLog entries={entries} />
     </AppShell>
   );
 }

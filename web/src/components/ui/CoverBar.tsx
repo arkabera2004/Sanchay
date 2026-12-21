@@ -7,7 +7,13 @@ export function coverTone(days: number): "fail" | "amber" | "ink" {
 const TONE_TEXT: Record<string, string> = { fail: "text-fail", amber: "text-amber", ink: "text-ink" };
 const TONE_BG: Record<string, string> = { fail: "bg-fail", amber: "bg-amber", ink: "bg-ink" };
 
-export function CoverBar({ days, max = 120 }: { days: number; max?: number }) {
+export function CoverBar({ days, max = 120 }: { days: number | null; max?: number }) {
+  // null means no forecast demand this cycle (e.g. a Lumpy pair with
+  // nothing due) - cover is undefined, not zero, so render it plainly
+  // rather than dividing by a zero daily rate.
+  if (days == null) {
+    return <span className="text-[12px] text-muted w-28 inline-block">No forecast</span>;
+  }
   const tone = coverTone(days);
   const pct = Math.min(100, (days / max) * 100);
   return (

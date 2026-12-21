@@ -13,7 +13,7 @@ function NavLink({ label, href, count }: { label: string; href: string; count?: 
   );
 }
 
-export function Sidebar({ counts }: { counts?: Partial<Record<string, number>> }) {
+export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, number>>; asOf: string | null }) {
   return (
     <aside
       className="flex flex-col justify-between border-r border-line bg-white h-full shrink-0"
@@ -44,11 +44,11 @@ export function Sidebar({ counts }: { counts?: Partial<Record<string, number>> }
       </div>
 
       <div className="flex flex-col gap-2 px-3 py-4 border-t border-line text-[12px]">
-        <div className="flex items-center gap-1.5 text-pass">
-          <span className="w-1.5 h-1.5 rounded-full bg-pass inline-block" />
-          <span>Data is current</span>
+        <div className={`flex items-center gap-1.5 ${asOf ? "text-pass" : "text-muted"}`}>
+          <span className={`w-1.5 h-1.5 rounded-full inline-block ${asOf ? "bg-pass" : "bg-muted"}`} />
+          <span>{asOf ? "Data is current" : "No data yet"}</span>
         </div>
-        <div className="text-muted">Last extract: Today 02:10</div>
+        <div className="text-muted">Last extract: {asOf ?? "Never"}</div>
         <div className="text-muted">Mode: Read only</div>
         <div className="flex items-center gap-2 pt-2 border-t border-line mt-1">
           <span className="w-6 h-6 rounded-full bg-surface-2 flex items-center justify-center text-[11px] font-semibold">

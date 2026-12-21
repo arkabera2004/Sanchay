@@ -1,10 +1,12 @@
 import { AppShell } from "@/components/shell/AppShell";
-import { StubPage } from "@/components/shell/StubPage";
+import { Policy } from "@/screens/sanchay/Policy";
+import { getPolicy } from "@/lib/api";
 
-export default function Page() {
+export default async function PolicyPage() {
+  const data = await getPolicy();
   return (
     <AppShell>
-      <StubPage title="Stock policy" />
+      <Policy data={data} />
     </AppShell>
   );
 }

@@ -32,6 +32,8 @@ def test_accuracy_has_series_and_both_methods(seeded_run):
     assert body["pairs_scored"] > 0
     assert 0.0 <= body["sanchay_accuracy_pct"] <= 100.0
     assert 0.0 <= body["aac_accuracy_pct"] <= 100.0
+    assert isinstance(body["bias_pct"], float)
+    assert body["low_confidence_count"] >= 0
     assert len(body["series"]) > 0
     for point in body["series"]:
         assert 0.0 <= point["sanchay_accuracy_pct"] <= 100.0
@@ -46,6 +48,14 @@ def test_accuracy_largest_misses_are_sorted_descending(seeded_run):
 
 def test_accuracy_by_pattern_covers_present_patterns(seeded_run):
     res = client.get("/sanchay/accuracy")
-    patterns = {p["pattern"] for p in res.json()["by_pattern"]}
+    by_pattern = res.json()["by_pattern"]
+    patterns = {p["pattern"] for p in by_pattern}
     assert patterns
     assert patterns <= {"Steady", "Seasonal", "Lumpy", "New"}
+    for row in by_pattern:
+        assert row["pairs_scored"] > 0
+        # aac_accuracy_pct isn't floored at 0 (same `backtest_accuracy` used
+        # everywhere else in this file - a small, low-volume pattern slice
+        # can go negative when the AAC baseline is far worse than actual;
+        # pre-existing, not introduced by this field)
+        assert row["aac_accuracy_pct"] <= 100.0

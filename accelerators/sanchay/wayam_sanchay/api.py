@@ -488,14 +488,21 @@ def get_items(
         # fetch them for the page_size rows actually being returned,
         # not all 2,840 pairs (this endpoint must answer in < 300ms
         # even after a full run - S6.20).
-        needle = q.replace(" ", "").lower() if q else None
+        # PL numbers are matched with spaces stripped from both sides (so
+        # "30102217" finds "3010 2217"); the description is a normal,
+        # space-sensitive text search - stripping spaces from a multi-word
+        # query like "wear plate" would turn it into "wearplate", which
+        # never matches "Wear plate" (fixed: these were wrongly sharing
+        # one stripped needle).
+        needle_pl = q.replace(" ", "").lower() if q else None
+        needle_text = q.lower() if q else None
         candidates = []
         for row in policy_rows:
             pl, dep = row["pl_number"], row["depot_code"]
             item = items_by_pl.get(pl, {})
             item_depot = item_depot_rows.get((pl, dep), {})
 
-            if needle and needle not in pl.replace(" ", "").lower() and needle not in item.get("description", "").lower():
+            if needle_pl and needle_pl not in pl.replace(" ", "").lower() and needle_text not in item.get("description", "").lower():
                 continue
             if depot and dep != depot:
                 continue
@@ -870,6 +877,10 @@ def get_accuracy(weeks: int = 12) -> AccuracyOut:
         rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_backtest ORDER BY month")]
         items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
         pattern_by_key = {(r["pl_number"], r["depot_code"]): r["pattern"] for r in conn.execute("SELECT pl_number, depot_code, pattern FROM sanchay_item_depot")}
+        confidence_by_key = {
+            (r["pl_number"], r["depot_code"]): r["confidence_band"]
+            for r in conn.execute("SELECT pl_number, depot_code, MIN(month) AS month, confidence_band FROM sanchay_forecast GROUP BY pl_number, depot_code")
+        }
     finally:
         conn.close()
 
@@ -877,7 +888,11 @@ def get_accuracy(weeks: int = 12) -> AccuracyOut:
     recent_months = set(months_present[-weeks:]) if weeks > 0 else set(months_present)
     rows = [r for r in rows if r["month"] in recent_months]
 
-    pairs_scored = len({(r["pl_number"], r["depot_code"]) for r in rows})
+    scored_pairs = {(r["pl_number"], r["depot_code"]) for r in rows}
+    pairs_scored = len(scored_pairs)
+    low_confidence_count = sum(1 for key in scored_pairs if confidence_by_key.get(key) == "Low")
+    total_actual = sum(r["actual"] for r in rows)
+    bias_pct = (sum(r["forecast"] - r["actual"] for r in rows) / total_actual * 100) if total_actual else 0.0
     sanchay_acc = backtest_accuracy([r["actual"] for r in rows], [r["forecast"] for r in rows]) * 100 if rows else 0.0
     aac_acc = backtest_accuracy([r["actual"] for r in rows], [r["aac_baseline"] for r in rows]) * 100 if rows else 0.0
 
@@ -908,12 +923,18 @@ def get_accuracy(weeks: int = 12) -> AccuracyOut:
         pattern = pattern_by_key.get((r["pl_number"], r["depot_code"]), "")
         by_pattern_rows.setdefault(pattern, []).append(r)
     by_pattern = [
-        PatternAccuracy(pattern=p, accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["forecast"] for r in g]) * 100)
+        PatternAccuracy(
+            pattern=p,
+            pairs_scored=len({(r["pl_number"], r["depot_code"]) for r in g}),
+            accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["forecast"] for r in g]) * 100,
+            aac_accuracy_pct=backtest_accuracy([r["actual"] for r in g], [r["aac_baseline"] for r in g]) * 100,
+        )
         for p, g in sorted(by_pattern_rows.items())
     ]
 
     return AccuracyOut(
         weeks=weeks, sanchay_accuracy_pct=sanchay_acc, aac_accuracy_pct=aac_acc, pairs_scored=pairs_scored,
+        bias_pct=bias_pct, low_confidence_count=low_confidence_count,
         series=series, largest_misses=misses[:10], by_pattern=by_pattern,
     )
 
