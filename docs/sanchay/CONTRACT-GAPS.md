@@ -201,3 +201,14 @@ add /tmp/sanchay-verify ...`), never in the main repo while screenshots
 or e2e runs are in progress - if backend code needs a live retest,
 restart the dev server and hit it with `curl`/Playwright instead of
 `pytest`.
+
+## "Previous runs" table has no exceptions count (ref/07)
+
+`ref/07`'s "Previous runs" table has a DATE / DURATION / EXCEPTIONS /
+STATUS column set; `CoreRun` (core/, `GET /runs`) only carries
+`id, kind, status, started_at, ended_at, params` - no exception count
+per historical run. Computing one retroactively means re-running
+exception detection against that run's `as_of` snapshot, which core/
+doesn't store a pointer to per run today. Logged rather than faked;
+the frontend table (Stage 09 P9) keeps DATE / DURATION / STATUS only
+until core/ gains a real per-run exception count.

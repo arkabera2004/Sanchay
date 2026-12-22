@@ -1,4 +1,6 @@
 import type { CoreRun, NodeRun } from "@/lib/api";
+import { formatShortDate } from "@/lib/format";
+import { formatDecisionTime } from "@/lib/time";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
@@ -79,7 +81,7 @@ export function WeeklyRun({
           </div>
           <p className="text-body mt-1">
             {latestRun
-              ? `Started ${new Date(latestRun.started_at).toLocaleString()}${latestRun.ended_at ? ` - finished ${new Date(latestRun.ended_at).toLocaleTimeString()}` : ""}`
+              ? `Started ${formatDecisionTime(latestRun.started_at)}${latestRun.ended_at ? `, finished ${formatDecisionTime(latestRun.ended_at)}` : ""}`
               : "No run yet."}
           </p>
         </div>
@@ -165,7 +167,7 @@ export function WeeklyRun({
               <tbody>
                 {previousRuns.map((r) => (
                   <tr key={r.id} className="border-t border-line">
-                    <td className="py-2">{new Date(r.started_at).toLocaleDateString()}</td>
+                    <td className="py-2">{formatShortDate(r.started_at)}</td>
                     <td className="py-2">{duration(r.started_at, r.ended_at) ?? "-"}</td>
                     <td className="py-2">
                       <Chip tone={STATUS_TONE[r.status] ?? "neutral"}>{r.status}</Chip>
