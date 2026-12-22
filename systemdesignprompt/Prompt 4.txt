@@ -1,0 +1,1665 @@
+I want you to update the existing **Next.js + TypeScript + Tailwind CSS** application to use the design system shown in the attached reference images.
+
+This task is specifically about:
+
+1. Color architecture
+2. Semantic color tokens
+3. Typography
+4. Type scale
+5. Updating the existing AppShell + Sidebar to use these systems
+
+Do **NOT** redesign the layout.
+
+Do **NOT** add dashboard components.
+
+Treat the attached design-system screenshots as the source of truth.
+
+---
+
+# DESIGN SYSTEM ARCHITECTURE
+
+The system uses a strict **2-tier token architecture**:
+
+```text
+REFERENCE TOKENS
+        ↓
+SEMANTIC TOKENS
+        ↓
+COMPONENTS
+```
+
+Reference tokens describe raw values.
+
+Semantic tokens describe intent.
+
+Components should consume semantic tokens.
+
+For example:
+
+```text
+gray.950
+    ↓
+surface.page-background
+    ↓
+bg-page
+    ↓
+<AppShell />
+```
+
+Do not let components directly depend on raw palette colors unless absolutely necessary.
+
+---
+
+# PART I — REFERENCE COLOR TOKENS
+
+Create a complete reference palette.
+
+The reference system contains:
+
+```text
+Red
+Purple
+Blue
+Cyan
+Teal
+Green
+Yellow
+Amber
+Orange
+Deep Orange
+Gray
+```
+
+Colored palettes use:
+
+```text
+50
+100
+200
+300
+400
+500
+600
+700
+800
+900
+950
+```
+
+Gray is more granular and should include:
+
+```text
+50
+100
+200
+300
+400
+500
+550
+600
+650
+700
+750
+800
+825
+850
+900
+950
+```
+
+---
+
+# Reference Palette
+
+Use the following as our canonical starting palette.
+
+## Gray
+
+```css
+--ref-gray-50:  #FAFAFA;
+--ref-gray-100: #F2F2F2;
+--ref-gray-200: #E5E5E5;
+--ref-gray-300: #D4D4D4;
+--ref-gray-400: #AFAFAF;
+--ref-gray-500: #8A8A8A;
+
+--ref-gray-550: #737373;
+--ref-gray-600: #626262;
+--ref-gray-650: #525252;
+--ref-gray-700: #464646;
+--ref-gray-750: #3B3B3B;
+--ref-gray-800: #323232;
+--ref-gray-825: #2A2A2A;
+--ref-gray-850: #232323;
+--ref-gray-900: #191919;
+--ref-gray-950: #101010;
+```
+
+Also define:
+
+```css
+--ref-white: #FFFFFF;
+--ref-black: #000000;
+```
+
+The product is dark-mode-first and should use `#000000` for the deepest page-level background.
+
+---
+
+# Red
+
+```css
+--ref-red-50:  #FFF1F2;
+--ref-red-100: #FFE0E2;
+--ref-red-200: #FFC2C5;
+--ref-red-300: #FF969B;
+--ref-red-400: #FF646B;
+--ref-red-500: #FF4149;
+--ref-red-600: #E9343C;
+--ref-red-700: #C62830;
+--ref-red-800: #A62329;
+--ref-red-900: #891F24;
+--ref-red-950: #4B0D10;
+```
+
+---
+
+# Purple
+
+```css
+--ref-purple-50:  #F8F0FF;
+--ref-purple-100: #EEDBFF;
+--ref-purple-200: #DCB8F5;
+--ref-purple-300: #CA8DEB;
+--ref-purple-400: #B65BD8;
+--ref-purple-500: #9F35BE;
+--ref-purple-600: #862AA3;
+--ref-purple-700: #6F2589;
+--ref-purple-800: #5B2170;
+--ref-purple-900: #481B59;
+--ref-purple-950: #2B0E36;
+```
+
+---
+
+# Blue
+
+```css
+--ref-blue-50:  #EEF8FF;
+--ref-blue-100: #D8EFFF;
+--ref-blue-200: #B7E1FA;
+--ref-blue-300: #88CEF4;
+--ref-blue-400: #55B4EB;
+--ref-blue-500: #2C96DB;
+--ref-blue-600: #2179BE;
+--ref-blue-700: #1E61A0;
+--ref-blue-800: #1C5083;
+--ref-blue-900: #19436D;
+--ref-blue-950: #0E2948;
+```
+
+---
+
+# Cyan
+
+```css
+--ref-cyan-50:  #ECFCFF;
+--ref-cyan-100: #D0F7FC;
+--ref-cyan-200: #A7EEF6;
+--ref-cyan-300: #70E0EC;
+--ref-cyan-400: #39CADC;
+--ref-cyan-500: #17AEC4;
+--ref-cyan-600: #138DA3;
+--ref-cyan-700: #157287;
+--ref-cyan-800: #175C6D;
+--ref-cyan-900: #164C5B;
+--ref-cyan-950: #082F3A;
+```
+
+---
+
+# Teal
+
+```css
+--ref-teal-50:  #ECFDFB;
+--ref-teal-100: #D0F8F3;
+--ref-teal-200: #A5EDE5;
+--ref-teal-300: #71DDD2;
+--ref-teal-400: #43C7BC;
+--ref-teal-500: #25AAA0;
+--ref-teal-600: #208A84;
+--ref-teal-700: #1F706C;
+--ref-teal-800: #205A58;
+--ref-teal-900: #1E4A49;
+--ref-teal-950: #0D2D2D;
+```
+
+---
+
+# Green
+
+```css
+--ref-green-50:  #EFFBF3;
+--ref-green-100: #DCF5E5;
+--ref-green-200: #BCEACB;
+--ref-green-300: #8ED8A9;
+--ref-green-400: #62C487;
+--ref-green-500: #3FAE69;
+--ref-green-600: #318C54;
+--ref-green-700: #2B7046;
+--ref-green-800: #275A3B;
+--ref-green-900: #224A32;
+--ref-green-950: #10291B;
+```
+
+---
+
+# Yellow
+
+```css
+--ref-yellow-50:  #FFFCEB;
+--ref-yellow-100: #FFF7C6;
+--ref-yellow-200: #FFED88;
+--ref-yellow-300: #FFDF4D;
+--ref-yellow-400: #FFD22D;
+--ref-yellow-500: #F7BC0B;
+--ref-yellow-600: #D99506;
+--ref-yellow-700: #AD6B08;
+--ref-yellow-800: #8E530D;
+--ref-yellow-900: #764411;
+--ref-yellow-950: #442304;
+```
+
+---
+
+# Amber
+
+```css
+--ref-amber-50:  #FFF9EB;
+--ref-amber-100: #FFEDBD;
+--ref-amber-200: #FFDD82;
+--ref-amber-300: #FFC94D;
+--ref-amber-400: #FFB72A;
+--ref-amber-500: #F59A0B;
+--ref-amber-600: #D57806;
+--ref-amber-700: #AC550A;
+--ref-amber-800: #8A430F;
+--ref-amber-900: #713810;
+--ref-amber-950: #421C05;
+```
+
+---
+
+# Orange
+
+```css
+--ref-orange-50:  #FFF6ED;
+--ref-orange-100: #FFE8CE;
+--ref-orange-200: #FFD09E;
+--ref-orange-300: #FFB365;
+--ref-orange-400: #FF963D;
+--ref-orange-500: #FF7B1C;
+--ref-orange-600: #E95D0F;
+--ref-orange-700: #C1460F;
+--ref-orange-800: #9A3814;
+--ref-orange-900: #7C3014;
+--ref-orange-950: #431507;
+```
+
+---
+
+# Deep Orange
+
+```css
+--ref-deep-orange-50:  #FFF2EF;
+--ref-deep-orange-100: #FFDDD5;
+--ref-deep-orange-200: #FFB8A7;
+--ref-deep-orange-300: #FF8F74;
+--ref-deep-orange-400: #FF6948;
+--ref-deep-orange-500: #FF4C28;
+--ref-deep-orange-600: #ED3516;
+--ref-deep-orange-700: #C72911;
+--ref-deep-orange-800: #A12413;
+--ref-deep-orange-900: #841F14;
+--ref-deep-orange-950: #480D07;
+```
+
+---
+
+# IMPORTANT COLOR RULE
+
+These reference colors should NOT normally appear directly inside components.
+
+Bad:
+
+```tsx
+<div className="bg-gray-950 text-gray-50" />
+```
+
+Preferred:
+
+```tsx
+<div className="bg-page text-primary" />
+```
+
+---
+
+# PART II — SEMANTIC TOKENS
+
+Follow the semantic architecture shown in the supplied reference.
+
+The primary semantic objects are:
+
+```text
+text
+icon
+stroke
+surface
+action-surface
+feedback
+```
+
+Token naming should communicate:
+
+```text
+Object → Role → Element → State
+```
+
+where relevant.
+
+---
+
+# 1. TEXT
+
+Define:
+
+```text
+text.primary
+text.secondary
+text.tertiary
+text.quaternary
+text.on-color
+```
+
+For dark mode:
+
+```css
+--text-primary: var(--ref-gray-50);
+--text-secondary: var(--ref-gray-300);
+--text-tertiary: var(--ref-gray-500);
+--text-quaternary: var(--ref-gray-600);
+--text-on-color: var(--ref-black);
+```
+
+Usage:
+
+### Primary
+
+Major headings, important content, selected values.
+
+### Secondary
+
+Body text, table labels, standard navigation.
+
+### Tertiary
+
+Supporting content, timestamps, metadata.
+
+### Quaternary
+
+De-emphasized labels and disabled-looking metadata.
+
+### On-color
+
+Text/icons appearing over light or colored high-contrast surfaces.
+
+---
+
+# 2. ICON
+
+Create the same hierarchy:
+
+```css
+--icon-primary: var(--ref-gray-50);
+--icon-secondary: var(--ref-gray-300);
+--icon-tertiary: var(--ref-gray-500);
+--icon-quaternary: var(--ref-gray-600);
+--icon-on-color: var(--ref-black);
+```
+
+Do not automatically make every icon white.
+
+---
+
+# 3. STROKE
+
+The design uses extremely restrained borders.
+
+Create:
+
+```text
+stroke.default
+stroke.active
+stroke.muted
+stroke.disabled
+stroke.on-color
+```
+
+Use:
+
+```css
+--stroke-default: rgba(255,255,255,0.14);
+--stroke-active: rgba(255,255,255,0.24);
+--stroke-muted: rgba(255,255,255,0.08);
+--stroke-disabled: rgba(255,255,255,0.04);
+
+--stroke-on-color: rgba(0,0,0,0.18);
+```
+
+Do not turn the UI into outlined cards.
+
+Most surfaces should use `stroke-muted` or `stroke-default`.
+
+---
+
+# 4. SURFACE
+
+This is one of the most important sections.
+
+Follow the surface hierarchy shown in the reference.
+
+Define:
+
+```text
+surface.page-background
+surface.container
+surface.raised
+surface.raised-x2
+surface.action
+surface.scroll-bar
+```
+
+Dark mode mapping:
+
+```css
+--surface-page-background: var(--ref-black);
+
+--surface-container: var(--ref-gray-950);
+
+--surface-raised: var(--ref-gray-900);
+
+--surface-raised-x2: var(--ref-gray-850);
+
+--surface-action: var(--ref-gray-900);
+
+--surface-scroll-bar: var(--ref-gray-750);
+```
+
+The intended hierarchy is:
+
+```text
+BLACK
+page
+
+↓ very subtle elevation
+
+#101010
+container
+
+↓
+
+#191919
+raised
+
+↓
+
+#232323
+raised-x2
+```
+
+Do NOT create huge contrast between surfaces.
+
+This product should feel as though the entire interface is carved out of several extremely close dark-gray layers.
+
+---
+
+# 5. ACTION SURFACE
+
+Create:
+
+```text
+action-surface.primary
+action-surface.secondary
+action-surface.tertiary
+```
+
+with states:
+
+```text
+default
+hover
+focused
+disabled
+```
+
+Use semantic variables such as:
+
+```css
+--action-primary-default: var(--ref-gray-50);
+--action-primary-hover: var(--ref-gray-200);
+--action-primary-focused: var(--ref-white);
+--action-primary-disabled: var(--ref-gray-700);
+
+--action-primary-content: var(--ref-black);
+```
+
+Secondary:
+
+```css
+--action-secondary-default: var(--ref-gray-850);
+--action-secondary-hover: var(--ref-gray-800);
+--action-secondary-focused: var(--ref-gray-750);
+--action-secondary-disabled: var(--ref-gray-950);
+```
+
+Tertiary should mostly be transparent:
+
+```css
+--action-tertiary-default: transparent;
+--action-tertiary-hover: rgba(255,255,255,0.06);
+--action-tertiary-focused: rgba(255,255,255,0.10);
+--action-tertiary-disabled: transparent;
+```
+
+Do not use blue for the normal primary action.
+
+The core interface remains monochromatic.
+
+---
+
+# 6. FEEDBACK
+
+Follow the supplied hierarchy:
+
+```text
+feedback
+ ├ success
+ ├ info
+ ├ neutral
+ ├ warning
+ └ error
+```
+
+Each feedback category should support:
+
+```text
+content
+icon
+stroke
+background
+```
+
+and where appropriate:
+
+```text
+default
+hover
+focused
+disabled
+```
+
+---
+
+## Success
+
+```css
+--feedback-success-content: var(--ref-green-300);
+--feedback-success-icon: var(--ref-green-400);
+--feedback-success-stroke: var(--ref-green-700);
+--feedback-success-background: rgba(63,174,105,0.12);
+```
+
+## Info
+
+```css
+--feedback-info-content: var(--ref-blue-300);
+--feedback-info-icon: var(--ref-blue-400);
+--feedback-info-stroke: var(--ref-blue-700);
+--feedback-info-background: rgba(44,150,219,0.12);
+```
+
+## Neutral
+
+```css
+--feedback-neutral-content: var(--ref-gray-300);
+--feedback-neutral-icon: var(--ref-gray-400);
+--feedback-neutral-stroke: var(--ref-gray-650);
+--feedback-neutral-background: rgba(255,255,255,0.06);
+```
+
+## Warning
+
+For the fleet dashboard, warning should primarily use the orange/amber family.
+
+```css
+--feedback-warning-content: var(--ref-orange-300);
+--feedback-warning-icon: var(--ref-orange-400);
+--feedback-warning-stroke: var(--ref-orange-700);
+--feedback-warning-background: rgba(255,123,28,0.12);
+```
+
+## Error / Critical
+
+```css
+--feedback-error-content: var(--ref-red-300);
+--feedback-error-icon: var(--ref-red-400);
+--feedback-error-stroke: var(--ref-red-700);
+--feedback-error-background: rgba(255,65,73,0.12);
+```
+
+The colors should communicate state without dominating the interface.
+
+---
+
+# PART III — TYPOGRAPHY
+
+The attached reference defines TWO typography families:
+
+```text
+MIC H ROMA
++
+GEIST
+```
+
+They have different responsibilities.
+
+Do not use them interchangeably.
+
+---
+
+# FONT FAMILY 1 — MICHROMA
+
+Use **Michroma** as the display / branded / futuristic typeface.
+
+It provides the distinctive automotive/technology character shown in the reference.
+
+Semantic family token:
+
+```css
+--font-display: "Michroma", sans-serif;
+```
+
+Use Michroma for:
+
+* page titles where the design calls for strong product personality
+* hero typography
+* large dashboard numbers
+* major telemetry values
+* major KPI values
+* section display headings
+* branded labels
+* occasional navigation/product identity
+* large empty-state or feature numbers
+
+Examples:
+
+```text
+Dashboard
+
+99%
+
+305
+
+SIM-0001
+```
+
+Do NOT use Michroma for:
+
+* body copy
+* long descriptions
+* dense table rows
+* metadata
+* every button
+* every label
+
+It loses effectiveness if used everywhere.
+
+---
+
+# FONT FAMILY 2 — GEIST
+
+Use **Geist** as the functional product UI typeface.
+
+Semantic family token:
+
+```css
+--font-sans: "Geist", sans-serif;
+```
+
+Use Geist for:
+
+* body copy
+* sidebar/UI labels
+* buttons
+* chips
+* table content
+* forms
+* descriptions
+* metadata
+* tooltips
+* status labels
+* breadcrumbs
+* timestamps
+* dense product UI
+
+This should be the DEFAULT interface font.
+
+---
+
+# Typography Philosophy
+
+Think:
+
+```text
+Michroma
+= identity / display / telemetry
+
+Geist
+= usability / interface / information
+```
+
+Do NOT make the complete dashboard Michroma.
+
+The combination of these two fonts is what creates the intended aesthetic.
+
+---
+
+# MICHROMA TYPE SCALE
+
+The design reference uses a roughly 6-level display scale.
+
+Define:
+
+```text
+display-6xl
+display-5xl
+display-4xl
+display-3xl
+display-2xl
+display-xl
+display-lg
+display-base
+```
+
+Recommended implementation:
+
+```css
+--display-6xl-size: 64px;
+--display-6xl-line: 1.05;
+
+--display-5xl-size: 52px;
+--display-5xl-line: 1.08;
+
+--display-4xl-size: 42px;
+--display-4xl-line: 1.1;
+
+--display-3xl-size: 34px;
+--display-3xl-line: 1.12;
+
+--display-2xl-size: 28px;
+--display-2xl-line: 1.15;
+
+--display-xl-size: 22px;
+--display-xl-line: 1.2;
+
+--display-lg-size: 18px;
+--display-lg-line: 1.25;
+
+--display-base-size: 14px;
+--display-base-line: 1.4;
+```
+
+Michroma should generally use:
+
+```text
+font-weight: 400
+```
+
+The typeface itself provides sufficient visual identity.
+
+Avoid fake bold versions.
+
+Use subtle negative letter spacing only for very large text if it improves fidelity.
+
+---
+
+# GEIST TYPE SCALE
+
+Create a complete functional UI hierarchy.
+
+## 5XL
+
+```text
+48px / 52px
+```
+
+Weights:
+
+```text
+700
+600
+500
+```
+
+---
+
+## 4XL
+
+```text
+40px / 44px
+```
+
+Weights:
+
+```text
+700
+600
+500
+```
+
+---
+
+## 3XL
+
+```text
+32px / 38px
+```
+
+Weights:
+
+```text
+700
+500
+400
+```
+
+---
+
+## 2XL
+
+```text
+24px / 30px
+```
+
+Weights:
+
+```text
+700
+500
+400
+```
+
+---
+
+## XL
+
+```text
+20px / 26px
+```
+
+Weights:
+
+```text
+700
+500
+400
+```
+
+---
+
+## LG
+
+```text
+18px / 24px
+```
+
+Weights:
+
+```text
+700
+500
+400
+```
+
+---
+
+## BASE
+
+```text
+16px / 24px
+```
+
+Weights:
+
+```text
+700
+500
+400
+```
+
+---
+
+## SM
+
+```text
+14px / 20px
+```
+
+Weights:
+
+```text
+700
+500
+400
+```
+
+---
+
+## XS
+
+```text
+12px / 16px
+```
+
+Weights:
+
+```text
+700
+500
+400
+```
+
+---
+
+# APPLICATION TYPOGRAPHY TOKENS
+
+Do not force components to choose arbitrary font sizes.
+
+Create semantic type tokens/classes.
+
+For example:
+
+```text
+type.display-page
+type.display-metric
+
+type.heading-lg
+type.heading-md
+type.heading-sm
+
+type.body-lg
+type.body-md
+type.body-sm
+
+type.label-md
+type.label-sm
+
+type.caption
+```
+
+Map them approximately as follows.
+
+---
+
+## Page Display
+
+```text
+font: Michroma
+size: 32–42px
+weight: 400
+line-height: ~1.1
+```
+
+Use for major screen titles when appropriate.
+
+---
+
+## Metric Display XL
+
+```text
+font: Michroma
+size: 52–64px
+weight: 400
+line-height: 1
+font-variant-numeric: tabular-nums
+```
+
+---
+
+## Metric Display
+
+```text
+font: Michroma
+size: 32–42px
+weight: 400
+line-height: 1.05
+font-variant-numeric: tabular-nums
+```
+
+---
+
+## Heading Large
+
+```text
+font: Geist
+size: 24px
+weight: 600
+line-height: 30px
+```
+
+---
+
+## Heading Medium
+
+```text
+font: Geist
+size: 18px
+weight: 600
+line-height: 24px
+```
+
+---
+
+## Heading Small
+
+```text
+font: Geist
+size: 16px
+weight: 600
+line-height: 22px
+```
+
+---
+
+## Body Large
+
+```text
+font: Geist
+size: 16px
+weight: 400
+line-height: 24px
+```
+
+---
+
+## Body Medium
+
+```text
+font: Geist
+size: 14px
+weight: 400
+line-height: 20px
+```
+
+---
+
+## Body Small
+
+```text
+font: Geist
+size: 12px
+weight: 400
+line-height: 16px
+```
+
+---
+
+## Label
+
+```text
+font: Geist
+size: 12–14px
+weight: 500
+```
+
+Use for:
+
+* buttons
+* navigation
+* filters
+* controls
+* table headings
+
+````
+
+---
+
+## Caption
+
+```text
+font: Geist
+size: 11–12px
+weight: 400–500
+line-height: 16px
+````
+
+Use for:
+
+* metadata
+* timestamps
+* telemetry labels
+* secondary helper information
+
+````
+
+---
+
+# LETTER SPACING
+
+Use restrained tracking.
+
+Geist body text:
+
+```css
+letter-spacing: -0.01em;
+````
+
+Geist small labels:
+
+```css
+letter-spacing: 0;
+```
+
+Michroma large display:
+
+```css
+letter-spacing: -0.03em;
+```
+
+Michroma small display:
+
+```css
+letter-spacing: -0.01em;
+```
+
+Do not apply aggressive spacing globally.
+
+---
+
+# NUMBERS
+
+Telemetry and dashboard data are important.
+
+For numeric values use:
+
+```css
+font-variant-numeric: tabular-nums;
+```
+
+where appropriate.
+
+Especially:
+
+* percentages
+* speed
+* voltage
+* temperature
+* timestamps
+* KPI numbers
+* health metrics
+
+---
+
+# FONT LOADING
+
+First inspect how fonts are currently configured.
+
+If Michroma and Geist already exist, reuse them.
+
+If not:
+
+* add Michroma
+* add Geist
+
+Use the cleanest method appropriate for the current Next.js version/project.
+
+Do not substitute a different font without asking me.
+
+Do not load unnecessary font weights.
+
+---
+
+# TAILWIND INTEGRATION
+
+Expose semantic typography and colors through Tailwind.
+
+I want component code to read like:
+
+```tsx
+<h1 className="font-display text-display-page text-primary">
+  Dashboard
+</h1>
+```
+
+and:
+
+```tsx
+<span className="font-sans text-body-sm text-secondary">
+  Last updated 5 minutes ago
+</span>
+```
+
+rather than arbitrary declarations such as:
+
+```tsx
+text-[13px]
+font-[450]
+text-[#afafaf]
+```
+
+Use the architecture appropriate for the Tailwind version already installed.
+
+Do not downgrade Tailwind.
+
+---
+
+# EXPECTED SEMANTIC COLOR UTILITIES
+
+Create equivalents for:
+
+```text
+bg-page
+
+bg-container
+bg-raised
+bg-raised-2
+bg-action
+
+text-primary
+text-secondary
+text-tertiary
+text-quaternary
+text-on-color
+
+text-success
+text-info
+text-warning
+text-error
+
+border-default
+border-active
+border-muted
+border-disabled
+
+icon-primary
+icon-secondary
+icon-tertiary
+icon-quaternary
+```
+
+Use naming consistent with the existing project if it already has a token convention.
+
+---
+
+# APP SHELL MAPPING
+
+Update our current AppShell to use:
+
+```text
+App background
+→ surface.page-background
+
+Main content
+→ surface.page-background or surface.container depending on existing structure
+
+Major separators
+→ stroke.muted
+```
+
+The app background should essentially be black.
+
+Do not lighten the entire application.
+
+---
+
+# SIDEBAR MAPPING
+
+Update the current sidebar using the design system.
+
+## Sidebar container
+
+```text
+surface.container
+```
+
+or the nearest darker appropriate surface.
+
+---
+
+## Sidebar border
+
+```text
+stroke.muted
+```
+
+---
+
+## Inactive button
+
+```text
+surface.action
+```
+
+---
+
+## Inactive icon
+
+```text
+icon.tertiary
+```
+
+---
+
+## Hover
+
+```text
+surface.raised
++
+icon.secondary
+```
+
+---
+
+## Active navigation
+
+The screenshot uses the inverse treatment:
+
+```text
+background:
+action-surface.primary
+
+icon:
+icon.on-color
+```
+
+Meaning approximately:
+
+```text
+light gray circle
++
+black icon
+```
+
+Do not make active navigation blue.
+
+---
+
+# FEEDBACK COLOR USAGE
+
+Our dashboard will later contain:
+
+```text
+Healthy
+Warning
+Critical
+Info
+```
+
+Map these as:
+
+```text
+Healthy
+→ success
+
+Info
+→ info
+
+Warning
+→ warning
+
+Critical
+→ error
+```
+
+Status colors must be semantic.
+
+Do not use:
+
+```tsx
+text-orange-500
+```
+
+Use:
+
+```tsx
+text-warning
+```
+
+or the equivalent semantic utility.
+
+---
+
+# COLOR DISTRIBUTION
+
+The application should visually be approximately:
+
+```text
+85–90%
+black + gray
+
+5–10%
+light neutral typography / controls
+
+<5%
+feedback/status colors
+```
+
+Feedback colors must feel intentional because the surrounding application is almost entirely monochrome.
+
+---
+
+# DO NOT DO THIS
+
+Do not:
+
+* redesign the sidebar
+* alter the current layout
+* add cards
+* add map content
+* add the dashboard table
+* add the incident panel
+* add arbitrary accent colors
+* use blue as the brand color
+* make every surface visibly different
+* add glassmorphism
+* add neon effects
+* add large shadows
+* use Michroma for body text
+* replace Geist with another generic sans-serif
+* use random Tailwind grays instead of our tokens
+* leave repeated hardcoded HEX colors in components
+
+---
+
+# IMPLEMENTATION ARCHITECTURE
+
+Choose the cleanest solution for the existing project.
+
+A reasonable structure could be:
+
+```text
+app/
+  globals.css
+
+styles/
+  tokens.css
+
+components/
+  layout/
+    app-shell.tsx
+    sidebar.tsx
+    sidebar-item.tsx
+```
+
+But preserve the current structure if it is already clean.
+
+Do not create files just for the sake of creating files.
+
+---
+
+# TOKEN NAMING
+
+Internally, organize tokens conceptually like:
+
+```text
+reference.gray.950
+
+semantic.surface.page-background
+
+semantic.text.primary
+
+semantic.feedback.error.content
+```
+
+CSS may use:
+
+```css
+--ref-gray-950
+
+--surface-page-background
+
+--text-primary
+
+--feedback-error-content
+```
+
+This is intentional.
+
+---
+
+# IMPORTANT SEPARATION
+
+The system has three distinct concerns:
+
+```text
+COLOR
+what visual value something has
+
+TYPOGRAPHY
+how information is presented
+
+COMPONENT
+how those tokens are composed
+```
+
+Do not put component-specific colors into the reference layer.
+
+Bad:
+
+```css
+--sidebar-button-gray: #232323;
+```
+
+Good:
+
+```css
+--surface-action: var(--ref-gray-850);
+```
+
+and then:
+
+```tsx
+<SidebarItem className="bg-action" />
+```
+
+---
+
+# FINAL MIGRATION
+
+After implementing the design system:
+
+Search the current frontend for:
+
+```text
+hex colors
+rgb()
+rgba()
+text-gray-*
+bg-gray-*
+border-gray-*
+white/*
+black/*
+arbitrary text sizes
+arbitrary font families
+```
+
+Migrate them where they represent design-system values.
+
+Do NOT blindly modify:
+
+* SVG artwork
+* images
+* map styles
+* third-party widgets
+* deliberate one-off data visualization colors
+
+---
+
+# FINAL VISUAL CHECK
+
+Compare the result with BOTH:
+
+1. the supplied design-system references
+2. the original dashboard reference
+
+Check specifically:
+
+### Color
+
+* page is essentially black
+* sidebar is only slightly elevated from page
+* inactive sidebar controls are restrained
+* active navigation is light gray with dark icon
+* borders are barely visible
+* no unnecessary accent colors
+
+### Typography
+
+* Geist dominates functional UI
+* Michroma provides the futuristic display character
+* small interface text remains very readable
+* no Michroma body paragraphs
+* numbers use tabular figures where appropriate
+
+### Architecture
+
+* reference tokens contain raw values
+* semantic tokens contain intent
+* React components consume semantic values
+* there are no repeated one-off colors in our current shell
+
+---
+
+# CURRENT SCOPE
+
+For this task ONLY update:
+
+```text
+design tokens
+font setup
+global typography
+AppShell
+Sidebar
+SidebarItem
+```
+
+Do NOT implement anything else.
+
+When finished, tell me:
+
+1. which token files were created/modified
+2. how Michroma was loaded
+3. how Geist was loaded
+4. which semantic color groups now exist
+5. which semantic typography styles now exist
+6. which hardcoded values remain and why
