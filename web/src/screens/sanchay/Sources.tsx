@@ -8,7 +8,7 @@ export function Sources({ data }: { data: SourcesOut }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Data sources</h1>
+          <h1 className="ts-title">Data sources</h1>
           <p className="text-body mt-1">Sanchay reads nightly extracts. It never touches the live transaction tables and writes nothing back in phase 1.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -21,11 +21,11 @@ export function Sources({ data }: { data: SourcesOut }) {
         {data.sources.map((s) => (
           <div key={s.key} className="card p-4 flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[13px]">{s.name}</span>
+              <span className="font-semibold ts-body">{s.name}</span>
               <Chip tone={s.connected ? "pass" : "fail"}>{s.connected ? "Connected" : "Not connected"}</Chip>
             </div>
-            <p className="text-[12px] text-muted">{s.description}</p>
-            <dl className="flex flex-col gap-1 text-[13px] mt-1">
+            <p className="ts-small text-muted">{s.description}</p>
+            <dl className="flex flex-col gap-1 ts-body mt-1">
               <div className="flex justify-between">
                 <dt className="text-muted">Last extract</dt>
                 <dd>{s.last_extract ?? "Never"}</dd>
@@ -45,16 +45,16 @@ export function Sources({ data }: { data: SourcesOut }) {
       </div>
 
       <div>
-        <h2 className="text-[15px] font-semibold mb-3">Linked tools</h2>
+        <h2 className="ts-section font-semibold mb-3">Linked tools</h2>
         <div className="grid grid-cols-3 gap-4">
           {data.linked_tools.map((t) => (
             <div key={t.name} className="card p-4 flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-[13px]">{t.name}</span>
+                  <span className="font-semibold ts-body">{t.name}</span>
                   <Chip tone="violet">{t.linked ? "Linked" : "Not linked"}</Chip>
                 </div>
-                <p className="text-[12px] text-muted mt-1">{t.description}</p>
+                <p className="ts-small text-muted mt-1">{t.description}</p>
               </div>
             </div>
           ))}
@@ -62,10 +62,10 @@ export function Sources({ data }: { data: SourcesOut }) {
       </div>
 
       <div className="card p-5">
-        <h2 className="text-[15px] font-semibold mb-3">Extract history</h2>
-        <table className="w-full text-[13px]">
+        <h2 className="ts-section font-semibold mb-3">Extract history</h2>
+        <table className="w-full ts-body">
           <thead>
-            <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+            <tr className="ts-table-header text-muted text-left">
               <th className="py-2 px-2 font-semibold">Time</th>
               <th className="py-2 px-2 font-semibold">Source</th>
               <th className="py-2 px-2 font-semibold text-right">Rows</th>

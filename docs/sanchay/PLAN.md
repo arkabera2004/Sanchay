@@ -177,11 +177,11 @@ and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
 - [x] P0.4 Open PR `sanchay/stage-09-p0` -> `sanchay/stage-09-final`, merge (PR #21)
 
 ### P1 — Design-system foundation (light), targets R-SD-03.*/03.02, R-HO-02.01/02.02, R-SD-general.*
-- [ ] P1.1 Tier 1 reference tokens (raw palette, type scale, spacing/radius scale) as a single source file
-- [ ] P1.2 Tier 2 semantic tokens mapped from Board 2's exact values (ink/body/muted/line/surface/action/pass/fail/amber/violet; title 30/34 600 -0.02em.. table header 11/14 600 uppercase +0.04em; sidebar 232px/top bar 48px/padding 28 40 32 40; card radius 12; chip radius 999)
-- [ ] P1.3 Expose Tier 2 as Tailwind theme extensions / semantic utility classes
-- [ ] P1.4 Migrate every Sanchay component/screen off any inline hex or arbitrary Tailwind value
-- [ ] P1.5 Grep audit: no raw hex/arbitrary values left in `web/src/screens/sanchay` or its components (R-SD-general.01 done-condition)
+- [x] P1.1 Tier 1 reference tokens (raw palette) as `--ref-*` vars in `web/src/app/globals.css`; type scale as `ts-*` utilities; existing spacing/radius constants (sidebar 232px/topbar 48px/card radius 12/chip radius 999) kept as-is, already correct
+- [x] P1.2 Tier 2 semantic tokens (`--color-*`) now derive from Tier 1; type scale named per role (title/section/body/small/table-header) matching Board 2's values
+- [x] P1.3 Tier 2 exposed as Tailwind v4 `@theme` vars (auto-generates `bg-*`/`text-*` utilities) and `@utility ts-*` classes
+- [x] P1.4 Migrated all 33 Sanchay screens/components off arbitrary `text-[Npx]`/`leading-[Npx]`/`tracking-[]` values (commit f34dea1)
+- [x] P1.5 Grep audit clean: zero hex colors, zero arbitrary type-scale brackets under `web/src/` excl. `command-center/`; `tabular-nums` applied globally
 - [ ] P1.6 PR `sanchay/stage-09-p1` -> `sanchay/stage-09-final`
 
 ### P2 — Icons, logo, brand, targets R-SD-05.*, R-UI-00.01

@@ -21,7 +21,7 @@ export function SearchBox() {
     <input
       ref={ref}
       placeholder="Search PL number or item (press /)"
-      className="w-72 h-7 px-2 rounded-md border border-line text-[12px] focus:outline-none focus-visible:ring-2 focus-visible:ring-action/30"
+      className="w-72 h-7 px-2 rounded-md border border-line ts-small focus:outline-none focus-visible:ring-2 focus-visible:ring-action/30"
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           const q = (e.target as HTMLInputElement).value;

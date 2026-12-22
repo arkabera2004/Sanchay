@@ -12,7 +12,7 @@ export function CoverBar({ days, max = 120 }: { days: number | null; max?: numbe
   // nothing due) - cover is undefined, not zero, so render it plainly
   // rather than dividing by a zero daily rate.
   if (days == null) {
-    return <span className="text-[12px] text-muted w-28 inline-block">No forecast</span>;
+    return <span className="ts-small text-muted w-28 inline-block">No forecast</span>;
   }
   const tone = coverTone(days);
   const pct = Math.min(100, (days / max) * 100);
@@ -21,7 +21,7 @@ export function CoverBar({ days, max = 120 }: { days: number | null; max?: numbe
       <div className="flex-1 h-1.5 rounded-full bg-surface-2 overflow-hidden">
         <div className={`h-full rounded-full ${TONE_BG[tone]}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className={`text-[12px] w-9 text-right ${TONE_TEXT[tone]}`}>{days.toFixed(0)}d</span>
+      <span className={`ts-small w-9 text-right ${TONE_TEXT[tone]}`}>{days.toFixed(0)}d</span>
     </div>
   );
 }

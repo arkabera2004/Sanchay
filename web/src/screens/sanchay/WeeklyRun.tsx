@@ -65,7 +65,7 @@ export function WeeklyRun({
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Weekly run</h1>
+            <h1 className="ts-title">Weekly run</h1>
             {latestRun ? <Chip tone={STATUS_TONE[latestRun.status] ?? "neutral"}><span className="capitalize">{latestRun.status}</span></Chip> : null}
           </div>
           <p className="text-body mt-1">
@@ -84,12 +84,12 @@ export function WeeklyRun({
           const waiting = !row && hasAnyRow && latestRun?.status === "paused";
           return (
             <div key={s.key} className="card p-3 flex flex-col gap-1">
-              <span className="font-semibold text-[13px]">{s.label}</span>
+              <span className="font-semibold ts-body">{s.label}</span>
               {row ? (
                 <>
                   <Chip tone={STATUS_TONE[row.status] ?? "neutral"}>{row.status}</Chip>
-                  <span className="text-[11px] text-muted">{duration(row.started_at, row.ended_at) ?? ""}</span>
-                  <span className="text-[11px] text-muted">
+                  <span className="ts-table-header text-muted">{duration(row.started_at, row.ended_at) ?? ""}</span>
+                  <span className="ts-table-header text-muted">
                     {Object.entries(row.counts)
                       .slice(0, 1)
                       .map(([k, v]) => `${v} ${k}`)
@@ -99,7 +99,7 @@ export function WeeklyRun({
               ) : waiting ? (
                 <Chip tone="amber">Waiting for you</Chip>
               ) : (
-                <span className="text-[11px] text-muted">Not started</span>
+                <span className="ts-table-header text-muted">Not started</span>
               )}
             </div>
           );
@@ -108,11 +108,11 @@ export function WeeklyRun({
 
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="card p-5">
-          <h2 className="text-[15px] font-semibold mb-3">Live log</h2>
+          <h2 className="ts-section font-semibold mb-3">Live log</h2>
           <div className="flex flex-col divide-y divide-line">
             {[...steps].reverse().map((s) => (
-              <div key={s.id} className="py-2 flex items-center gap-3 text-[13px]">
-                <span className="text-muted text-[12px] w-16 shrink-0">{s.started_at.slice(11, 16)}</span>
+              <div key={s.id} className="py-2 flex items-center gap-3 ts-body">
+                <span className="text-muted ts-small w-16 shrink-0">{s.started_at.slice(11, 16)}</span>
                 <span
                   className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                     s.status === "failed" ? "bg-fail" : s.status === "done" ? "bg-pass" : "bg-muted"
@@ -123,14 +123,14 @@ export function WeeklyRun({
                 </span>
               </div>
             ))}
-            {steps.length === 0 ? <p className="text-muted text-[13px] py-2">No steps recorded yet.</p> : null}
+            {steps.length === 0 ? <p className="text-muted ts-body py-2">No steps recorded yet.</p> : null}
           </div>
         </div>
 
         <div className="flex flex-col gap-4">
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">This run so far</h2>
-            <dl className="flex flex-col gap-2 text-[13px]">
+            <h2 className="ts-section font-semibold mb-3">This run so far</h2>
+            <dl className="flex flex-col gap-2 ts-body">
               {totals.map(([k, v], i) => (
                 <div key={i} className="flex justify-between">
                   <dt className="text-muted">{k}</dt>
@@ -141,10 +141,10 @@ export function WeeklyRun({
           </div>
 
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Previous runs</h2>
-            <table className="w-full text-[13px]">
+            <h2 className="ts-section font-semibold mb-3">Previous runs</h2>
+            <table className="w-full ts-body">
               <thead>
-                <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+                <tr className="ts-table-header text-muted text-left">
                   <th className="py-2 font-semibold">Date</th>
                   <th className="py-2 font-semibold">Duration</th>
                   <th className="py-2 font-semibold">Status</th>

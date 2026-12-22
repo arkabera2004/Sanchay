@@ -1,25 +1,49 @@
 @import "tailwindcss";
 
+/* Tier 1: raw reference palette, as sampled from ref/ and developerhandoff Board 2. Never used directly in components. */
+:root {
+  --ref-gray-900: #16181d;
+  --ref-gray-600: #5e6370;
+  --ref-gray-500: #7a7f8c;
+  --ref-gray-200: #e8e8ec;
+  --ref-gray-300: #d9d9e0;
+  --ref-gray-100: #f7f7f8;
+  --ref-gray-150: #efeff2;
+
+  --ref-orange-700: #c9480a;
+  --ref-orange-100: #fff0e6;
+
+  --ref-green-600: #16a06a;
+  --ref-green-100: #e7f6ef;
+  --ref-red-500: #e5484d;
+  --ref-red-100: #fdecec;
+  --ref-amber-800: #b87400;
+  --ref-amber-100: #fff4dc;
+  --ref-violet-500: #7c5cff;
+  --ref-violet-100: #f1edff;
+}
+
+/* Tier 2: semantic tokens, built from tier 1. Components use these only. */
 @theme {
-  --color-ink: #16181d;
-  --color-body: #5e6370;
-  --color-muted: #7a7f8c;
-  --color-line: #e8e8ec;
-  --color-line-strong: #d9d9e0;
-  --color-surface: #f7f7f8;
-  --color-surface-2: #efeff2;
+  --color-ink: var(--ref-gray-900);
+  --color-body: var(--ref-gray-600);
+  --color-muted: var(--ref-gray-500);
+  --color-line: var(--ref-gray-200);
+  --color-line-strong: var(--ref-gray-300);
+  --color-surface: var(--ref-gray-100);
+  --color-surface-2: var(--ref-gray-150);
 
-  --color-action: #c9480a;
-  --color-action-bg: #fff0e6;
+  --color-action: var(--ref-orange-700);
+  --color-action-bg: var(--ref-orange-100);
 
-  --color-pass: #16a06a;
-  --color-pass-bg: #e7f6ef;
-  --color-fail: #e5484d;
-  --color-fail-bg: #fdecec;
-  --color-amber: #b87400;
-  --color-amber-bg: #fff4dc;
-  --color-violet: #7c5cff;
-  --color-violet-bg: #f1edff;
+  --color-pass: var(--ref-green-600);
+  --color-pass-bg: var(--ref-green-100);
+  --color-fail: var(--ref-red-500);
+  --color-fail-bg: var(--ref-red-100);
+  --color-amber: var(--ref-amber-800);
+  --color-amber-bg: var(--ref-amber-100);
+  --color-violet: var(--ref-violet-500);
+  --color-violet-bg: var(--ref-violet-100);
 
   --font-sans: var(--font-inter-tight);
 }
@@ -37,6 +61,7 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-size: 13px;
   line-height: 18px;
+  font-variant-numeric: tabular-nums;
 }
 
 .btn-primary {
@@ -80,4 +105,36 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-action);
   outline-offset: 2px;
+}
+
+/* R-SD type scale: Inter Tight, 5 semantic levels (title/section/body/small/table-header) */
+@utility ts-title {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@utility ts-section {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+@utility ts-body {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@utility ts-small {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@utility ts-table-header {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }

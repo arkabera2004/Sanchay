@@ -22,12 +22,12 @@ export function ProposalsList({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Proposals</h1>
+      <h1 className="ts-title">Proposals</h1>
       <SegmentedTabs tabs={tabs} active={status} hrefFor={(key) => `/proposals?status=${key}`} />
       <div className="card overflow-hidden">
-        <table className="w-full text-[13px]">
+        <table className="w-full ts-body">
           <thead>
-            <tr className="bg-surface text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+            <tr className="bg-surface ts-table-header text-muted text-left">
               <th className="px-4 h-9 font-semibold">Item</th>
               <th className="px-4 h-9 font-semibold">Depot</th>
               <th className="px-4 h-9 font-semibold text-right">Transfer</th>
@@ -43,7 +43,7 @@ export function ProposalsList({
                   <Link href={`/proposals/${row.id}`} className="hover:underline">
                     {row.description}
                   </Link>
-                  <div className="text-muted text-[12px]">PL {row.pl_number}</div>
+                  <div className="text-muted ts-small">PL {row.pl_number}</div>
                 </td>
                 <td className="px-4 py-2.5">{row.depot_code}</td>
                 <td className="px-4 py-2.5 text-right">
@@ -59,7 +59,7 @@ export function ProposalsList({
           </tbody>
         </table>
       </div>
-      <p className="text-[12px] text-muted">
+      <p className="ts-small text-muted">
         Showing {data.rows.length} of {data.total}
       </p>
     </div>

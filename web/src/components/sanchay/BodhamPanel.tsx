@@ -30,14 +30,14 @@ export function BodhamPanel({ pl, depot }: { pl: string; depot: string }) {
           <button aria-label="Close" className="absolute inset-0 bg-ink/20" onClick={() => setOpen(false)} />
           <div className="relative w-[440px] max-w-full h-full bg-white border-l border-line flex flex-col p-5 gap-4 overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">Ask Bodham</h2>
+              <h2 className="ts-section font-semibold">Ask Bodham</h2>
               <button className="text-muted" onClick={() => setOpen(false)}>
                 Close
               </button>
             </div>
             <div className="flex gap-2">
               <input
-                className="flex-1 h-8 px-2 rounded-md border border-line text-[13px]"
+                className="flex-1 h-8 px-2 rounded-md border border-line ts-body"
                 placeholder="Why is this forecast what it is?"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
@@ -49,11 +49,11 @@ export function BodhamPanel({ pl, depot }: { pl: string; depot: string }) {
             </div>
             {result ? (
               <div className="flex flex-col gap-3">
-                <div className="card p-3 text-[13px]">{result.answer}</div>
+                <div className="card p-3 ts-body">{result.answer}</div>
                 {Object.keys(result.figures).length > 0 ? (
                   <div className="card p-3">
-                    <h3 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-muted mb-2">Figures</h3>
-                    <dl className="flex flex-col gap-1 text-[13px]">
+                    <h3 className="ts-small font-semibold uppercase text-muted mb-2">Figures</h3>
+                    <dl className="flex flex-col gap-1 ts-body">
                       {Object.entries(result.figures).map(([k, v]) => (
                         <div key={k} className="flex justify-between">
                           <dt className="text-muted">{k}</dt>
@@ -77,7 +77,7 @@ export function BodhamPanel({ pl, depot }: { pl: string; depot: string }) {
                     {result.follow_ups.map((f) => (
                       <button
                         key={f}
-                        className="text-left text-[13px] text-action hover:underline"
+                        className="text-left ts-body text-action hover:underline"
                         onClick={() => {
                           setQuestion(f);
                           void ask();
