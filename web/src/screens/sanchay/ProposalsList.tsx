@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { depotName } from "@/lib/format";
 import type { ProposalsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
@@ -45,9 +46,9 @@ export function ProposalsList({
                   </Link>
                   <div className="text-muted ts-small">PL {row.pl_number}</div>
                 </td>
-                <td className="px-4 py-2.5">{row.depot_code}</td>
+                <td className="px-4 py-2.5">{depotName(row.depot_code)}</td>
                 <td className="px-4 py-2.5 text-right">
-                  {row.transfer_qty > 0 ? `${row.transfer_qty.toLocaleString("en-IN")} from ${row.transfer_from_depot}` : "-"}
+                  {row.transfer_qty > 0 ? `${row.transfer_qty.toLocaleString("en-IN")} from ${depotName(row.transfer_from_depot)}` : "-"}
                 </td>
                 <td className="px-4 py-2.5 text-right">{row.demand_qty > 0 ? row.demand_qty.toLocaleString("en-IN") : "-"}</td>
                 <td className="px-4 py-2.5">

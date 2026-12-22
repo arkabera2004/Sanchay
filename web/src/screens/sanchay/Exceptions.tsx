@@ -3,6 +3,7 @@ import type { ExceptionsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Banner } from "@/components/ui/Banner";
+import { depotName } from "@/lib/format";
 
 function daysTone(days: number): "fail" | "amber" | undefined {
   if (days < 30) return "fail";
@@ -77,7 +78,7 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
                     {row.description}
                     <div className="text-muted ts-small">PL {row.pl_number}</div>
                   </td>
-                  <td className="px-4 py-2.5">{row.depot_code}</td>
+                  <td className="px-4 py-2.5">{depotName(row.depot_code)}</td>
                   <td className="px-4 py-2.5 text-right">{row.on_hand.toLocaleString("en-IN")}</td>
                   <td className="px-4 py-2.5 text-right">{row.reorder_point.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</td>
                   <td className="px-4 py-2.5 text-right">{row.forecast_next_month.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</td>

@@ -24,3 +24,47 @@ Remaining known gaps (not this phase, logged in REQUIREMENTS.md):
   date) - date/number formatting is Phase P8.
 - Exact logo glyph and nav icons are Font Awesome equivalents, not
   Paper's original art (paper-desktop MCP unreachable - DECISIONS.md).
+
+## 02 - Exceptions
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Depot column | "Wagon depot A" | "WD-I" | `90aedd9` - `depotName()` |
+| Why column | Rich per-row reason ("Issues up 22% in six weeks") | Generic "On-hand stock is 0 units today." for every row | Not fixed - this is a backend reason-generation quality gap (R-HO-03.*), not a screen wiring issue; logged for Phase P6/P7 |
+| Depot filter + Export | Custom dropdown + Export button | Export present; depot filter not yet built, will be a native `<select>` collision with R-SD-05 custom-control rule | Deferred to Phase P8 (custom Select component), not duplicated here as a native select |
+
+## 03 - Items
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Depot column | "Wagon depot A" | "WD-A" | `90aedd9` - `depotName()` |
+| AAC columns | Plain numbers (no currency prefix) | "Rs 986" etc | Not changed - `formatMoney()` was a deliberate earlier-session choice (AAC is a rupee value in Indian Railways stores terminology); ref's mockup likely omits the prefix for brevity. Logged as reviewed, not a bug. |
+
+## 06 - Depots
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Transfer opportunities From/To | "Wagon depot D" | "WD-B" | `f6d7443` - `depotName()` |
+| Depot card background tint for "below reorder" cards | Light amber/cream tint on affected cards | Plain white for all cards | Not fixed this pass - cosmetic, low priority, logged for a future polish pass |
+
+## 07 - Weekly run
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| "Run now" | Starts a run | Crashed instantly: `data_intake() missing 2 required positional arguments` | `19e5bf0` - default `data_dir`/`as_of` in `POST /sanchay/runs` (see DECISIONS.md, this was a real bug, not a styling gap) |
+| "Retry from {step}" button (S13 failed state) | Resumes the run | Static markup, no `onClick` | `6713940` - `RunCreateRequest.run_id` + `RetryRunButton` |
+| "Use last week's forecast" button | Reuses prior forecast, skips Forecaster | No backend support | Left disabled with a tooltip; real feature work for Phase P6/P9 |
+
+## 08 - Forecast accuracy
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Depot in "Largest misses" | "Wagon depot G" | "WD-G" | `90aedd9` - `depotName()` (already in file by the time this screen was screenshotted) |
+| Accuracy % (86% vs our 77%), largest-miss magnitudes (ref's worst is -40%, ours include +9301%) | - | - | Not a UI issue - this is the model-quality gap Phase P7 exists to reconcile; not touched in P4 |
+| "Last 12 weeks" control | Dropdown | Plain text | Deferred to Phase P8 (custom Select) |
+
+## Proposals list
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Depot / transfer "from" columns | Full names | Raw codes | `90aedd9`/`6e6ed4d` - `depotName()` |

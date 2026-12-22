@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { depotName } from "@/lib/format";
 import type { AccuracyOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { StatCard } from "@/components/ui/StatCard";
@@ -84,7 +85,7 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
                 <div>
                   <div className="font-medium">{m.description}</div>
                   <div className="text-muted ts-small">
-                    {m.depot_code} - Forecast {m.forecast.toFixed(0)}, actual {m.actual.toFixed(0)}
+                    {depotName(m.depot_code)} - Forecast {m.forecast.toFixed(0)}, actual {m.actual.toFixed(0)}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

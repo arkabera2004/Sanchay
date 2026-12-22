@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { depotName } from "@/lib/format";
 import type { ItemDetailOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
@@ -23,7 +24,7 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
           <h1 className="ts-title">{data.description}</h1>
           <div className="flex items-center gap-2 mt-1 ts-body text-muted">
             <span>
-              PL {data.pl_number} - {data.depot_code}
+              PL {data.pl_number} - {depotName(data.depot_code)}
             </span>
             {data.tags.map((t) => (
               <Chip key={t}>{t}</Chip>
