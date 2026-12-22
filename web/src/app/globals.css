@@ -21,6 +21,9 @@
   --ref-amber-100: #fff4dc;
   --ref-violet-500: #7c5cff;
   --ref-violet-100: #f1edff;
+
+  --ref-navy-800: #2a3d8f;
+  --ref-navy-100: #e4e9ff;
 }
 
 /* Tier 2: semantic tokens, built from tier 1. Components use these only. */
@@ -99,6 +102,20 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* Source icon tiles (ref 10 Data sources): one fixed colour per connector */
+.source-tile-imms {
+  background: var(--ref-amber-100);
+  color: var(--ref-amber-800);
+}
+.source-tile-udm {
+  background: var(--ref-green-100);
+  color: var(--ref-green-600);
+}
+.source-tile-ireps {
+  background: var(--ref-navy-100);
+  color: var(--ref-navy-800);
 }
 
 /* Board 2: "every control has a visible focus ring in the action colour" */

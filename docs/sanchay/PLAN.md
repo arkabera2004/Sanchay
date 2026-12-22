@@ -185,12 +185,12 @@ and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
 - [x] P1.6 PR `sanchay/stage-09-p1` -> `sanchay/stage-09-final`
 
 ### P2 — Icons, logo, brand, targets R-SD-05.*, R-UI-00.01
-- [ ] P2.1 Central icon registry file (semantic name -> icon component) + `AppIcon` primitive
-- [ ] P2.2 `IconButton` with consistent sizing/padding/hit area + hover tooltip (R-SD-05.04)
-- [ ] P2.3 Sanchay logo mark (orange tile + "Sanchay · Stores") exactly as `ref/00`'s sidebar, favicon, page titles
-- [ ] P2.4 Icons for the 6 agent step cards (Weekly run screen) matching `agentgraph/`'s per-node icon set
-- [ ] P2.5 Icons for source cards (iMMS/UDM/IREPS) and linked tools (Purti/Sankalp/Bodham) matching `ref/10`
-- [ ] P2.6 Accessible labels on every icon-only control (R-SD-05.03)
+- [x] P2.1 Central icon registry file (semantic name -> icon component) + `AppIcon` primitive
+- [x] P2.2 `IconButton` with consistent sizing/padding/hit area + hover tooltip (R-SD-05.04)
+- [x] P2.3 Sanchay logo mark (orange tile + "Sanchay · Stores") wired into Sidebar + favicon; exact `ref/00` pixel check still Phase P3
+- [x] P2.4 Icons for the 6 agent step cards (Weekly run screen) - FA equivalents, Paper asset unreachable (see DECISIONS.md)
+- [x] P2.5 Icons for source cards (iMMS/UDM/IREPS) matching `ref/10`; linked tools (Purti/Sankalp/Bodham) stay text-only per ref - no icon tiles shown there
+- [ ] P2.6 Accessible labels on every icon-only control (R-SD-05.03) - `IconButton` enforces this for new controls; full existing-control audit deferred to P8
 - [ ] P2.7 PR `sanchay/stage-09-p2` -> `sanchay/stage-09-final`
 
 ### P3 — Shell, targets R-UI-00.*

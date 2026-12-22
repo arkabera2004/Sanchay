@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { sanchayProduct } from "@/config/products/sanchay";
+import { AppIcon, type IconName } from "@/components/ui/icons";
+import { Logo } from "@/components/brand/Logo";
 
-function NavLink({ label, href, count }: { label: string; href: string; count?: number }) {
+function NavLink({ label, href, count, icon }: { label: string; href: string; count?: number; icon: IconName }) {
   return (
     <Link
       href={href}
       className="flex items-center justify-between px-2 py-[6px] rounded-md ts-body text-ink hover:bg-surface-2"
     >
-      <span>{label}</span>
+      <span className="flex items-center gap-2">
+        <AppIcon name={icon} className="text-muted w-4" />
+        <span>{label}</span>
+      </span>
       {count !== undefined ? <span className="ts-small text-muted">{count}</span> : null}
     </Link>
   );
@@ -20,14 +25,13 @@ export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, numb
       style={{ width: "var(--sidebar-width)" }}
     >
       <div className="flex flex-col gap-5 px-3 pt-4">
-        <div className="flex items-center justify-between px-2">
-          <span className="font-semibold ts-section tracking-[-0.01em]">{sanchayProduct.name}</span>
-          <span className="ts-table-header text-muted">Stores</span>
+        <div className="px-2">
+          <Logo />
         </div>
 
         <nav className="flex flex-col gap-0.5">
           {sanchayProduct.navTop.map((item) => (
-            <NavLink key={item.href} label={item.label} href={item.href} count={counts?.[item.countKey ?? ""]} />
+            <NavLink key={item.href} label={item.label} href={item.href} icon={item.icon} count={counts?.[item.countKey ?? ""]} />
           ))}
         </nav>
 
@@ -37,7 +41,7 @@ export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, numb
               {group.label}
             </span>
             {group.items.map((item) => (
-              <NavLink key={item.href} label={item.label} href={item.href} count={counts?.[item.countKey ?? ""]} />
+              <NavLink key={item.href} label={item.label} href={item.href} icon={item.icon} count={counts?.[item.countKey ?? ""]} />
             ))}
           </div>
         ))}

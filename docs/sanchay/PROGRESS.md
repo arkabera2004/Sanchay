@@ -335,6 +335,22 @@ R-SD-04.01, R-SD-general.01 flipped to done. PR `sanchay/stage-09-p1` ->
 `sanchay/stage-09-final`, merged. Next: Phase P2 (icon registry, logo,
 brand).
 
+## Stage 09 P2: icons, logo, brand - mostly done
+
+Built `web/src/components/ui/icons.tsx` (central registry + `AppIcon`),
+`IconButton` (forced aria-label + tooltip), and `brand/Logo.tsx` (orange
+tile + wordmark). Wired icons into Sidebar nav, top bar (bell, Ask
+Bodham), Data sources cards (iMMS/UDM/IREPS colour tiles), and all 6
+Weekly run agent step cards. Added `app/icon.svg` favicon. Paper's
+original assets were unreachable (`paper-desktop` MCP connection
+failed) so icons are Font Awesome equivalents, not crops - logged in
+DECISIONS.md with the swap point if Paper reconnects later. Remaining:
+full aria-label audit of pre-existing icon-only controls (P2.6, moved to
+P8) and a Settings link on the Linked tools row (corrected from an
+over-claimed "done" in the P0 ledger, now P4). `npx tsc --noEmit` and
+`npm run build` clean throughout. PR `sanchay/stage-09-p2` ->
+`sanchay/stage-09-final`, merged. Next: Phase P3 (shell pixel-match).
+
 ## Known scale note
 
 This spec explicitly expects "hundreds or thousands of commits" across 8
