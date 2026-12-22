@@ -2,8 +2,23 @@ import Link from "next/link";
 import { sanchayProduct } from "@/config/products/sanchay";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 import { Logo } from "@/components/brand/Logo";
+import { SearchBox } from "./SearchBox";
 
-function NavLink({ label, href, count, icon }: { label: string; href: string; count?: number; icon: IconName }) {
+function NavLink({
+  label,
+  href,
+  count,
+  icon,
+  countTone,
+  badge,
+}: {
+  label: string;
+  href: string;
+  count?: number;
+  icon: IconName;
+  countTone?: "amber";
+  badge?: string;
+}) {
   return (
     <Link
       href={href}
@@ -13,7 +28,13 @@ function NavLink({ label, href, count, icon }: { label: string; href: string; co
         <AppIcon name={icon} className="text-muted w-4" />
         <span>{label}</span>
       </span>
-      {count !== undefined ? <span className="ts-small text-muted">{count}</span> : null}
+      {count !== undefined ? (
+        <span className={`ts-small font-semibold ${countTone === "amber" ? "text-amber" : "text-muted font-normal"}`}>
+          {count.toLocaleString("en-IN")}
+        </span>
+      ) : badge ? (
+        <span className="ts-small text-muted">{badge}</span>
+      ) : null}
     </Link>
   );
 }
@@ -29,9 +50,13 @@ export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, numb
           <Logo />
         </div>
 
+        <div className="px-2">
+          <SearchBox />
+        </div>
+
         <nav className="flex flex-col gap-0.5">
           {sanchayProduct.navTop.map((item) => (
-            <NavLink key={item.href} label={item.label} href={item.href} icon={item.icon} count={counts?.[item.countKey ?? ""]} />
+            <NavLink key={item.href} label={item.label} href={item.href} icon={item.icon} countTone={item.countTone} badge={item.badge} count={counts?.[item.countKey ?? ""]} />
           ))}
         </nav>
 
@@ -41,7 +66,7 @@ export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, numb
               {group.label}
             </span>
             {group.items.map((item) => (
-              <NavLink key={item.href} label={item.label} href={item.href} icon={item.icon} count={counts?.[item.countKey ?? ""]} />
+              <NavLink key={item.href} label={item.label} href={item.href} icon={item.icon} countTone={item.countTone} count={counts?.[item.countKey ?? ""]} />
             ))}
           </div>
         ))}
@@ -52,8 +77,14 @@ export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, numb
           <span className={`w-1.5 h-1.5 rounded-full inline-block ${asOf ? "bg-pass" : "bg-muted"}`} />
           <span>{asOf ? "Data is current" : "No data yet"}</span>
         </div>
-        <div className="text-muted">Last extract: {asOf ?? "Never"}</div>
-        <div className="text-muted">Mode: Read only</div>
+        <div className="flex items-center justify-between">
+          <span className="text-muted">Last extract</span>
+          <span className="font-semibold">{asOf ?? "Never"}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-muted">Mode</span>
+          <span className="font-semibold">Read only</span>
+        </div>
         <div className="flex items-center gap-2 pt-2 border-t border-line mt-1">
           <span className="w-6 h-6 rounded-full bg-surface-2 flex items-center justify-center ts-table-header font-semibold">
             S

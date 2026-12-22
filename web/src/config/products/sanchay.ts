@@ -1,6 +1,15 @@
 import type { IconName } from "@/components/ui/icons";
 
-export type NavItem = { label: string; href: string; countKey?: string; icon: IconName };
+export type NavItem = {
+  label: string;
+  href: string;
+  countKey?: string;
+  icon: IconName;
+  countTone?: "amber";
+  // Static schedule label (e.g. "Mon" for the weekly run day) - not a
+  // metric, so it's fixed chrome text rather than something the API owns.
+  badge?: string;
+};
 
 export const sanchayProduct = {
   key: "sanchay",
@@ -16,8 +25,8 @@ export const sanchayProduct = {
   identity: { role: "stores_officer" as const, depot: "WD-A", actor: "stores.officer@sanchay.local" },
   navTop: [
     { label: "Home", href: "/", icon: "home" },
-    { label: "Exceptions", href: "/exceptions", countKey: "items_at_risk", icon: "exceptions" },
-    { label: "Weekly run", href: "/run", icon: "weekly-run" },
+    { label: "Exceptions", href: "/exceptions", countKey: "items_at_risk", icon: "exceptions", countTone: "amber" },
+    { label: "Weekly run", href: "/run", icon: "weekly-run", badge: "Mon" },
   ] as NavItem[],
   navGroups: [
     {
