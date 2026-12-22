@@ -102,8 +102,8 @@ default is in use, logged in DECISIONS.md.
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| R-UI-07.01 | Title + status chip (Running/Done/Failed/Paused) + "Started at HH:MM. Step N of 6. About M minutes left." | done | `GET /runs/{id}` (core passthrough, S6.19) |
-| R-UI-07.02 | 6 step cards with icon, name, state (Done·Nmin / Running / Waiting / Failed) + one-line count | done | matches `agentgraph` 6-agent icons; STAGE-05r S5R.05 restored 6 real steps |
+| R-UI-07.01 | Title + status chip (Running/Done/Failed/Paused) + "Started at HH:MM. Step N of 6. About M minutes left." | done | `GET /runs/{id}` (core passthrough, S6.19); verified against a real end-to-end run (`5705c18b-...`, paused at Recoupment Planner) after the P4 "Run now" crash fix |
+| R-UI-07.02 | 6 step cards with icon, name, state (Done·Nmin / Running / Waiting / Failed) + one-line count | done | matches `agentgraph` 6-agent icons (P2); STAGE-05r S5R.05 restored 6 real steps; verified rendering all 6 states (5 done + 1 waiting) from a real run |
 | R-UI-07.03 | Pause / Stop run buttons while running | partial | buttons exist in UI per STAGE-07.md; core has no true pause/resume runner (logged gap below, R-HO-03.09) |
 | R-UI-07.04 | Live log: timestamped lines matching `ctx.log` sentences (e.g. "Forecaster: 2,840 models backtested") | done | per workflow step `ctx.log` calls |
 | R-UI-07.05 | "This run so far": Items read, Issue rows, Models fitted, Items with a new safety stock | done | per `ref/07` |
