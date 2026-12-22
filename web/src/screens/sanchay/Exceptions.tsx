@@ -125,13 +125,14 @@ export function Exceptions({ data, tab, depot }: { data: ExceptionsOut; tab: str
             </tr>
           </thead>
           <tbody>
-            {data.rows.map((row) => {
+            {data.rows.map((row, i) => {
               const tone = daysTone(row.days_left);
+              const isFirst = data.page === 1 && i === 0;
               return (
                 <tr
                   key={`${row.pl_number}|${row.depot_code}`}
                   data-row-href={row.proposal_id ? `/proposals/${row.proposal_id}` : undefined}
-                  className="border-t border-line hover:bg-surface-2"
+                  className={`border-t border-line ${isFirst ? "bg-amber-bg/40" : "hover:bg-surface-2"}`}
                 >
                   <td className="px-4 py-2.5">
                     <span className={`font-semibold ${tone === "fail" ? "text-fail" : tone === "amber" ? "text-amber" : "text-ink"}`}>
@@ -162,7 +163,7 @@ export function Exceptions({ data, tab, depot }: { data: ExceptionsOut; tab: str
                   <td className="px-4 py-2.5 text-body">{row.why}</td>
                   <td className="px-4 py-2.5 text-right">
                     {row.proposal_id ? (
-                      <Link href={`/proposals/${row.proposal_id}`} className="btn-secondary inline-block">
+                      <Link href={`/proposals/${row.proposal_id}`} className={`inline-block ${isFirst ? "btn-primary" : "btn-secondary"}`}>
                         Review
                       </Link>
                     ) : null}
