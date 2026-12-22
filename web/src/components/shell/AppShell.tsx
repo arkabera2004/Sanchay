@@ -2,6 +2,8 @@ import { Sidebar } from "./Sidebar";
 import { SearchBox } from "./SearchBox";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
 import { getSnapshot } from "@/lib/api";
+import { AppIcon } from "@/components/ui/icons";
+import { IconButton } from "@/components/ui/IconButton";
 
 export async function AppShell({
   children,
@@ -25,7 +27,11 @@ export async function AppShell({
             <SearchBox />
           </div>
           <div className="flex items-center gap-2">
-            <button className="btn-secondary">Ask Bodham</button>
+            <IconButton icon="bell" label="Notifications" />
+            <button className="btn-secondary inline-flex items-center gap-1.5">
+              <AppIcon name="ask-bodham" />
+              Ask Bodham
+            </button>
             <RunNowButton />
           </div>
         </header>
