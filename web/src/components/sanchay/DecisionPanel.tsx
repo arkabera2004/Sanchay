@@ -24,7 +24,9 @@ export function DecisionPanel({
   const [note, setNote] = useState("");
   const [showApprove, setShowApprove] = useState(previewState === "s09");
   const [showReject, setShowReject] = useState(previewState === "s11");
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(
+    previewState === "s10" ? `Proposal PR-${String(proposal.id).padStart(4, "0")} approved` : null,
+  );
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [lastSaved, setLastSaved] = useState({ transferQty: proposal.transfer_qty, demandQty: proposal.demand_qty });
@@ -76,6 +78,12 @@ export function DecisionPanel({
             <span className="text-muted">Demand quantity</span>
             <span className="font-semibold">{proposal.demand_qty.toLocaleString("en-IN")}</span>
           </div>
+          {proposal.status !== "reject" && proposal.decision_reason ? (
+            <div className="mt-2">
+              <div className="text-muted ts-small">Note</div>
+              <div className="ts-body">{proposal.decision_reason}</div>
+            </div>
+          ) : null}
         </div>
         {withinUndo ? (
           <button
@@ -89,7 +97,8 @@ export function DecisionPanel({
             Undo within 30 minutes
           </button>
         ) : null}
-        {toast ? <div className="card px-3 py-2 ts-body text-pass">{toast}</div> : null}
+        <p className="ts-small text-muted">Recorded in the audit log with your name and time.</p>
+        {toast ? <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-ink text-white px-4 py-2.5 ts-body shadow-lg">{toast}</div> : null}
         <CommentBox proposalId={proposal.id} onSent={refresh} />
       </div>
     );
@@ -153,7 +162,7 @@ export function DecisionPanel({
         Approval is recorded here. In phase 1 you raise the demand in iMMS yourself.
       </p>
 
-      {toast ? <div className="card px-3 py-2 ts-body text-pass">{toast}</div> : null}
+      {toast ? <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-ink text-white px-4 py-2.5 ts-body shadow-lg">{toast}</div> : null}
 
       {showApprove ? (
         <ConfirmDialog

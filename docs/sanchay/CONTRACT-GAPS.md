@@ -212,3 +212,30 @@ exception detection against that run's `as_of` snapshot, which core/
 doesn't store a pointer to per run today. Logged rather than faked;
 the frontend table (Stage 09 P9) keeps DATE / DURATION / STATUS only
 until core/ gains a real per-run exception count.
+
+## Stock policy "Review" cadence isn't a real editable field (ref/09)
+
+`ref/09`'s Service level table has a custom-select dropdown per row for
+review cadence (Weekly/Every two weeks/Monthly), implying it's part of
+the draft a stores officer edits. Today `CRITICALITY_META.review` is a
+hardcoded display string per criticality class in `Policy.tsx` - not
+backed by any policy field, not editable, and `savePolicyDraft`/
+`sendPolicyDraft` have nowhere to send a changed value. Making it a
+real editable field needs a new column on the policy schema plus
+draft/approve plumbing - real feature work, not a frontend-only P9
+visual fix. Logged rather than faking a dropdown that doesn't save
+anything.
+
+## Proposal Timeline is missing "Shortage detected" / "Options priced" rows (ref/05, ref/S10)
+
+`ref/05` and `ref/S10`'s Timeline card has 4-5 rows: shortage
+detected, proposal drafted, options priced, the decision, and (for
+approved transfers) a pending "Demand raised in iMMS" row. `GET
+/sanchay/proposals/{id}` only returns `created_at` and
+`decided_at/decided_by` - there's no stored timestamp for when the
+shortage was first detected or when Sankalp finished pricing options,
+so the frontend (`DecisionPanel.tsx`'s Timeline card) can only ever
+show 2 of the 4-5 ref rows. Adding the other timestamps means the
+weekly-run pipeline recording them against the proposal row at
+creation time - real pipeline work, not a frontend display fix.
+Logged rather than fabricating timestamps.
