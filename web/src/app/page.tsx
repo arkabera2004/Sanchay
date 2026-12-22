@@ -15,14 +15,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getSnapshot({ state: state && SNAPSHOT_STATES.has(state) ? state : undefined }),
   ]);
   return (
-    <AppShell
-      counts={{
-        items_at_risk: data.items_at_risk,
-        items_checked: data.items_checked,
-        depots_checked: data.depots_checked,
-        proposals_waiting: data.proposals_waiting,
-      }}
-    >
+    <AppShell>
       <Home data={data} snapshot={snapshot} />
     </AppShell>
   );
