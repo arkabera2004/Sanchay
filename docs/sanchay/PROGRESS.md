@@ -371,6 +371,34 @@ and full icon-art fidelity - stay logged as P8/already-logged gaps,
 not blocking "done"). PR `sanchay/stage-09-p3` -> `sanchay/stage-09-
 final`, merged. Next: Phase P4 (screens 01-10 + Proposals + Audit log).
 
+## Stage 09 P4: screens 01-10 + Proposals list + Audit log - done
+
+Screenshotted every screen at 1440x900 and compared against its `ref/`
+image. Found and fixed two real bugs along the way (not just styling):
+(1) "Run now" crashed every real run instantly - `POST /sanchay/runs`
+never defaulted `data_dir`/`as_of`, so `data_intake()` failed with a
+missing-arguments error on literally every click; fixed, plus wired
+the previously-dead "Retry from {step}" button end to end (new
+`RunCreateRequest.run_id`). Verified against a real end-to-end run
+(`5705c18b-...`) that completed all 6 agent steps and paused correctly
+for consent. (2) Item detail's "What drives this forecast" bars showed
+6290%/914%/2796% instead of 63%/9%/28% - the stored `drivers_json` was
+already correct (confirmed by reading `var/sanchay.db` directly), the
+screen was just multiplying an already-normalized percentage by 100
+again; also added the Season/Fleet holdings/Overhaul schedule display
+labels. Separately fixed a consistent depot-code-vs-name gap across
+Exceptions/Items/Item detail/Proposal review/Proposals list/Depots/
+Forecast accuracy (all showed raw "WD-X" where `ref/` shows "Wagon
+depot X") via a small `depotName()` helper. Logged two items for later
+phases rather than guessing: a ~19x cost-magnitude gap between two
+Sankalp-priced options on a real proposal (Phase P7 territory) and
+"Use last week's forecast" having no backend support at all (now in
+CONTRACT-GAPS.md). `npx tsc --noEmit`, `npx eslint .` (pre-existing
+unrelated `command-center` error only), `npm run build`, and
+`npx playwright test` (20/20) all clean throughout. PR
+`sanchay/stage-09-p4` -> `sanchay/stage-09-final`, merged. Next: Phase
+P5 (the 13 states).
+
 ## Known scale note
 
 This spec explicitly expects "hundreds or thousands of commits" across 8
