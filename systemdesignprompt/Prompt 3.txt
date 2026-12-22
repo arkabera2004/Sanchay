@@ -1,0 +1,727 @@
+I want you to update the existing **Next.js + TypeScript + Tailwind CSS** application to use a proper **2-tier color token architecture** based on the attached design-system references.
+
+Do NOT redesign the application.
+
+The goal is to replace scattered/hardcoded colors with a structured design system that we can use for every future component.
+
+Treat the attached screenshots as the visual source of truth.
+
+---
+
+# Core Principle
+
+Implement a **2-tier token architecture**:
+
+```text
+REFERENCE TOKENS
+       ↓
+SEMANTIC TOKENS
+       ↓
+COMPONENTS
+```
+
+Components should NEVER directly use raw reference colors unless there is a very specific reason.
+
+For example:
+
+```css
+/* BAD */
+
+background: #111111;
+color: #d8d8d8;
+
+
+/* GOOD */
+
+background: var(--surface-primary);
+color: var(--text-primary);
+```
+
+---
+
+# TIER 1 — Reference Tokens
+
+Create a foundational palette containing raw design values.
+
+Use a neutral grayscale system as the core of the product.
+
+The visual direction from the reference is:
+
+* nearly black page background
+* dark gray surfaces
+* medium gray elevated surfaces
+* light gray primary contrast
+* white used sparingly
+* very subtle borders
+* restrained status colors
+
+Create something similar to:
+
+```css
+:root {
+  /* ----------------------------------
+     REFERENCE — GRAYSCALE
+  ---------------------------------- */
+
+  --ref-gray-0: #ffffff;
+
+  --ref-gray-50: #f4f4f4;
+  --ref-gray-100: #e5e5e5;
+  --ref-gray-200: #d4d4d4;
+  --ref-gray-300: #b8b8b8;
+  --ref-gray-400: #969696;
+  --ref-gray-500: #737373;
+  --ref-gray-600: #525252;
+  --ref-gray-700: #383838;
+  --ref-gray-800: #252525;
+  --ref-gray-850: #1c1c1c;
+  --ref-gray-900: #151515;
+  --ref-gray-925: #111111;
+  --ref-gray-950: #0b0b0b;
+  --ref-gray-975: #070707;
+  --ref-gray-1000: #000000;
+}
+```
+
+These are starting values.
+
+Fine-tune them if necessary to match the supplied design-system screenshot.
+
+The palette should remain **neutral**.
+
+Do not introduce blue-tinted grays.
+
+---
+
+# Feedback / Status Reference Colors
+
+Create dedicated reference colors for system feedback.
+
+We need colors for:
+
+* success
+* information
+* warning
+* critical/error
+* highlight
+
+Keep them sophisticated and slightly desaturated.
+
+Use approximately:
+
+```css
+:root {
+  /* SUCCESS */
+  --ref-green-400: #4fc16e;
+  --ref-green-500: #31a354;
+
+  /* INFO */
+  --ref-blue-400: #4c9aff;
+  --ref-blue-500: #2979ff;
+
+  /* WARNING */
+  --ref-orange-400: #ff9f43;
+  --ref-orange-500: #f47b20;
+
+  /* CRITICAL */
+  --ref-red-400: #ff5a52;
+  --ref-red-500: #e83b36;
+
+  /* HIGHLIGHT */
+  --ref-yellow-400: #f4c94c;
+  --ref-yellow-500: #d9a81e;
+}
+```
+
+The application should still appear overwhelmingly monochrome.
+
+Status colors should only appear when they convey meaning.
+
+---
+
+# TIER 2 — Semantic Tokens
+
+Reference tokens describe **what a color is**.
+
+Semantic tokens describe **what the color does**.
+
+Build semantic categories for:
+
+```text
+page
+surface
+text
+icon
+stroke
+action
+feedback
+```
+
+---
+
+# Page Tokens
+
+Create:
+
+```css
+--page-background
+--page-background-subtle
+```
+
+For dark mode, the page background should be almost pure black.
+
+Approximately:
+
+```css
+--page-background: var(--ref-gray-1000);
+--page-background-subtle: var(--ref-gray-975);
+```
+
+---
+
+# Surface Tokens
+
+Create a clear surface hierarchy:
+
+```css
+--surface-primary
+--surface-secondary
+--surface-tertiary
+--surface-elevated
+--surface-hover
+--surface-active
+--surface-disabled
+```
+
+Suggested dark-mode mapping:
+
+```css
+--surface-primary: var(--ref-gray-950);
+--surface-secondary: var(--ref-gray-925);
+--surface-tertiary: var(--ref-gray-900);
+--surface-elevated: var(--ref-gray-850);
+
+--surface-hover: var(--ref-gray-850);
+--surface-active: var(--ref-gray-800);
+--surface-disabled: var(--ref-gray-950);
+```
+
+Important:
+
+Do NOT make every section a different shade.
+
+The design should remain subtle and controlled.
+
+---
+
+# Text Tokens
+
+Create:
+
+```css
+--text-primary
+--text-secondary
+--text-tertiary
+--text-muted
+--text-disabled
+--text-on-color
+--text-on-light
+```
+
+Suggested dark-mode hierarchy:
+
+```css
+--text-primary: var(--ref-gray-50);
+--text-secondary: var(--ref-gray-300);
+--text-tertiary: var(--ref-gray-400);
+--text-muted: var(--ref-gray-500);
+--text-disabled: var(--ref-gray-600);
+
+--text-on-color: var(--ref-gray-0);
+--text-on-light: var(--ref-gray-950);
+```
+
+Primary text should be high contrast without using pure white everywhere.
+
+---
+
+# Icon Tokens
+
+Create:
+
+```css
+--icon-primary
+--icon-secondary
+--icon-tertiary
+--icon-muted
+--icon-disabled
+--icon-on-light
+```
+
+Icons should generally follow the same hierarchy as typography.
+
+Do NOT make all icons bright white.
+
+---
+
+# Stroke / Border Tokens
+
+Borders are extremely important to this design.
+
+Create:
+
+```css
+--stroke-subtle
+--stroke-default
+--stroke-strong
+--stroke-hover
+--stroke-focus
+```
+
+Use translucent borders where appropriate.
+
+For example:
+
+```css
+--stroke-subtle: rgba(255, 255, 255, 0.06);
+--stroke-default: rgba(255, 255, 255, 0.10);
+--stroke-strong: rgba(255, 255, 255, 0.16);
+--stroke-hover: rgba(255, 255, 255, 0.22);
+```
+
+The application should NOT look outlined.
+
+Borders should mostly disappear until you pay attention to them.
+
+---
+
+# Action Tokens
+
+Create:
+
+```css
+--action-primary
+--action-primary-hover
+--action-primary-active
+
+--action-secondary
+--action-secondary-hover
+
+--action-disabled
+```
+
+For the dark dashboard, the primary CTA style should use the **light-gray → dark contrast** seen in the reference.
+
+For example:
+
+```css
+--action-primary: var(--ref-gray-50);
+--action-primary-hover: var(--ref-gray-100);
+--action-primary-active: var(--ref-gray-200);
+
+--action-primary-text: var(--ref-gray-950);
+
+--action-secondary: var(--surface-tertiary);
+--action-secondary-hover: var(--surface-elevated);
+
+--action-secondary-text: var(--text-primary);
+```
+
+Do NOT introduce a blue primary CTA.
+
+---
+
+# Feedback Semantic Tokens
+
+Create:
+
+```css
+--feedback-success
+--feedback-success-subtle
+
+--feedback-info
+--feedback-info-subtle
+
+--feedback-warning
+--feedback-warning-subtle
+
+--feedback-critical
+--feedback-critical-subtle
+
+--feedback-highlight
+```
+
+For subtle variants, use transparent versions of the same color.
+
+Example:
+
+```css
+--feedback-critical: var(--ref-red-400);
+--feedback-critical-subtle: rgba(255, 90, 82, 0.12);
+```
+
+Do the same for warning, success, and info.
+
+---
+
+# COLOR USAGE RULES
+
+Follow these rules throughout the codebase.
+
+## Page
+
+Use:
+
+```css
+background: var(--page-background);
+```
+
+---
+
+## Primary containers
+
+Use:
+
+```css
+background: var(--surface-primary);
+border-color: var(--stroke-subtle);
+```
+
+---
+
+## Elevated containers
+
+Use:
+
+```css
+background: var(--surface-elevated);
+border-color: var(--stroke-default);
+```
+
+Do not use big shadows to indicate elevation.
+
+Use subtle surface changes and borders instead.
+
+---
+
+## Primary typography
+
+Use:
+
+```css
+color: var(--text-primary);
+```
+
+---
+
+## Secondary information
+
+Use:
+
+```css
+color: var(--text-secondary);
+```
+
+---
+
+## Metadata
+
+Use:
+
+```css
+color: var(--text-muted);
+```
+
+---
+
+# Dark Gray / Gray / Light Gray Philosophy
+
+The supplied design system has three major neutral visual roles.
+
+## Dark Gray
+
+Use for:
+
+* page backgrounds
+* main app background
+* high-contrast dark containers
+
+Approximately:
+
+```text
+#000000 → #111111
+```
+
+---
+
+## Gray
+
+Use for:
+
+* elevated surfaces
+* secondary containers
+* controls
+* selected areas
+* hover states
+
+Approximately:
+
+```text
+#1A1A1A → #383838
+```
+
+---
+
+## Light Gray
+
+Use for:
+
+* high-contrast buttons
+* selected navigation states
+* light-mode surfaces
+* strong inverse visual elements
+
+Approximately:
+
+```text
+#D4D4D4 → #F4F4F4
+```
+
+Pure white should be rare.
+
+---
+
+# Dark Mode First
+
+The application I am currently building should be treated as **dark-mode-first**.
+
+Dark mode should look like the provided references.
+
+However, structure the semantic tokens so that we can support light mode later without rewriting components.
+
+If useful, implement:
+
+```css
+:root {
+  /* light semantic mappings */
+}
+
+.dark {
+  /* dark semantic mappings */
+}
+```
+
+OR use another clean approach appropriate for the project's existing architecture.
+
+Do NOT spend significant time designing the light interface right now.
+
+Focus on getting dark mode correct.
+
+---
+
+# Tailwind Integration
+
+Integrate these semantic tokens with Tailwind so components can use readable utilities.
+
+I want to be able to write things like:
+
+```tsx
+<div className="bg-surface-primary border-stroke-subtle">
+```
+
+instead of:
+
+```tsx
+<div className="bg-[#111111] border-white/10">
+```
+
+Examples of desired utility names:
+
+```text
+bg-page
+bg-surface-primary
+bg-surface-secondary
+bg-surface-elevated
+
+text-primary
+text-secondary
+text-tertiary
+text-muted
+
+border-subtle
+border-default
+border-strong
+
+text-critical
+text-warning
+text-success
+text-info
+```
+
+Use the appropriate approach depending on the version of Tailwind already installed in the project.
+
+Do NOT downgrade or restructure Tailwind unnecessarily.
+
+---
+
+# Update Existing App
+
+After creating the token system, inspect the existing application and update the currently implemented:
+
+* AppShell
+* Sidebar
+* SidebarItem
+* page background
+* navigation buttons
+* borders
+* hover states
+* active states
+
+Remove duplicated hardcoded color values where the new semantic token should be used.
+
+For example, convert things like:
+
+```tsx
+bg-[#0b0b0b]
+bg-[#151515]
+text-[#f4f4f4]
+border-white/10
+```
+
+into semantic utilities/tokens.
+
+---
+
+# Sidebar Mapping
+
+For our current sidebar, use approximately:
+
+```text
+sidebar background
+→ page / primary dark surface
+
+inactive navigation button
+→ surface-secondary
+
+inactive icon
+→ icon-secondary
+
+inactive hover
+→ surface-elevated
+
+active navigation button
+→ light-gray / action-primary
+
+active navigation icon
+→ text-on-light
+
+divider
+→ stroke-subtle
+```
+
+The selected navigation state should therefore look approximately like:
+
+```text
+light gray circle
++
+near-black icon
+```
+
+exactly like the dashboard reference.
+
+---
+
+# Avoid
+
+Do NOT:
+
+* add gradients to ordinary UI surfaces
+* use blue as the app accent
+* use pure white everywhere
+* create huge differences between dark surfaces
+* add glowing borders
+* use heavy shadows
+* create glassmorphism
+* add colorful status colors where they are not needed
+* introduce arbitrary hex values in individual components
+* redesign existing layouts
+* modify typography or spacing unless required by color integration
+
+---
+
+# File Organization
+
+Choose an architecture appropriate for the current project.
+
+For example:
+
+```text
+styles/
+  globals.css
+```
+
+or:
+
+```text
+styles/
+  tokens.css
+  globals.css
+```
+
+If the project already has an established styling architecture, preserve it.
+
+Do not create unnecessary files.
+
+---
+
+# Important Architecture Rule
+
+Think of it this way:
+
+```text
+REFERENCE TOKEN
+#151515
+       ↓
+SEMANTIC TOKEN
+--surface-secondary
+       ↓
+TAILWIND
+bg-surface-secondary
+       ↓
+COMPONENT
+<SidebarItem />
+```
+
+If we later change:
+
+```text
+#151515 → #181818
+```
+
+I should only have to update the design token.
+
+I should NOT need to edit individual React components.
+
+---
+
+# Final Audit
+
+After implementing the system:
+
+1. Search the existing UI code for hardcoded hex/rgb colors.
+2. Replace colors that should come from the design system.
+3. Do not blindly replace colors belonging to images/assets.
+4. Verify the sidebar still visually matches the supplied dashboard reference.
+5. Verify hover, active, disabled, and selected states.
+6. Check text contrast.
+7. Make sure status colors use semantic feedback tokens.
+8. Make sure components depend primarily on semantic tokens rather than reference tokens.
+9. Do not change the app layout.
+10. Do not add new dashboard components.
+
+At the end, give me a short summary containing:
+
+* reference tokens created
+* semantic token groups created
+* files modified
+* any remaining hardcoded colors and why they remain

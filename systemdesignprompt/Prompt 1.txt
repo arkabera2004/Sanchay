@@ -1,0 +1,540 @@
+I’m building a production-quality dashboard in **Next.js + TypeScript + Tailwind CSS**.
+
+I have attached a reference image. I want the application to closely replicate its **visual design language**, but the implementation should be clean, reusable, responsive, and suitable for a real production application.
+
+## Your role
+
+Act as a senior frontend engineer + UI design engineer.
+
+Treat the attached screenshot as the **visual source of truth**.
+
+Do not create a generic SaaS dashboard.
+
+Study the screenshot carefully and reproduce its:
+
+* proportions
+* spacing
+* visual hierarchy
+* dark color palette
+* typography
+* border treatment
+* card treatment
+* sidebar
+* dashboard shell
+* filter pills
+* table styling
+* right-side details panel
+* subtle glass/metallic feel
+* muted map/background treatment
+* status colors
+* hover states
+* overall premium automotive / telemetry dashboard aesthetic
+
+---
+
+# Tech stack
+
+Use:
+
+* Next.js App Router
+* TypeScript
+* Tailwind CSS
+* Lucide React for icons
+* CSS variables for design tokens
+
+Do NOT add large UI libraries unless absolutely necessary.
+
+Do not use inline styles unless there is a strong reason.
+
+---
+
+# STEP 1 — Build only the design foundation
+
+Do NOT try to implement all dashboard functionality yet.
+
+For this first iteration, create the visual foundation and main layout.
+
+Build:
+
+### 1. Global design tokens
+
+Define reusable CSS variables for:
+
+* page background
+* elevated surfaces
+* cards
+* card hover
+* borders
+* subtle borders
+* primary text
+* secondary text
+* tertiary text
+* red critical state
+* orange warning state
+* neutral/info state
+* success state
+* radii
+* shadows
+
+The screenshot uses a very dark neutral palette.
+
+Approximate visual direction:
+
+```css
+--background: #090b0c;
+--surface-1: #111314;
+--surface-2: #17191a;
+--surface-3: #1d1f20;
+
+--border: rgba(255,255,255,0.07);
+--border-strong: rgba(255,255,255,0.11);
+
+--text-primary: rgba(255,255,255,0.95);
+--text-secondary: rgba(255,255,255,0.58);
+--text-muted: rgba(255,255,255,0.35);
+```
+
+These are starting points only.
+
+Adjust them if necessary to more closely match the screenshot.
+
+---
+
+# 2. Typography
+
+The interface should feel futuristic but restrained.
+
+Use a modern sans-serif font.
+
+Typography should have:
+
+* thin/medium dashboard heading
+* compact labels
+* small muted metadata
+* strong numerical metrics
+* slightly increased tracking in appropriate labels
+* very clean tabular/table typography
+
+Avoid oversized generic SaaS typography.
+
+The dashboard title should visually resemble the attached reference.
+
+---
+
+# 3. Main application shell
+
+Create a page matching this structure:
+
+```text
+┌───────────────────────────────────────────────────────────────┐
+│ Left │                     Main                   │ Right Panel│
+│ Nav  │                                            │            │
+│      │ Header                                     │ Incident   │
+│      │                                            │ Details    │
+│      │ Health Card + Map                          │            │
+│      │                                            │            │
+│      │ Action Needed Table                        │            │
+│      │                                            │            │
+│      │ Recent Activity                            │            │
+└───────────────────────────────────────────────────────────────┘
+```
+
+Important:
+
+The page should feel like **one integrated command-center interface**, not a collection of disconnected cards.
+
+---
+
+# 4. Left navigation
+
+Create a narrow vertical icon sidebar similar to the screenshot.
+
+Characteristics:
+
+* approximately 64–72px wide
+* near-black background
+* subtle right border
+* centered icon buttons
+* circular / softly rounded controls
+* active item uses a bright white/gray surface
+* inactive items are dark gray
+* subtle hover animation
+* bottom utility controls
+
+Create a reusable:
+
+```tsx
+<SidebarItem />
+```
+
+component.
+
+---
+
+# 5. Header
+
+Create the top-left dashboard header area with:
+
+* breadcrumb
+* small home icon
+* "/ Dashboard"
+* large "Dashboard" heading
+
+Keep spacing very close to the reference.
+
+Do not add unnecessary navigation or buttons.
+
+---
+
+# 6. Main map area
+
+For now DO NOT build the real map.
+
+Create a reusable:
+
+```tsx
+<MapStage />
+```
+
+component that occupies the correct space and proportions.
+
+Use a dark placeholder background that looks visually compatible with a future map.
+
+It should sit behind / beside the Health Score card like the reference.
+
+Make sure its layout is ready to later contain Mapbox or another map implementation.
+
+---
+
+# 7. Health Score card
+
+Create the floating Health Score card visible in the upper-left portion of the map.
+
+Include:
+
+* "Health Score"
+* info icon
+* Today dropdown
+* large "99%"
+* small upward indicator
+* segmented horizontal health bar
+* legend:
+
+  * Healthy: 296
+  * Warning: 3
+  * Critical: 1
+* "See all assets" button
+
+Create reusable primitives where appropriate.
+
+The card should be subtle rather than highly elevated.
+
+Use:
+
+* thin borders
+* dark surfaces
+* restrained shadows
+* approximately 16px radius
+* dense spacing
+
+---
+
+# 8. Action Needed section shell
+
+Below the map create the shell for:
+
+```text
+Action Needed Queue (54)
+```
+
+with:
+
+* search icon/button
+* horizontal filter pills
+
+Filters:
+
+* All 54
+* Critical 1
+* Warning 25
+* Info 23
+* Open 48
+* In Progress 1
+* Today 49
+
+Create a reusable:
+
+```tsx
+<FilterChip />
+```
+
+component.
+
+The pills should resemble the screenshot:
+
+* dark gray background
+* subtle border
+* compact height
+* muted text
+* selected state slightly brighter
+
+Do not make them look like traditional blue SaaS buttons.
+
+---
+
+# 9. Table shell
+
+Create the table visible in the screenshot.
+
+Columns approximately:
+
+```text
+checkbox
+Priority
+Asset
+Description
+Time
+Driver
+```
+
+Populate it with realistic placeholder rows matching the screenshot style.
+
+Include statuses:
+
+* critical
+* warning
+* info
+
+Create:
+
+```tsx
+<StatusBadge />
+```
+
+The table must be:
+
+* dense
+* dark
+* horizontally aligned
+* minimal
+* subtle row dividers
+* slightly brighter hover state
+* sticky header-ready
+
+Do NOT use a white table or large padding.
+
+---
+
+# 10. Right-side incident panel
+
+Create a persistent desktop details panel approximately **300–340px wide**.
+
+It should visually belong to the dashboard instead of looking like a modal.
+
+Include placeholder sections matching the screenshot:
+
+```text
+SIM-0001: Incident
+Critical
+
+Incident detected: M7 Highway, KM 45
+
+Vehicle preview area
+
+Driver
+Mike Ross
+AI Concierge is active
+
+Telemetry Data
+
+Primary Issue:
+Critical telemetry from SIM-0001
+
+Temperature
+Voltage
+Coolant Level
+Speed
+
+Confirm Evacuation
+
+View Profile
+Insurance Claim
+```
+
+Create reusable components such as:
+
+```tsx
+<MetricCard />
+<DriverCard />
+<IncidentPanel />
+```
+
+The large primary CTA at the bottom should be white/near-white like the reference.
+
+---
+
+# 11. Surface styling
+
+This part is extremely important.
+
+I want the interface to feel like:
+
+* premium automotive software
+* dark mission-control dashboard
+* subtle industrial interface
+* futuristic without looking like a sci-fi game
+* high information density
+* understated rather than flashy
+
+Avoid:
+
+* glowing neon borders
+* excessive gradients
+* blue SaaS colors
+* huge shadows
+* excessive glass blur
+* giant rounded corners
+* oversized typography
+* colorful icons everywhere
+
+Prefer:
+
+* charcoal blacks
+* thin translucent borders
+* subtle inner highlights
+* 10–18px corner radii
+* tiny shadows
+* gray-on-black hierarchy
+* small red/orange accents only for meaningful states
+
+---
+
+# 12. Component architecture
+
+Do not put everything inside `page.tsx`.
+
+Use a structure similar to:
+
+```text
+components/
+  dashboard/
+    dashboard-shell.tsx
+    sidebar.tsx
+    dashboard-header.tsx
+    health-score-card.tsx
+    map-stage.tsx
+    action-queue.tsx
+    action-table.tsx
+    incident-panel.tsx
+
+  ui/
+    filter-chip.tsx
+    status-badge.tsx
+    metric-card.tsx
+    icon-button.tsx
+```
+
+Adjust if you see a cleaner architecture.
+
+---
+
+# 13. Responsive behavior
+
+Desktop is the priority because the reference is a desktop command center.
+
+At large widths:
+
+```text
+sidebar | main content | incident panel
+```
+
+At medium widths:
+
+* incident panel may become an overlay/drawer
+
+At mobile widths:
+
+* collapse sidebar
+* stack content
+* table may horizontally scroll
+* incident panel becomes a full-screen or bottom drawer
+
+Do not compromise the desktop design just to simplify responsive behavior.
+
+---
+
+# 14. Micro-interactions
+
+Add restrained transitions for:
+
+* sidebar hover
+* filter hover
+* table row hover
+* buttons
+* cards
+* dropdown controls
+
+Use roughly:
+
+```text
+150–250ms
+```
+
+transitions.
+
+Avoid exaggerated animations.
+
+---
+
+# 15. Important implementation rules
+
+1. Do not invent unnecessary dashboard sections.
+2. Do not simplify the screenshot into a generic admin template.
+3. Keep the information density seen in the reference.
+4. Reuse components instead of repeating Tailwind strings everywhere.
+5. Keep accessibility in mind.
+6. Use semantic HTML where appropriate.
+7. Use `tabular-nums` for telemetry/numerical values.
+8. Keep the code easy to extend later.
+9. Avoid hardcoding the entire interface with absolute positioning.
+10. Use CSS Grid/Flexbox for the main structure.
+
+Absolute positioning is acceptable only for intentional overlays such as the Health Score card over the map.
+
+---
+
+# First deliverable
+
+For this iteration implement:
+
+1. design tokens
+2. app background
+3. sidebar
+4. dashboard header
+5. map placeholder
+6. health score card
+7. action queue header
+8. table
+9. right incident panel
+10. responsive page shell
+
+The goal is **visual fidelity**, not backend functionality.
+
+After implementing it, review the attached reference image again and make a second visual pass specifically checking:
+
+* widths
+* heights
+* padding
+* gaps
+* font sizes
+* border radius
+* table density
+* surface colors
+* panel proportions
+
+Do not stop at something that merely has the same components.
+
+I want the first render to immediately feel like it belongs to the **same design system as the reference image**.
+
+Before changing any files, first inspect my existing Next.js project structure and reuse anything that already exists instead of unnecessarily replacing it.
+
