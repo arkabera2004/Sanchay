@@ -3,6 +3,7 @@ import { Chip } from "@/components/ui/Chip";
 import { TestConnectionButton } from "@/components/sanchay/SourceCardActions";
 import { ExtractNowButton } from "@/components/sanchay/ExtractNowButton";
 import { AppIcon, type IconName } from "@/components/ui/icons";
+import { formatExtractDate } from "@/lib/format";
 
 const SOURCE_ICON: Record<string, { icon: IconName; tileClass: string }> = {
   imms: { icon: "source-imms", tileClass: "source-tile-imms" },
@@ -40,7 +41,7 @@ export function Sources({ data }: { data: SourcesOut }) {
             <dl className="flex flex-col gap-1 ts-body mt-1">
               <div className="flex justify-between">
                 <dt className="text-muted">Last extract</dt>
-                <dd>{s.last_extract ?? "Never"}</dd>
+                <dd>{formatExtractDate(s.last_extract)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted">Rows read</dt>
