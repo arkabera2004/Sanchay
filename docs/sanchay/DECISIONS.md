@@ -549,3 +549,22 @@ practical exception the brief makes for "generated" changes, rather than
 rewriting already-pushed history to split it after the fact. Future
 phases should still default to one-file-or-smaller commits; this was a
 one-time mechanical sweep, not a precedent for routine multi-file edits.
+
+## Stage 09 P2: icons drawn as Font Awesome equivalents, not Paper crops
+
+The brief's preferred order for icon assets is "use the original Paper
+asset if reachable, otherwise draw matching SVGs, never blurry crops."
+The `paper-desktop` MCP plugin failed to connect this session (cached
+retry, see the session's tool-connection notice), so the original Sanchay
+icon/logo assets were not available to copy. All icons (nav, source
+cards, 6 agent step-card tiles, logo tile, favicon) were instead built
+from Font Awesome Free (`@fortawesome/free-solid-svg-icons`, already a
+project dependency) chosen for closest semantic/visual match to the
+`ref/`/`agentgraph/` screenshots (read directly via the Read tool), e.g.
+`faBoxArchive` for Data Intake/iMMS, `faHourglassHalf` for Cover
+Monitor. This is a deliberate line-icon style, not an attempt at Paper's
+more illustrative/isometric per-node icon art - if `paper-desktop`
+reconnects in a later session, these are the components to swap
+(`web/src/components/ui/icons.tsx` is the single file that would need
+updating; every consumer goes through `AppIcon`/semantic names, not raw
+icon imports).
