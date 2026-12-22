@@ -203,7 +203,7 @@ and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
 - [x] P4.1-P4.10 Screens 00(P3)/01-10 screenshotted and checked against `ref/0N`; depot-name display fixed everywhere (02/03/04/05/06/08/Proposals list); two real bugs found and fixed (Weekly run "Run now" crash, driver-percentage double-multiply on Item detail); custom-control items (depot filter, "Last 12 weeks" select) deliberately deferred to Phase P8 rather than adding native `<select>`s that would need re-doing; AAC "Rs" prefix and a cost-magnitude anomaly reviewed and left for P8/P7 respectively, not guessed at
 - [x] P4.11 Proposals list + Audit log confirmed as shell reuse; Proposals list's depot columns fixed same as Exceptions/Items
 - [x] P4.12 Visual-check screenshots for 8 of 10 screens + Proposals list logged to `docs/sanchay/reference/compare/REPORT.md` (00 in P3; 01 Home and 09 Stock policy screenshotted but no diff beyond already-covered items; Audit log empty-state only, no proposals/decisions exist yet to populate it)
-- [ ] P4.13 PR `sanchay/stage-09-p4` -> `sanchay/stage-09-final`
+- [x] P4.13 PR `sanchay/stage-09-p4` -> `sanchay/stage-09-final`
 
 ### P5 — The 13 states, targets R-UI-S01..S13
 - [ ] P5.1-P5.13 One state per task, reachable by real trigger and `?state=sNN`
