@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { AppShell } from "@/components/shell/AppShell";
 import { ItemDetail } from "@/screens/sanchay/ItemDetail";
 import { getItemDetail, getAudit } from "@/lib/api";
+import { depotName } from "@/lib/format";
 
 export default async function ItemDetailPage({
   params,
@@ -19,7 +21,19 @@ export default async function ItemDetailPage({
   const data = await getItemDetail(decodedPl, decodedDepot, { state });
   const history = await getAudit({ entity_type: "forecast", entity_id: `${decodedPl}/${decodedDepot}` });
   return (
-    <AppShell>
+    <AppShell
+      breadcrumb={
+        <>
+          <Link href="/items" className="text-muted hover:underline">
+            Items
+          </Link>
+          <span className="text-muted">/</span>
+          <span className="text-muted">{data.description}</span>
+          <span className="text-muted">/</span>
+          <span className="font-medium">{depotName(data.depot_code)}</span>
+        </>
+      }
+    >
       <ItemDetail data={data} history={history} tab={tab ?? "forecast"} />
     </AppShell>
   );

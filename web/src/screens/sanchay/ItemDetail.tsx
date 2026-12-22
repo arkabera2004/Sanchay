@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { depotName, formatShortDate, formatMoneyIndian } from "@/lib/format";
+import { depotName, formatShortDate, formatQtyIndian } from "@/lib/format";
 import { formatDecisionTime } from "@/lib/time";
 import type { ItemDetailOut, AuditEntry } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
@@ -36,17 +36,18 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
           <h1 className="ts-title">{data.description}</h1>
           <div className="flex items-center gap-2 mt-1 ts-body text-muted">
             <span>
-              PL {data.pl_number} - {depotName(data.depot_code)}
+              PL {data.pl_number} · {depotName(data.depot_code)}
             </span>
-            {data.tags.map((t) => (
-              <Chip key={t}>{t}</Chip>
-            ))}
+            <Chip>{data.criticality.charAt(0).toUpperCase() + data.criticality.slice(1)}</Chip>
             <Chip>{data.pattern}</Chip>
             <Chip tone={confidenceTone}>{data.confidence_band} confidence</Chip>
           </div>
         </div>
         <div className="flex gap-2">
           <BodhamPanel pl={data.pl_number} depot={data.depot_code} />
+          {tab === "forecast" && data.confidence_band === "Low" ? (
+            <MarkReviewedButton pl={data.pl_number} depot={data.depot_code} />
+          ) : null}
         </div>
       </div>
 
@@ -65,7 +66,6 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
         <Banner
           tone="amber"
           title={`Low confidence: this forecast was right only ${data.backtest_accuracy_pct.toFixed(0)}% of the time in the backtest`}
-          actions={<MarkReviewedButton pl={data.pl_number} depot={data.depot_code} />}
         >
           Treat the number as a guide and check by hand.
         </Banner>
@@ -107,11 +107,11 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">AAC on record</dt>
-              <dd>{data.aac_on_record ? formatMoneyIndian(data.aac_on_record) : "Not set"}</dd>
+              <dd>{data.aac_on_record ? formatQtyIndian(data.aac_on_record) : "Not set"}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">Proposed AAC</dt>
-              <dd>{formatMoneyIndian(data.proposed_aac)}</dd>
+              <dd>{formatQtyIndian(data.proposed_aac)}</dd>
             </div>
           </dl>
           <Link href="/policy" className="text-action ts-small mt-3 inline-block">
@@ -165,11 +165,12 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
       ) : null}
 
       {tab === "forecast" ? (
+      <>
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="card p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="ts-section font-semibold">Issues per month</h2>
-            <ChartLegend hasSimilar={!!data.similar_item} hasAac={data.aac_on_record_monthly != null} />
+            <ChartLegend hasSimilar={!!data.similar_item} aacMonthly={data.aac_on_record_monthly} />
           </div>
           <ForecastChart
             history={data.history}
@@ -242,16 +243,18 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
                   {data.aac_change_pct > 0 ? "+" : ""}
                   {(data.aac_change_pct * 100).toFixed(0)}%
                 </Chip>
+              ) : data.aac_on_record == null ? (
+                <Chip tone="pass">New</Chip>
               ) : null}
             </div>
             <div className="flex gap-6 mt-2">
               <div>
                 <div className="text-muted ts-table-header">On record</div>
-                <div className="font-semibold">{data.aac_on_record ? formatMoneyIndian(data.aac_on_record) : "Not set"}</div>
+                <div className="font-semibold">{data.aac_on_record ? formatQtyIndian(data.aac_on_record) : "Not set"}</div>
               </div>
               <div>
                 <div className="text-muted ts-table-header">Proposed</div>
-                <div className="font-semibold">{formatMoneyIndian(data.proposed_aac)}</div>
+                <div className="font-semibold">{formatQtyIndian(data.proposed_aac)}</div>
               </div>
             </div>
             {data.aac_reasons.length > 0 ? (
@@ -281,16 +284,46 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
           ) : null}
         </div>
       </div>
+
+      {data.confidence_band === "Low" && data.confidence_reasons.length > 0 ? (
+        <div className="card p-5">
+          <h2 className="ts-section font-semibold mb-3">Why confidence is low</h2>
+          <ul className="flex flex-col gap-1 ts-body text-body list-disc list-inside">
+            {data.confidence_reasons.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {data.similar_item ? (
+        <div className="card p-5">
+          <h2 className="ts-section font-semibold mb-3">Why this similar item</h2>
+          <div className="flex flex-col gap-2 ts-body">
+            {[
+              { label: "Same use on the wagon", match: data.similar_item.same_wagon_use },
+              { label: "Same depot and fleet", match: data.similar_item.same_family },
+              { label: "Same vendor group", match: data.similar_item.same_vendor_group },
+            ].map((row) => (
+              <div key={row.label} className="flex items-center justify-between">
+                <span>{row.label}</span>
+                <Chip tone={row.match ? "pass" : "neutral"}>{row.match ? "Match" : "Different"}</Chip>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      </>
       ) : null}
     </div>
   );
 }
 
-function ChartLegend({ hasSimilar, hasAac }: { hasSimilar: boolean; hasAac: boolean }) {
+function ChartLegend({ hasSimilar, aacMonthly }: { hasSimilar: boolean; aacMonthly: number | null }) {
   return (
     <div className="flex items-center gap-3 ts-small text-muted">
       <span className="flex items-center gap-1">
-        <span className="inline-block w-3 h-0.5 bg-body" /> Actual
+        <span className="inline-block w-3 h-0.5 bg-body" /> Issues
       </span>
       <span className="flex items-center gap-1">
         <span className="inline-block w-3 h-0.5 bg-action" /> Forecast
@@ -298,9 +331,9 @@ function ChartLegend({ hasSimilar, hasAac }: { hasSimilar: boolean; hasAac: bool
       <span className="flex items-center gap-1">
         <span className="inline-block w-3 h-2 bg-action-bg" /> Likely range
       </span>
-      {hasAac ? (
+      {aacMonthly != null ? (
         <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-0.5 border-t border-dashed border-muted" /> AAC on record
+          <span className="inline-block w-3 h-0.5 border-t border-dashed border-muted" /> AAC on record, {formatQtyIndian(aacMonthly)} a month
         </span>
       ) : null}
       {hasSimilar ? (

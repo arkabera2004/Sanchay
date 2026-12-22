@@ -175,6 +175,7 @@ export type ItemDetailOut = {
   criticality: string;
   pattern: string;
   confidence_band: string;
+  confidence_reasons: string[];
   tags: string[];
   aac_on_record_monthly: number | null;
   history: SeriesPoint[];
