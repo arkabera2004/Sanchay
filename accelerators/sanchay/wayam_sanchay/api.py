@@ -374,6 +374,9 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
     by_depot: dict[str, int] = {}
     for row in exceptions:
         by_depot[row["depot_code"]] = by_depot.get(row["depot_code"], 0) + 1
+    held_by_depot: dict[str, int] = {}
+    for _pl, depot_code in item_depot_rows:
+        held_by_depot[depot_code] = held_by_depot.get(depot_code, 0) + 1
 
     accuracy_12w = get_accuracy(weeks=12)
 
@@ -400,7 +403,10 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
             donor_depot_count=_donor_depot_count(policy_rows, items_by_pl),
             low_confidence_count=sum(1 for r in exceptions if "low confidence" in (r["exception_tags"] or "")),
         ),
-        exceptions_by_depot=[DepotCount(depot_code=d, count=c) for d, c in sorted(by_depot.items(), key=lambda kv: -kv[1])],
+        exceptions_by_depot=[
+            DepotCount(depot_code=d, count=c, items_held=held_by_depot.get(d, 0))
+            for d, c in sorted(by_depot.items(), key=lambda kv: -kv[1])
+        ],
     )
 
 

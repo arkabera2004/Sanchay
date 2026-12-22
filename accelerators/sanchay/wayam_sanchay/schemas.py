@@ -53,6 +53,7 @@ class DecideFirstItem(BaseModel):
 class DepotCount(BaseModel):
     depot_code: str
     count: int
+    items_held: int
 
 
 class WhatChangedThisWeek(BaseModel):
