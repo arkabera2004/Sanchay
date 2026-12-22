@@ -25,3 +25,14 @@ export function formatShortDate(iso: string | null | undefined): string {
   if (!iso) return "-";
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
+
+/** Indian money format: plain grouped rupees under 1 lakh (ref/03 "Rs 986"),
+ * lakh/crore words at and above that (ref/05 "Rs 18.4 lakh", ref/09
+ * "Rs 21 lakh") - never a raw number. */
+export function formatMoneyIndian(n: number): string {
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  if (abs >= 1e7) return `${sign}Rs ${(abs / 1e7).toFixed(1).replace(/\.0$/, "")} crore`;
+  if (abs >= 1e5) return `${sign}Rs ${(abs / 1e5).toFixed(1).replace(/\.0$/, "")} lakh`;
+  return `${sign}Rs ${abs.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+}

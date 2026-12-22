@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PolicyOut } from "@/lib/api";
 import { savePolicyDraft, sendPolicyDraft, previewPolicyDraft, type PolicyPreview } from "@/lib/actions";
 import { RadioDot } from "@/components/ui/RadioDot";
+import { formatMoneyIndian } from "@/lib/format";
 
 const CRITICALITY_META: Record<string, { label: string; description: string; review: string }> = {
   safety: { label: "Safety", description: "A shortage stops a wagon", review: "Weekly" },
@@ -163,7 +164,8 @@ export function Policy({ data }: { data: PolicyOut }) {
                 <div className="flex justify-between">
                   <dt>Stock value held</dt>
                   <dd>
-                    {preview.stock_value_delta_rs > 0 ? "+" : ""}Rs {Math.abs(preview.stock_value_delta_rs).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
+                    {preview.stock_value_delta_rs > 0 ? "+" : ""}
+                    {formatMoneyIndian(preview.stock_value_delta_rs)}
                   </dd>
                 </div>
               </dl>
