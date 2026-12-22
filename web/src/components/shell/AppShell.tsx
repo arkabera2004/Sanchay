@@ -1,7 +1,9 @@
 import { Sidebar } from "./Sidebar";
-import { SearchBox } from "./SearchBox";
+import { Breadcrumb } from "./Breadcrumb";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
 import { getSnapshot } from "@/lib/api";
+import { AppIcon } from "@/components/ui/icons";
+import { IconButton } from "@/components/ui/IconButton";
 
 export async function AppShell({
   children,
@@ -21,16 +23,20 @@ export async function AppShell({
           className="flex items-center justify-between border-b border-line bg-white px-6 shrink-0"
           style={{ height: "var(--topbar-height)" }}
         >
-          <div className="flex items-center gap-2 text-[13px]">
-            <SearchBox />
+          <div className="flex items-center gap-2 ts-body">
+            <Breadcrumb />
           </div>
           <div className="flex items-center gap-2">
-            <button className="btn-secondary">Ask Bodham</button>
+            <IconButton icon="bell" label="Notifications" />
+            <button className="btn-secondary inline-flex items-center gap-1.5">
+              <AppIcon name="ask-bodham" />
+              Ask Bodham
+            </button>
             <RunNowButton />
           </div>
         </header>
         <main className="flex-1 overflow-y-auto px-8 py-7">
-          {title ? <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em] mb-1">{title}</h1> : null}
+          {title ? <h1 className="ts-title mb-1">{title}</h1> : null}
           {children}
         </main>
       </div>

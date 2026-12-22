@@ -159,3 +159,93 @@ found. Branch `sanchay`, stage branches `sanchay/stage-0N`.
 - [ ] Open PR sanchay-stage-08 -> sanchay/integration (do not merge without asking)
 - [x] Leave servers running, print URL
 - [ ] Print final task table + open points (done in the session's final report, not this file)
+
+## Stage 09 — final end-to-end build against the 4 reference folders
+
+Branch `sanchay/stage-09-final`, cut from `design/command-center` (not
+`sanchay/integration` - see DECISIONS.md's "Stage 09: branch base
+deviation"). Phase branches `sanchay/stage-09-pN`, PR per phase into
+`sanchay/stage-09-final`, one final PR `sanchay/stage-09-final` ->
+`sanchay/integration` at the end. Task IDs below map to
+`docs/sanchay/REQUIREMENTS.md` row IDs; see that file for the full ledger
+and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
+
+### P0 — Setup (this phase)
+- [x] P0.1 `docs/sanchay/reference/INDEX.md` - screenshot-to-identity map
+- [x] P0.2 `docs/sanchay/REQUIREMENTS.md` - full requirements ledger + audit (R-UI/R-HO/R-AG/R-SD)
+- [x] P0.3 Log branch-base deviation and Poisson-gate non-trigger in DECISIONS.md
+- [x] P0.4 Open PR `sanchay/stage-09-p0` -> `sanchay/stage-09-final`, merge (PR #21)
+
+### P1 — Design-system foundation (light), targets R-SD-03.*/03.02, R-HO-02.01/02.02, R-SD-general.*
+- [x] P1.1 Tier 1 reference tokens (raw palette) as `--ref-*` vars in `web/src/app/globals.css`; type scale as `ts-*` utilities; existing spacing/radius constants (sidebar 232px/topbar 48px/card radius 12/chip radius 999) kept as-is, already correct
+- [x] P1.2 Tier 2 semantic tokens (`--color-*`) now derive from Tier 1; type scale named per role (title/section/body/small/table-header) matching Board 2's values
+- [x] P1.3 Tier 2 exposed as Tailwind v4 `@theme` vars (auto-generates `bg-*`/`text-*` utilities) and `@utility ts-*` classes
+- [x] P1.4 Migrated all 33 Sanchay screens/components off arbitrary `text-[Npx]`/`leading-[Npx]`/`tracking-[]` values (commit f34dea1)
+- [x] P1.5 Grep audit clean: zero hex colors, zero arbitrary type-scale brackets under `web/src/` excl. `command-center/`; `tabular-nums` applied globally
+- [x] P1.6 PR `sanchay/stage-09-p1` -> `sanchay/stage-09-final`
+
+### P2 — Icons, logo, brand, targets R-SD-05.*, R-UI-00.01
+- [x] P2.1 Central icon registry file (semantic name -> icon component) + `AppIcon` primitive
+- [x] P2.2 `IconButton` with consistent sizing/padding/hit area + hover tooltip (R-SD-05.04)
+- [x] P2.3 Sanchay logo mark (orange tile + "Sanchay · Stores") wired into Sidebar + favicon; exact `ref/00` pixel check still Phase P3
+- [x] P2.4 Icons for the 6 agent step cards (Weekly run screen) - FA equivalents, Paper asset unreachable (see DECISIONS.md)
+- [x] P2.5 Icons for source cards (iMMS/UDM/IREPS) matching `ref/10`; linked tools (Purti/Sankalp/Bodham) stay text-only per ref - no icon tiles shown there
+- [ ] P2.6 Accessible labels on every icon-only control (R-SD-05.03) - `IconButton` enforces this for new controls; full existing-control audit deferred to P8
+- [x] P2.7 PR `sanchay/stage-09-p2` -> `sanchay/stage-09-final`
+
+### P3 — Shell, targets R-UI-00.*
+- [x] P3.1 Sidebar pixel match to `ref/00` (232px, grouped nav, counts, "Data is current" card, user chip)
+- [x] P3.2 Top bar pixel match (48px, breadcrumb, bell, Ask Bodham, Run now) - found search/breadcrumb were swapped, fixed
+- [x] P3.3 Visual-check screenshot vs `ref/00` at 1440x900, logged to `docs/sanchay/reference/compare/REPORT.md`
+- [x] P3.4 PR `sanchay/stage-09-p3` -> `sanchay/stage-09-final`
+
+### P4 — Screens 01-10 + Proposals list + Audit log, targets R-UI-01..10.*
+- [ ] P4.1-P4.10 One screen per task, each against its `ref/0N` image section by section, wired to the real API
+- [ ] P4.11 Proposals list + Audit log confirmed as shell reuse, no new design needed
+- [ ] P4.12 Visual-check screenshots for all 10 screens vs `ref/`, REPORT.md entries fixed until clean
+- [ ] P4.13 PR `sanchay/stage-09-p4` -> `sanchay/stage-09-final`
+
+### P5 — The 13 states, targets R-UI-S01..S13
+- [ ] P5.1-P5.13 One state per task, reachable by real trigger and `?state=sNN`
+- [ ] P5.14 Visual-check screenshots for all 13 states vs `ref/`
+- [ ] P5.15 PR `sanchay/stage-09-p5` -> `sanchay/stage-09-final`
+
+### P6 — Backend completeness vs handoff + agent graph, targets R-HO-03.*, R-AG-*
+- [ ] P6.1 Confirm all 40 agent-graph nodes are logged per run and visible on Weekly run (step-card counts/durations)
+- [ ] P6.2 "Today vs with Sanchay" card content (R-AG-04.02)
+- [ ] P6.3 Rights/undo/policy draft-preview-send/sources test-extract re-verified end to end
+- [ ] P6.4 PR `sanchay/stage-09-p6` -> `sanchay/stage-09-final`
+
+### P7 — Numbers reconciliation, targets R-HO-04.09, R-HO-05.04
+- [ ] P7.1 Root-cause table: 345 (full run) vs 14 (true-parameter oracle) exceptions, building on S5R.02/S5R.08's existing diagnosis
+- [ ] P7.2 Root-cause table: hero PR-0412 donor/quantities (current: WD-G 300/0 per S5S.02) vs Board 1's WD-D 900/4,200 story, building on S5R.03/S5R.04/S5S.02
+- [ ] P7.3 Fix any remaining real causes found (not generator fudging); re-run full weekly run, record before/after in STAGE-09.md
+- [ ] P7.4 Confirm GENERATOR: POISSON APPROVED still absent; leave generator noise model unchanged (logged in DECISIONS.md)
+- [ ] P7.5 PR `sanchay/stage-09-p7` -> `sanchay/stage-09-final`
+
+### P8 — Interactions & accessibility, targets R-HO-02.04/02.08/02.10, R-UI-02.07/05.06/07.07, R-SD-05.*
+- [ ] P8.1 Custom Select/Combobox/SegmentedTabs/Checkbox/Radio/Toast components, replace native controls everywhere
+- [ ] P8.2 Indian number formats (money grouping, thousands separators) + PL "NNNN NNNN" render helper, applied screen-wide
+- [ ] P8.3 Colour rules: days-of-cover red/amber/ink, proposed-AAC red/green/muted, confidence chip (never hidden)
+- [ ] P8.4 `/` search focus + J/K/Enter row nav on every table (not just Items)
+- [ ] P8.5 Dialog focus trap, close on Escape, return focus to opener
+- [ ] P8.6 Decision panel autosave-as-draft on field blur
+- [ ] P8.7 Weekly run: live polling every 2s while running, stop on done/failed/paused
+- [ ] P8.8 axe accessibility pass, no serious/critical violations
+- [ ] P8.9 PR `sanchay/stage-09-p8` -> `sanchay/stage-09-final`
+
+### P9 — End-to-end proof
+- [ ] P9.1 Playwright link crawler (every nav item/link/button, no 404s, no console errors)
+- [ ] P9.2 One feature test each: approve, change+approve, reject with reason, undo, comment as view-only, policy draft->preview->send, run pause/resume, retry from failed step, test connection, extract now, Ask Bodham with source chips, mark low-confidence reviewed
+- [ ] P9.3 All 13 states covered, visual diff per screen
+- [ ] P9.4 Golden tape re-verified
+- [ ] P9.5 Literal fresh clone into a temp folder, four commands, end to end
+- [ ] P9.6 PR `sanchay/stage-09-p9` -> `sanchay/stage-09-final`
+
+### P10 — Docs & handoff
+- [ ] P10.1 README four commands + ports + screen descriptions refreshed
+- [ ] P10.2 TESTING.md manual checklist table refreshed
+- [ ] P10.3 STAGE-09.md: proof numbers, before/after screenshots, open points
+- [ ] P10.4 REQUIREMENTS.md: every row done or explicitly logged conflict/blocked with a default
+- [ ] P10.5 Final PR `sanchay/stage-09-final` -> `sanchay/integration`, merged once brief Section 4's Definition of Done holds
+- [ ] P10.6 Print final report per brief Section 5, leave backend (8010)/frontend (3000) running

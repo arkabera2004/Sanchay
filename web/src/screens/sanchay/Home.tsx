@@ -22,7 +22,7 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
         </Banner>
       ) : null}
       <div>
-        <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Monday brief</h1>
+        <h1 className="ts-title">Monday brief</h1>
         <p className="text-body mt-1">
           {weekOf ? `Week of ${weekOf}. ` : ""}
           {data.items_checked.toLocaleString("en-IN")} items across {data.depots_checked} depots were checked
@@ -56,7 +56,7 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
 
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="card p-5">
-          <h2 className="text-[15px] font-semibold mb-3">Decide first</h2>
+          <h2 className="ts-section font-semibold mb-3">Decide first</h2>
           <div className="flex flex-col divide-y divide-line">
             {data.decide_first.map((row) => (
               <Link
@@ -68,11 +68,11 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
                   <span className={`font-semibold ${daysTone(row.days_left) === "fail" ? "text-fail" : daysTone(row.days_left) === "amber" ? "text-amber" : "text-ink"}`}>
                     {row.days_left.toFixed(0)}
                   </span>
-                  <span className="text-[11px] text-muted ml-1">days</span>
+                  <span className="ts-table-header text-muted ml-1">days</span>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="truncate">
-                    {row.description} <span className="text-muted text-[12px]">PL {row.pl_number}</span>
+                    {row.description} <span className="text-muted ts-small">PL {row.pl_number}</span>
                   </div>
                   <div className="flex gap-1 mt-1">
                     {row.tags.map((tag) => (
@@ -88,15 +88,15 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
             {data.decide_first.length === 0 ? <p className="text-muted py-3">Nothing waiting on you right now.</p> : null}
           </div>
           {data.decide_first_more_count > 0 ? (
-            <Link href="/exceptions" className="text-action text-[12px] mt-3 inline-block">
+            <Link href="/exceptions" className="text-action ts-small mt-3 inline-block">
               {data.decide_first_more_count} more items below reorder point - open the exception queue
             </Link>
           ) : null}
         </div>
 
         <div className="card p-5">
-          <h2 className="text-[15px] font-semibold mb-3">What changed this week</h2>
-          <ul className="flex flex-col gap-2 text-[13px]">
+          <h2 className="ts-section font-semibold mb-3">What changed this week</h2>
+          <ul className="flex flex-col gap-2 ts-body">
             <li>
               <span className="font-semibold">{data.what_changed_this_week.aac_moved_count}</span> items where the
               proposed AAC moved more than 10%
@@ -115,12 +115,12 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
             </li>
           </ul>
 
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-muted mt-5 mb-2">
+          <h3 className="ts-small font-semibold uppercase text-muted mt-5 mb-2">
             Items below reorder point, by depot
           </h3>
           <div className="flex flex-col gap-1">
             {data.exceptions_by_depot.slice(0, 5).map((d) => (
-              <div key={d.depot_code} className="flex items-center justify-between text-[13px]">
+              <div key={d.depot_code} className="flex items-center justify-between ts-body">
                 <span>{d.depot_code}</span>
                 <span className="text-muted">{d.count}</span>
               </div>

@@ -13,11 +13,11 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <Link href="/proposals" className="text-[12px] text-muted hover:underline">
+        <Link href="/proposals" className="ts-small text-muted hover:underline">
           Proposals
         </Link>
         <div className="flex items-center gap-2">
-          <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Proposal PR-{String(proposal.id).padStart(4, "0")}</h1>
+          <h1 className="ts-title">Proposal PR-{String(proposal.id).padStart(4, "0")}</h1>
           <Chip tone={proposalStatusTone(proposal.status)}>{proposalStatusLabel(proposal.status)}</Chip>
         </div>
         <p className="text-body mt-1">
@@ -28,8 +28,8 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="flex flex-col gap-4">
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">What is proposed</h2>
-            <div className="flex flex-col gap-2 text-[13px]">
+            <h2 className="ts-section font-semibold mb-3">What is proposed</h2>
+            <div className="flex flex-col gap-2 ts-body">
               {proposal.transfer_qty > 0 ? (
                 <p>
                   <span className="font-semibold">A:</span> Transfer {proposal.transfer_qty.toLocaleString("en-IN")} from{" "}
@@ -48,20 +48,20 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
           </div>
 
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Options priced by Sankalp</h2>
+            <h2 className="ts-section font-semibold mb-3">Options priced by Sankalp</h2>
             <OptionTiles options={proposal.options} />
           </div>
 
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Reasons and sources</h2>
+            <h2 className="ts-section font-semibold mb-3">Reasons and sources</h2>
             <div className="flex flex-col divide-y divide-line">
               {proposal.reasons.map((r, i) => (
                 <div key={i} className="py-2 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Chip>{r.source}</Chip>
-                    <span className="text-[13px]">{r.text}</span>
+                    <span className="ts-body">{r.text}</span>
                   </div>
-                  <span className="text-[12px] text-action shrink-0">{r.record_ref}</span>
+                  <span className="ts-small text-action shrink-0">{r.record_ref}</span>
                 </div>
               ))}
             </div>
@@ -69,12 +69,12 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
 
           {proposal.comments.length > 0 ? (
             <div className="card p-5">
-              <h2 className="text-[15px] font-semibold mb-3">Comments</h2>
+              <h2 className="ts-section font-semibold mb-3">Comments</h2>
               <div className="flex flex-col gap-3">
                 {proposal.comments.map((c, i) => (
-                  <div key={i} className="text-[13px]">
+                  <div key={i} className="ts-body">
                     <span className="font-semibold">{c.author}</span>{" "}
-                    <span className="text-muted text-[12px]">{c.created_at}</span>
+                    <span className="text-muted ts-small">{c.created_at}</span>
                     <p className="text-body">{c.text}</p>
                   </div>
                 ))}
@@ -87,16 +87,16 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
           <DecisionPanel proposal={proposal} withinUndoWindow={withinUndoWindow} />
 
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Timeline</h2>
-            <div className="flex flex-col gap-3 text-[13px]">
+            <h2 className="ts-section font-semibold mb-3">Timeline</h2>
+            <div className="flex flex-col gap-3 ts-body">
               <div>
                 <div className="font-medium">Proposal drafted</div>
-                <div className="text-muted text-[12px]">{proposal.created_at}</div>
+                <div className="text-muted ts-small">{proposal.created_at}</div>
               </div>
               {proposal.decided_at ? (
                 <div>
                   <div className="font-medium">{proposalStatusLabel(proposal.status)}</div>
-                  <div className="text-muted text-[12px]">
+                  <div className="text-muted ts-small">
                     {proposal.decided_at} by {proposal.decided_by}
                   </div>
                 </div>

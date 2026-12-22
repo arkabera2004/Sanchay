@@ -31,8 +31,8 @@ export function Banner({
     <div className={`rounded-xl border px-4 py-3 ${TONE_BG[tone]}`}>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className={`font-semibold text-[13px] ${TONE_TEXT[tone]}`}>{title}</p>
-          {children ? <div className="text-[13px] text-body mt-1">{children}</div> : null}
+          <p className={`font-semibold ts-body ${TONE_TEXT[tone]}`}>{title}</p>
+          {children ? <div className="ts-body text-body mt-1">{children}</div> : null}
         </div>
         {actions ? <div className="flex gap-2 shrink-0">{actions}</div> : null}
       </div>

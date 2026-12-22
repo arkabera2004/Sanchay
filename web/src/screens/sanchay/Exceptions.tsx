@@ -14,7 +14,7 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
   if (data.total === 0) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Exceptions</h1>
+        <h1 className="ts-title">Exceptions</h1>
         <Banner tone="pass" title="All clear - nothing is below its reorder point right now">
           The next check runs tonight at 02:10.
         </Banner>
@@ -32,7 +32,7 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Exceptions</h1>
+        <h1 className="ts-title">Exceptions</h1>
         <p className="text-body mt-1">
           {data.total} items are below their reorder point. Sorted by days of cover left.
         </p>
@@ -48,9 +48,9 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
       <SegmentedTabs tabs={tabs} active={tab} hrefFor={(key) => `/exceptions?tab=${key}`} />
 
       <div className="card overflow-hidden">
-        <table className="w-full text-[13px]">
+        <table className="w-full ts-body">
           <thead>
-            <tr className="bg-surface text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+            <tr className="bg-surface ts-table-header text-muted text-left">
               <th className="px-4 h-9 font-semibold">Days left</th>
               <th className="px-4 h-9 font-semibold">Item</th>
               <th className="px-4 h-9 font-semibold">Depot</th>
@@ -71,11 +71,11 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
                     <span className={`font-semibold ${tone === "fail" ? "text-fail" : tone === "amber" ? "text-amber" : "text-ink"}`}>
                       {row.days_left.toFixed(0)}
                     </span>
-                    <span className="text-[11px] text-muted ml-1">days</span>
+                    <span className="ts-table-header text-muted ml-1">days</span>
                   </td>
                   <td className="px-4 py-2.5">
                     {row.description}
-                    <div className="text-muted text-[12px]">PL {row.pl_number}</div>
+                    <div className="text-muted ts-small">PL {row.pl_number}</div>
                   </td>
                   <td className="px-4 py-2.5">{row.depot_code}</td>
                   <td className="px-4 py-2.5 text-right">{row.on_hand.toLocaleString("en-IN")}</td>
@@ -108,7 +108,7 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
         </table>
       </div>
 
-      <p className="text-[12px] text-muted">
+      <p className="ts-small text-muted">
         Showing {data.rows.length} of {data.total}
       </p>
     </div>

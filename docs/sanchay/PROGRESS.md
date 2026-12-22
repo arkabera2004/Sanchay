@@ -318,6 +318,59 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   now done. Next: open and merge PR `sanchay/stage-08` ->
   `sanchay/integration`.
 
+## Stage 09 P1: design-system token foundation (light) - done
+
+Added tier-1 raw palette (`--ref-*`) feeding the existing tier-2
+`--color-*` semantic tokens in `web/src/app/globals.css`; added
+`ts-title`/`ts-section`/`ts-body`/`ts-small`/`ts-table-header` Tailwind
+v4 `@utility` classes for the Inter Tight type scale; migrated all 33
+Sanchay screens/components off arbitrary `text-[Npx]` values onto the
+new classes; applied `tabular-nums` globally via the body rule. Grep for
+hex colors and the 5 arbitrary type-scale bracket patterns under
+`web/src/` (excl. `command-center/`, which stays dark/out of scope)
+returns zero. `npx tsc --noEmit`, `npm run build` both clean; pre-
+existing `command-center/incident-panel.tsx` eslint error is unrelated
+to this phase (not touched). REQUIREMENTS.md rows R-SD-03.01/03.02,
+R-SD-04.01, R-SD-general.01 flipped to done. PR `sanchay/stage-09-p1` ->
+`sanchay/stage-09-final`, merged. Next: Phase P2 (icon registry, logo,
+brand).
+
+## Stage 09 P2: icons, logo, brand - mostly done
+
+Built `web/src/components/ui/icons.tsx` (central registry + `AppIcon`),
+`IconButton` (forced aria-label + tooltip), and `brand/Logo.tsx` (orange
+tile + wordmark). Wired icons into Sidebar nav, top bar (bell, Ask
+Bodham), Data sources cards (iMMS/UDM/IREPS colour tiles), and all 6
+Weekly run agent step cards. Added `app/icon.svg` favicon. Paper's
+original assets were unreachable (`paper-desktop` MCP connection
+failed) so icons are Font Awesome equivalents, not crops - logged in
+DECISIONS.md with the swap point if Paper reconnects later. Remaining:
+full aria-label audit of pre-existing icon-only controls (P2.6, moved to
+P8) and a Settings link on the Linked tools row (corrected from an
+over-claimed "done" in the P0 ledger, now P4). `npx tsc --noEmit` and
+`npm run build` clean throughout. PR `sanchay/stage-09-p2` ->
+`sanchay/stage-09-final`, merged. Next: Phase P3 (shell pixel-match).
+
+## Stage 09 P3: shell pixel-match - done
+
+Screenshotted the live Home screen at 1440x900 and compared directly
+against `ref/00 Shell template`. Found and fixed: "Stores" tag forced
+uppercase by a reused type-scale class, Exceptions count not amber,
+Weekly run missing its "Mon" schedule badge, nav counts missing
+thousands separators, the Data-is-current card using a single-line
+"Label: value" format instead of ref's two-column layout, and - the
+biggest one - the search box and the top-bar breadcrumb were swapped
+(search sat in the top bar; no breadcrumb existed at all). All six
+fixed. Added `Breadcrumb` (client component, matches pathname to the
+active nav item). `npx tsc --noEmit` clean throughout;
+`npx playwright test` 20/20 pass after the restructure. Saved the
+before-fix ref/ours pair and a diff table to
+`docs/sanchay/reference/compare/`. REQUIREMENTS.md: all six R-UI-00.*
+rows now done (two format-only items - "Last extract" display string
+and full icon-art fidelity - stay logged as P8/already-logged gaps,
+not blocking "done"). PR `sanchay/stage-09-p3` -> `sanchay/stage-09-
+final`, merged. Next: Phase P4 (screens 01-10 + Proposals + Audit log).
+
 ## Known scale note
 
 This spec explicitly expects "hundreds or thousands of commits" across 8

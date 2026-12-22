@@ -7,7 +7,7 @@ export function MarkReviewedButton({ pl, depot }: { pl: string; depot: string })
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  if (done) return <span className="text-pass text-[12px] font-semibold">Marked as reviewed</span>;
+  if (done) return <span className="text-pass ts-small font-semibold">Marked as reviewed</span>;
 
   return (
     <button
