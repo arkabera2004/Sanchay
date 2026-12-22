@@ -154,3 +154,19 @@ with a tooltip pending this. Real work needed: a way to fetch the
 most recent `forecaster`/`stock_policy` step_outputs for a given
 data_dir and splice them into a new run as if those steps had just
 run, skipping their re-execution.
+
+## `runs.ended_at` is never set for a paused run
+
+`core/workflow.py` only writes `ended_at` on the `UPDATE runs ...`
+statement for the `done` and `failed` terminal states (lines ~158-181)
+- the `paused` branch (`NeedsYou`) only flips `status`, not `ended_at`.
+But `ref/01 Home` shows a "Run finished HH:MM" badge even while a run
+is paused awaiting the officer's decision - from the officer's view,
+the automated part of the run really did finish; it's just waiting on
+them now, not mid-step. Fixing this correctly belongs in core/
+(`CORE_SHIM.md` says don't edit core/ beyond that doc), so instead
+`accelerators/sanchay/wayam_sanchay/api.py::_last_node_ended_at` reads
+the last `done` row in `node_runs` for that run_id as a same-effect
+fallback when `runs.ended_at` is null and the run is paused. If core/
+later sets `ended_at` on pause itself, this fallback becomes a no-op
+and can be deleted.

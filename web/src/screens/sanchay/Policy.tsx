@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { PolicyOut } from "@/lib/api";
 import { savePolicyDraft, sendPolicyDraft, previewPolicyDraft, type PolicyPreview } from "@/lib/actions";
+import { RadioDot } from "@/components/ui/RadioDot";
 
 const CRITICALITY_META: Record<string, { label: string; description: string; review: string }> = {
   safety: { label: "Safety", description: "A shortage stops a wagon", review: "Weekly" },
@@ -110,14 +111,14 @@ export function Policy({ data }: { data: PolicyOut }) {
             <h2 className="ts-section font-semibold mb-3">Lead time used</h2>
             <div className="flex flex-col gap-2">
               <label className={`border rounded-lg p-3 flex gap-2 ${leadTimeSource === "purti" ? "border-action bg-action-bg/40" : "border-line"}`}>
-                <input type="radio" checked={leadTimeSource === "purti"} readOnly className="mt-1" />
+                <RadioDot checked={leadTimeSource === "purti"} />
                 <div>
                   <div className="font-medium ts-body">Real lead time from Purti</div>
                   <div className="text-muted ts-small">Per vendor, with its spread. Updated each week.</div>
                 </div>
               </label>
               <label className={`border rounded-lg p-3 flex gap-2 ${leadTimeSource !== "purti" ? "border-action bg-action-bg/40" : "border-line"}`}>
-                <input type="radio" checked={leadTimeSource !== "purti"} readOnly className="mt-1" />
+                <RadioDot checked={leadTimeSource !== "purti"} />
                 <div>
                   <div className="font-medium ts-body">Fixed lead time from the purchase order</div>
                   <div className="text-muted ts-small">The figure assumed today.</div>

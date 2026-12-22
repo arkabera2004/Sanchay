@@ -5,7 +5,7 @@ export function SegmentedTabs({
   active,
   hrefFor,
 }: {
-  tabs: { key: string; label: string; count: number }[];
+  tabs: { key: string; label: string; count?: number }[];
   active: string;
   hrefFor: (key: string) => string;
 }) {
@@ -19,7 +19,7 @@ export function SegmentedTabs({
             active === tab.key ? "border-action text-action font-semibold" : "border-transparent text-body hover:text-ink"
           }`}
         >
-          {tab.label} {tab.count}
+          {tab.label} {tab.count !== undefined ? tab.count : ""}
         </Link>
       ))}
     </div>

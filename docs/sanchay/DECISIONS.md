@@ -590,3 +590,19 @@ only in a commit message because it's exactly the kind of gap Phase P6
 ("backend completeness") and P9 ("end-to-end proof") are meant to
 catch - worth knowing it was a P4 visual-check side effect, not planned
 P6/P9 work.
+
+## Running `pytest tests/sanchay` wipes the live dev backend's data
+
+`tests/sanchay/test_golden_tape.py` (and likely other fixtures) call
+`DB_PATH.unlink()` on `wayam_sanchay.store.DB_PATH`, which is the
+*same* `var/sanchay.db` the dev `uvicorn` server reads/writes when run
+with the default data dir. Running the backend test suite while a
+manually-triggered weekly run's data is being used for a live visual
+check (Playwright against `localhost:3000`) silently wipes that data -
+every screen reads back zeros right after, with no error. Hit this
+during the Stage 09 P5 visual-check pass: `pytest -k home` wiped
+`var/sanchay.db` mid-session, requiring a full `POST /sanchay/runs`
+replay (~7 min) to restore real data. Until tests use an isolated data
+dir/tmp path (a P6/P9 candidate improvement), avoid running the
+backend test suite against the same `var/` the dev server is using for
+a live check - or expect to re-run the weekly run afterward.

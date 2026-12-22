@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Radio } from "@/components/ui/Radio";
 
 const REASONS = ["Stock arrived since this was drafted", "Depot doesn't need it", "Wrong quantity", "Other"];
 
@@ -24,10 +25,7 @@ export function ReasonDialog({
         <h2 className="ts-section font-semibold">{title}</h2>
         <div className="flex flex-col gap-1">
           {REASONS.map((r) => (
-            <label key={r} className="flex items-center gap-2 ts-body">
-              <input type="radio" name="reject-reason" checked={reason === r} onChange={() => setReason(r)} />
-              {r}
-            </label>
+            <Radio key={r} name="reject-reason" checked={reason === r} onChange={() => setReason(r)} label={r} />
           ))}
         </div>
         <textarea

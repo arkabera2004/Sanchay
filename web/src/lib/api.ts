@@ -10,7 +10,7 @@ export type DecideFirstItem = {
   tags: string[];
 };
 
-export type DepotCount = { depot_code: string; count: number };
+export type DepotCount = { depot_code: string; count: number; items_held: number };
 
 export type WhatChangedThisWeek = {
   aac_moved_count: number;

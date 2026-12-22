@@ -27,7 +27,10 @@ export function Depots({ data }: { data: DepotsOut }) {
         {data.cards.map((card) => {
           const tone = coverTone(card.median_days_of_cover);
           return (
-            <div key={card.depot_code} className="card p-4 flex flex-col gap-2">
+            <div
+              key={card.depot_code}
+              className={`card p-4 flex flex-col gap-2 ${card.below_reorder_count > 0 ? "bg-amber-bg/40 border-amber/30" : ""}`}
+            >
               <div className="flex items-center justify-between">
                 <span className="font-semibold ts-body">{card.name}</span>
                 {card.below_reorder_count > 0 ? (

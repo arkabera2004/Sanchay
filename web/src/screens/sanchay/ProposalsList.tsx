@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { depotName } from "@/lib/format";
+import { depotName, formatShortDate } from "@/lib/format";
 import type { ProposalsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
@@ -54,7 +54,7 @@ export function ProposalsList({
                 <td className="px-4 py-2.5">
                   <Chip tone={proposalStatusTone(row.status)}>{proposalStatusLabel(row.status)}</Chip>
                 </td>
-                <td className="px-4 py-2.5 text-muted">{row.created_at}</td>
+                <td className="px-4 py-2.5 text-muted">{formatShortDate(row.created_at)}</td>
               </tr>
             ))}
           </tbody>

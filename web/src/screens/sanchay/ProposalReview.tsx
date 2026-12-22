@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { depotName } from "@/lib/format";
+import { depotName, formatShortDate } from "@/lib/format";
 import type { ProposalDetailOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
+import { Banner } from "@/components/ui/Banner";
 import { OptionTiles } from "@/components/sanchay/OptionTiles";
 import { DecisionPanel } from "@/components/sanchay/DecisionPanel";
-import { isWithinWindowOf } from "@/lib/time";
+import { CopyReferenceButton } from "@/components/sanchay/CopyReferenceButton";
+import { isWithinWindowOf, formatDecisionTime } from "@/lib/time";
 import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 const UNDO_WINDOW_MS = 30 * 60 * 1000;
@@ -22,9 +24,19 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
           <Chip tone={proposalStatusTone(proposal.status)}>{proposalStatusLabel(proposal.status)}</Chip>
         </div>
         <p className="text-body mt-1">
-          {proposal.description} - PL {proposal.pl_number} - {depotName(proposal.depot_code)} - drafted {proposal.created_at}
+          {proposal.description} - PL {proposal.pl_number} - {depotName(proposal.depot_code)} - drafted {formatShortDate(proposal.created_at)}
         </p>
       </div>
+
+      {proposal.decided_at ? (
+        <Banner
+          tone={proposalStatusTone(proposal.status) === "fail" ? "fail" : "pass"}
+          title={`${proposalStatusLabel(proposal.status)} by you ${formatDecisionTime(proposal.decided_at)}`}
+          actions={<CopyReferenceButton reference={`PR-${String(proposal.id).padStart(4, "0")}`} />}
+        >
+          {proposal.decision_reason}
+        </Banner>
+      ) : null}
 
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="flex flex-col gap-4">
@@ -75,7 +87,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
                 {proposal.comments.map((c, i) => (
                   <div key={i} className="ts-body">
                     <span className="font-semibold">{c.author}</span>{" "}
-                    <span className="text-muted ts-small">{c.created_at}</span>
+                    <span className="text-muted ts-small">{formatDecisionTime(c.created_at)}</span>
                     <p className="text-body">{c.text}</p>
                   </div>
                 ))}
@@ -92,13 +104,13 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
             <div className="flex flex-col gap-3 ts-body">
               <div>
                 <div className="font-medium">Proposal drafted</div>
-                <div className="text-muted ts-small">{proposal.created_at}</div>
+                <div className="text-muted ts-small">{formatShortDate(proposal.created_at)}</div>
               </div>
               {proposal.decided_at ? (
                 <div>
                   <div className="font-medium">{proposalStatusLabel(proposal.status)}</div>
                   <div className="text-muted ts-small">
-                    {proposal.decided_at} by {proposal.decided_by}
+                    {formatDecisionTime(proposal.decided_at)} by {proposal.decided_by}
                   </div>
                 </div>
               ) : (
