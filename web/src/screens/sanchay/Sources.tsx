@@ -2,6 +2,13 @@ import type { SourcesOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { TestConnectionButton } from "@/components/sanchay/SourceCardActions";
 import { ExtractNowButton } from "@/components/sanchay/ExtractNowButton";
+import { AppIcon, type IconName } from "@/components/ui/icons";
+
+const SOURCE_ICON: Record<string, { icon: IconName; tileClass: string }> = {
+  imms: { icon: "source-imms", tileClass: "source-tile-imms" },
+  udm: { icon: "source-udm", tileClass: "source-tile-udm" },
+  ireps: { icon: "source-ireps", tileClass: "source-tile-ireps" },
+};
 
 export function Sources({ data }: { data: SourcesOut }) {
   return (
@@ -21,7 +28,12 @@ export function Sources({ data }: { data: SourcesOut }) {
         {data.sources.map((s) => (
           <div key={s.key} className="card p-4 flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold ts-body">{s.name}</span>
+              <div className="flex items-center gap-3">
+                <span className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center ${SOURCE_ICON[s.key]?.tileClass ?? "source-tile-imms"}`}>
+                  <AppIcon name={SOURCE_ICON[s.key]?.icon ?? "source-imms"} />
+                </span>
+                <span className="font-semibold ts-body">{s.name}</span>
+              </div>
               <Chip tone={s.connected ? "pass" : "fail"}>{s.connected ? "Connected" : "Not connected"}</Chip>
             </div>
             <p className="ts-small text-muted">{s.description}</p>
