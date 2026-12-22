@@ -5,6 +5,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
 import { AppIcon } from "@/components/ui/icons";
+import { ExtractNowButton } from "@/components/sanchay/ExtractNowButton";
 
 const SETUP_STEPS = [
   {
@@ -99,11 +100,24 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
 
   const weekOf = data.week_of ? new Date(data.week_of).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
   const staleSource = snapshot.sources.find((s) => s.stale);
+  const asOf = staleSource && snapshot.as_of ? `as of ${new Date(snapshot.as_of).toLocaleDateString("en-GB", { weekday: "long" })}` : null;
+  const withAsOf = (subtext: string | undefined) => (asOf ? [subtext, asOf].filter(Boolean).join(" · ") : subtext);
 
   return (
     <div className="flex flex-col gap-6">
       {staleSource ? (
-        <Banner tone="amber" title={`The ${staleSource.name} extract failed`}>
+        <Banner
+          tone="amber"
+          title={`The ${staleSource.name} extract failed`}
+          actions={
+            <>
+              <ExtractNowButton />
+              <Link href="/sources" className="text-action ts-body font-medium flex items-center px-2">
+                See details
+              </Link>
+            </>
+          }
+        >
           Everything below is from the last successful extract. Figures may be out of date until it&apos;s retried.
         </Banner>
       ) : null}
@@ -127,23 +141,23 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
         <StatCard
           label="Items at risk"
           value={String(data.items_at_risk)}
-          subtext={data.under_30_days_count > 0 ? `${data.under_30_days_count} under 30 days` : undefined}
+          subtext={withAsOf(data.under_30_days_count > 0 ? `${data.under_30_days_count} under 30 days` : undefined)}
           tone={data.items_at_risk > 0 ? "fail" : "pass"}
         />
         <StatCard
           label="Median days of cover"
           value={data.median_days_of_cover.toFixed(0)}
-          subtext={`Safety items: ${data.median_days_of_cover_safety.toFixed(0)}`}
+          subtext={withAsOf(`Safety items: ${data.median_days_of_cover_safety.toFixed(0)}`)}
         />
         <StatCard
           label="Proposals waiting"
           value={String(data.proposals_waiting)}
-          subtext={`${data.proposals_waiting_demands} demands, ${data.proposals_waiting_transfers} transfers`}
+          subtext={withAsOf(`${data.proposals_waiting_demands} demands, ${data.proposals_waiting_transfers} transfers`)}
         />
         <StatCard
           label="Forecast accuracy, 12 weeks"
           value={`${data.sanchay_accuracy_pct_12w.toFixed(0)}%`}
-          subtext={`AAC method on the same items: ${data.aac_accuracy_pct_12w.toFixed(0)}%`}
+          subtext={withAsOf(`AAC method on the same items: ${data.aac_accuracy_pct_12w.toFixed(0)}%`)}
         />
       </div>
 

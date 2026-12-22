@@ -243,7 +243,8 @@ def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, sta
         for name, info in status.items():
             last_extract = dt.date.fromisoformat(info["last_extract"])
             age_hours = (as_of_date - last_extract).days * 24
-            sources.append(SourceFreshness(name=name, last_extract=info["last_extract"], rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS))
+            display_name = SOURCE_METADATA.get(name, {}).get("name", name)
+            sources.append(SourceFreshness(name=display_name, last_extract=info["last_extract"], rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS))
 
     return SnapshotOut(as_of=resolved_as_of, sources=sources)
 
