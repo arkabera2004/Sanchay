@@ -498,3 +498,39 @@ the actual boards say:
     Frontend-side formatting (Stage 7+) is expected to apply Indian
     grouping/lakh-crore display over these raw numbers at render time,
     not the API.
+
+## Stage 09: branch base deviation
+
+The stage-09 brief (user's "final end-to-end build" message) says to cut
+`sanchay/stage-09-final` from `origin/sanchay/integration`. Recon at the
+start of this session found `sanchay/integration` (local and remote) only
+merged through Stage 5R - Stages 6, 7 and 8 (API views, the full frontend,
+Bodham/hardening/golden tape) exist as real, tested, committed work but only
+on `design/command-center`, the branch this session started on, never
+merged into `sanchay/integration`. PROGRESS.md on `design/command-center`
+correctly describes Stage 8 as complete; `sanchay/integration` is simply
+stale relative to it, not a sign Stage 6-8 don't exist.
+
+Decision (confirmed with the user before starting): `sanchay/stage-09-final`
+is cut from `design/command-center`, not from `origin/sanchay/integration`,
+so the real Stage 6-8 work is carried forward instead of silently discarded
+or rebuilt a second time. `sanchay/integration` remains the eventual target
+named in the brief - the final PR of this stage (`sanchay/stage-09-final` ->
+`sanchay/integration`) is what actually reconciles the gap, landing Stages
+6-8 there for the first time alongside the new stage-09 work. No code was
+changed to make this decision; it is a branch-base choice only.
+
+## Stage 09: GENERATOR POISSON APPROVED - still not triggered
+
+The stage-09 brief repeats the same conditional phrasing as S5R.09/S6P.01
+("switch `genlib/demand.py`'s `_draw_count()` to pure Poisson or negative
+binomial for means >= 30, only if the user's message contains the literal
+line `GENERATOR: POISSON APPROVED`"). That line is absent from the message
+received this session. Per the existing rule, the generator noise model is
+left unchanged for Phase P7 (numbers reconciliation) - the 345-vs-14
+exception gap and the hero's donor/quantities are explained with real
+causes (lead time, dues timing, donor rule, forecast bias, already mostly
+diagnosed in the S5R entries above and in STAGE-05.md/STAGE-06.md), not
+fixed by changing the demand distribution. If a future session's prompt
+does contain that line, S5R.09/S6P.01/this entry's gate is satisfied and
+the switch + full re-measure should proceed as already scoped.
