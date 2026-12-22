@@ -68,6 +68,8 @@ export function Sources({ data }: { data: SourcesOut }) {
                 </div>
                 <p className="ts-small text-muted mt-1">{t.description}</p>
               </div>
+              {/* No settings page exists yet (R-UI-10.02) - shown, not a dead link */}
+              <span className="ts-small text-action">Settings</span>
             </div>
           ))}
         </div>

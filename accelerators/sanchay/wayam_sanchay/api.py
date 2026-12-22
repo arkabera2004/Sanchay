@@ -190,6 +190,24 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
     return RunOut(**result)
 
 
+def _last_node_ended_at(run_id: str) -> str | None:
+    """A paused run has no `runs.ended_at` (core/workflow.py only sets it on
+    done/failed). The automated portion is in fact finished - it's paused
+    waiting on the officer - so fall back to the last completed node's
+    timestamp (logged as a core/ gap in CONTRACT-GAPS.md, not a core/ edit)."""
+    from core.db import get_connection as core_connection
+
+    conn = core_connection()
+    try:
+        row = conn.execute(
+            "SELECT ended_at FROM node_runs WHERE run_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        return row["ended_at"] if row else None
+    finally:
+        conn.close()
+
+
 def _latest_run_as_of(data_dir: str) -> str | None:
     for run in list_runs(limit=20):
         if run["params"].get("data_dir") == data_dir and run["params"].get("as_of"):
@@ -313,7 +331,7 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
     run_finished_at = None
     for run in list_runs(limit=20):
         if run["params"].get("data_dir") == data_dir and run["status"] in ("done", "paused"):
-            run_finished_at = run.get("ended_at")
+            run_finished_at = run.get("ended_at") or _last_node_ended_at(run["id"])
             break
 
     conn = get_connection()
@@ -356,6 +374,9 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
     by_depot: dict[str, int] = {}
     for row in exceptions:
         by_depot[row["depot_code"]] = by_depot.get(row["depot_code"], 0) + 1
+    held_by_depot: dict[str, int] = {}
+    for _pl, depot_code in item_depot_rows:
+        held_by_depot[depot_code] = held_by_depot.get(depot_code, 0) + 1
 
     accuracy_12w = get_accuracy(weeks=12)
 
@@ -382,7 +403,10 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
             donor_depot_count=_donor_depot_count(policy_rows, items_by_pl),
             low_confidence_count=sum(1 for r in exceptions if "low confidence" in (r["exception_tags"] or "")),
         ),
-        exceptions_by_depot=[DepotCount(depot_code=d, count=c) for d, c in sorted(by_depot.items(), key=lambda kv: -kv[1])],
+        exceptions_by_depot=[
+            DepotCount(depot_code=d, count=c, items_held=held_by_depot.get(d, 0))
+            for d, c in sorted(by_depot.items(), key=lambda kv: -kv[1])
+        ],
     )
 
 
@@ -764,8 +788,14 @@ def list_proposals(workspace: str, status: str | None = None, page: int = 1, pag
 @router.get("/proposals/{proposal_id}")
 def get_proposal(proposal_id: int, identity: Identity = Depends(current_identity), state: str | None = None) -> ProposalDetailOut:
     """`state` (S6.18) returns a fixed fixture instead of reading real
-    data; `proposal_id` is ignored in that case."""
+    data; `proposal_id` is ignored in that case. S10's `decided_at` is
+    rewritten to 5 minutes ago regardless of what's on disk - the
+    30-minute undo window (R-UI-S10.01) is measured against the real
+    clock, so a calendar-fixed fixture timestamp would only ever show
+    the "Undo" button on the day it was written."""
     if (fixture := _state_fixture(state, "proposal_detail")) is not None:
+        if state == "s10" and fixture.get("decided_at"):
+            fixture = {**fixture, "decided_at": (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5)).isoformat()}
         return ProposalDetailOut(**fixture)
     conn = get_connection()
     try:

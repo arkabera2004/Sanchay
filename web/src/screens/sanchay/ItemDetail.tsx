@@ -7,6 +7,12 @@ import { ForecastChart } from "@/components/sanchay/ForecastChart";
 import { BodhamPanel } from "@/components/sanchay/BodhamPanel";
 import { MarkReviewedButton } from "@/components/sanchay/MarkReviewedButton";
 
+const DRIVER_LABELS: Record<string, string> = {
+  season: "Season",
+  fleet: "Fleet holdings",
+  overhaul: "Overhaul schedule",
+};
+
 function formatMoney(n: number) {
   return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
@@ -155,11 +161,11 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
               {Object.entries(data.drivers).map(([key, pct]) => (
                 <div key={key} className="mb-2">
                   <div className="flex justify-between ts-body mb-1">
-                    <span>{key}</span>
-                    <span>{(pct * 100).toFixed(0)}%</span>
+                    <span>{DRIVER_LABELS[key] ?? key}</span>
+                    <span>{pct.toFixed(0)}%</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
-                    <div className="h-full bg-action rounded-full" style={{ width: `${pct * 100}%` }} />
+                    <div className="h-full bg-action rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
                   </div>
                 </div>
               ))}
