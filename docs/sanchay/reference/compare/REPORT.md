@@ -68,3 +68,14 @@ Remaining known gaps (not this phase, logged in REQUIREMENTS.md):
 | Element | Ref | Ours (before) | Fix |
 |---|---|---|---|
 | Depot / transfer "from" columns | Full names | Raw codes | `90aedd9`/`6e6ed4d` - `depotName()` |
+
+## 05 - Proposal review (observed while screenshotting, not fixed)
+
+Proposal PR-0029 (PL 3010 9580, WD-I): "Demand Only" option prices at
+Rs 17,46,18,342 (~17.46 crore) vs "Transfer + Demand"'s Rs 90,72,249 -
+a ~19x gap. Could be real unit economics (full-price purchase of the
+whole shortfall vs an internal transfer's logistics-only cost) or a
+Sankalp pricing bug. Not investigated here - this is exactly the class
+of number Phase P7 ("numbers reconciliation") exists to chase down
+with real root-cause analysis, not a P4 screen-wiring issue. Flagging
+so P7 has a second data point beyond the hero PR-0412.
