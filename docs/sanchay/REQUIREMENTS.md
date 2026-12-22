@@ -23,12 +23,12 @@ default is in use, logged in DECISIONS.md.
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| R-UI-00.01 | Sidebar 232px wide, orange tile + "Sanchay · Stores" wordmark at top | partial | 232px token already correct (`--sidebar-width`); `Logo` component (`web/src/components/brand/Logo.tsx`) now renders the orange tile + wordmark, wired into Sidebar - exact pixel check against `ref/00` still Phase P3 |
-| R-UI-00.02 | Nav groups: (ungrouped) Home, Exceptions (count chip), Weekly run (day chip); PLANNING: Items (count), Depots (count), Proposals (count); MODELS: Forecast accuracy, Stock policy; WORKSPACE: Data sources, Audit log | partial | groups present per STAGE-07.md; exact section labels/order need pixel check |
-| R-UI-00.03 | "Data is current / Last extract / Mode" card above the user chip, bottom of sidebar | done (content) | present per `ref/00`, `ref/S01`, `ref/S05`; wording varies by state, see R-UI states below |
-| R-UI-00.04 | User chip: role name + depot scope (e.g. "Stores Officer / Wagon depot stores") | done | matches `GET /sanchay/snapshot` rights model (S6.17) |
-| R-UI-00.05 | Top bar 48px: breadcrumb/page title left, bell icon, "Ask Bodham" button, "Run now" button right | partial | present; exact 48px height token, bell icon, and button order need pixel check |
-| R-UI-00.06 | Search PL number or item, sidebar top, below logo | done | present, Items/search wired (S6.05) |
+| R-UI-00.01 | Sidebar 232px wide, orange tile + "Sanchay · Stores" wordmark at top | done | 232px `--sidebar-width` token; `Logo` component renders tile + "Sanchay"/"Stores" sentence-case tag, pixel-checked against `ref/00` (`docs/sanchay/reference/compare/00-shell-*.png`) |
+| R-UI-00.02 | Nav groups: (ungrouped) Home, Exceptions (count chip), Weekly run (day chip); PLANNING: Items (count), Depots (count), Proposals (count); MODELS: Forecast accuracy, Stock policy; WORKSPACE: Data sources, Audit log | done | groups/order match `ref/00`; Exceptions count is amber, Weekly run shows "Mon", other counts use `en-IN` thousands separators (commit `1f6d49e`) |
+| R-UI-00.03 | "Data is current / Last extract / Mode" card above the user chip, bottom of sidebar | done | two-column label/value layout matching `ref/00` (commit `1f6d49e`); "Last extract" value format ("Today 02:10" vs raw date) is a separate date-format gap, Phase P8 |
+| R-UI-00.04 | User chip: role name + depot scope (e.g. "Stores Officer / Wagon depot stores") | done | matches `GET /sanchay/snapshot` rights model (S6.17); pixel-checked, unchanged from P0 audit |
+| R-UI-00.05 | Top bar 48px: breadcrumb/page title left, bell icon, "Ask Bodham" button, "Run now" button right | done | 48px `--topbar-height` token already correct; `Breadcrumb` component added for the left slot (commit `66f1e77`, was missing - search box was there instead); bell/Ask Bodham/Run now order matches `ref/00` |
+| R-UI-00.06 | Search PL number or item, sidebar top, below logo | done | moved from top bar into Sidebar below `Logo` (commit `66f1e77`), matching `ref/00`'s actual position |
 
 ### R-UI-01 Home · Monday brief
 
