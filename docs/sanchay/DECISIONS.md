@@ -627,3 +627,18 @@ as expected) reproduces the same numbers S5R/S5S already diagnosed:
 No code changed in this entry - this is a re-verification that the
 real-cause explanations already on record still hold on current data,
 per the brief's "never hardcode or fudge" rule for Phase P7.
+
+## Stage 09 P9: e2e runs against `next start`, not the dev server - rebuild before testing
+
+`playwright.config.ts` runs the suite against `npm run start -- --port
+3010` (a production build) with `reuseExistingServer: true`, not the
+`npm run dev` server on :3000 used for manual browsing (comment in the
+config explains why: Turbopack dev crashes mid-suite under load).
+`reuseExistingServer` means Playwright happily reuses an already-
+running :3010 server built *before* your latest edit - so an e2e run
+can silently test stale CSS/JS until you `npm run build` first. This
+cost real time this session chasing "axe violations that don't match
+the current token values" that were actually the previous build.
+Rule going forward: always `npm run build` in `web/` immediately
+before `npx playwright test` whenever `src/` changed since the last
+build.
