@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { depotName, formatShortDate } from "@/lib/format";
+import { depotName, formatShortDate, formatMoneyIndian } from "@/lib/format";
 import { formatDecisionTime } from "@/lib/time";
 import type { ItemDetailOut, AuditEntry } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
@@ -21,10 +21,6 @@ const DRIVER_LABELS: Record<string, string> = {
   fleet: "Fleet holdings",
   overhaul: "Overhaul schedule",
 };
-
-function formatMoney(n: number) {
-  return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-}
 
 export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; history: AuditEntry[]; tab: string }) {
   const confidenceTone = data.confidence_band === "High" ? "pass" : data.confidence_band === "Medium" ? "amber" : "fail";
@@ -111,11 +107,11 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">AAC on record</dt>
-              <dd>{data.aac_on_record ? formatMoney(data.aac_on_record) : "Not set"}</dd>
+              <dd>{data.aac_on_record ? formatMoneyIndian(data.aac_on_record) : "Not set"}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">Proposed AAC</dt>
-              <dd>{formatMoney(data.proposed_aac)}</dd>
+              <dd>{formatMoneyIndian(data.proposed_aac)}</dd>
             </div>
           </dl>
           <Link href="/policy" className="text-action ts-small mt-3 inline-block">
@@ -248,11 +244,11 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
             <div className="flex gap-6 mt-2">
               <div>
                 <div className="text-muted ts-table-header">On record</div>
-                <div className="font-semibold">{data.aac_on_record ? formatMoney(data.aac_on_record) : "Not set"}</div>
+                <div className="font-semibold">{data.aac_on_record ? formatMoneyIndian(data.aac_on_record) : "Not set"}</div>
               </div>
               <div>
                 <div className="text-muted ts-table-header">Proposed</div>
-                <div className="font-semibold">{formatMoney(data.proposed_aac)}</div>
+                <div className="font-semibold">{formatMoneyIndian(data.proposed_aac)}</div>
               </div>
             </div>
             {data.aac_reasons.length > 0 ? (

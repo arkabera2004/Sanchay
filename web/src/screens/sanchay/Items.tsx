@@ -1,15 +1,11 @@
 import Link from "next/link";
-import { depotName } from "@/lib/format";
+import { depotName, formatMoneyIndian } from "@/lib/format";
 import type { ItemsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { CoverBar } from "@/components/ui/CoverBar";
 import { ItemsFilterBar } from "@/components/sanchay/ItemsFilterBar";
 import { TableKeyNav } from "@/components/ui/TableKeyNav";
-
-function formatMoney(n: number) {
-  return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-}
 
 function confidenceTone(band: string): "pass" | "amber" | "fail" {
   if (band === "High") return "pass";
@@ -74,7 +70,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                 <td className="px-4 py-2.5">
                   <Sparkline values={row.sparkline} />
                 </td>
-                <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatMoney(row.aac_on_record) : "Not set"}</td>
+                <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatMoneyIndian(row.aac_on_record) : "Not set"}</td>
                 <td className="px-4 py-2.5 text-right">
                   <span
                     className={
@@ -85,7 +81,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                           : "text-ink"
                     }
                   >
-                    {formatMoney(row.proposed_aac)}
+                    {formatMoneyIndian(row.proposed_aac)}
                   </span>
                 </td>
                 <td className="px-4 py-2.5">
