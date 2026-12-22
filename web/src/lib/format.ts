@@ -36,3 +36,8 @@ export function formatMoneyIndian(n: number): string {
   if (abs >= 1e5) return `${sign}Rs ${(abs / 1e5).toFixed(1).replace(/\.0$/, "")} lakh`;
   return `${sign}Rs ${abs.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
+
+/** AAC is a unit count (pieces a year), not money (ref/03, ref/04 "7,200", "17,400") - grouped, no currency symbol. */
+export function formatQtyIndian(n: number): string {
+  return n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+}

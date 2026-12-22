@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { depotName, formatMoneyIndian } from "@/lib/format";
+import { depotName, formatQtyIndian } from "@/lib/format";
 import type { ItemsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Sparkline } from "@/components/ui/Sparkline";
@@ -89,18 +89,23 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                 <td className="px-4 py-2.5">
                   <Sparkline values={row.sparkline} />
                 </td>
-                <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatMoneyIndian(row.aac_on_record) : "Not set"}</td>
+                <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatQtyIndian(row.aac_on_record) : "n/a"}</td>
                 <td className="px-4 py-2.5 text-right">
+                  {formatQtyIndian(row.proposed_aac)}{" "}
                   <span
                     className={
-                      row.aac_change_pct && row.aac_change_pct > 0.1
-                        ? "text-fail"
-                        : row.aac_change_pct && row.aac_change_pct < -0.1
-                          ? "text-pass"
-                          : "text-ink"
+                      row.aac_on_record == null
+                        ? "text-pass"
+                        : row.aac_change_pct != null && Math.abs(row.aac_change_pct) >= 0.1
+                          ? "text-amber"
+                          : "text-muted"
                     }
                   >
-                    {formatMoneyIndian(row.proposed_aac)}
+                    {row.aac_on_record == null
+                      ? "New"
+                      : row.aac_change_pct != null
+                        ? `${row.aac_change_pct > 0 ? "+" : ""}${(row.aac_change_pct * 100).toFixed(0)}%`
+                        : null}
                   </span>
                 </td>
                 <td className="px-4 py-2.5">
