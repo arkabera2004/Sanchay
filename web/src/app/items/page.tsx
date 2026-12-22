@@ -5,11 +5,19 @@ import { getItems } from "@/lib/api";
 export default async function ItemsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; q?: string; depot?: string; pattern?: string; criticality?: string; sort?: string }>;
+  searchParams: Promise<{ page?: string; q?: string; depot?: string; pattern?: string; criticality?: string; sort?: string; state?: string }>;
 }) {
   const params = await searchParams;
   const page = Number(params.page ?? "1") || 1;
-  const data = await getItems({ page, q: params.q, depot: params.depot, pattern: params.pattern, criticality: params.criticality, sort: params.sort });
+  const data = await getItems({
+    page,
+    q: params.q,
+    depot: params.depot,
+    pattern: params.pattern,
+    criticality: params.criticality,
+    sort: params.sort,
+    state: params.state,
+  });
   return (
     <AppShell>
       <Items

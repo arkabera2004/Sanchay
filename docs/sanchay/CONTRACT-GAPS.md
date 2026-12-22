@@ -185,3 +185,19 @@ there's nothing to usefully show mid-run today. The frontend is ready
 for this the moment core/ gains a real async runner; until then, this
 is an honest implementation of the UI contract, not a working live-
 progress illusion.
+
+## Running pytest against the main repo clobbers the shared dev database
+
+`tests/sanchay`'s fixtures write to `var/sanchay.db` - the SAME file
+the manually-running dev backend (`uvicorn api.main:app --port 8010`)
+reads from. Running `pytest tests/sanchay` (even `-k <filter>`) in the
+main repo while a dev server is up silently replaces real generated
+data with whatever the last test left behind (e.g. a tiny synthetic
+set with 0 exceptions), breaking every e2e test and manual screenshot
+that follows until `rm -rf var/ && generate.py` + a fresh weekly run.
+This happened twice in this session. Rule going forward: run the
+Python test suite only in the isolated verify worktree (`git worktree
+add /tmp/sanchay-verify ...`), never in the main repo while screenshots
+or e2e runs are in progress - if backend code needs a live retest,
+restart the dev server and hit it with `curl`/Playwright instead of
+`pytest`.

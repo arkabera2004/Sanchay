@@ -4,6 +4,7 @@ import type { AccuracyOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { StatCard } from "@/components/ui/StatCard";
 import { AccuracyBar } from "@/components/ui/AccuracyBar";
+import { WeeksFilter } from "@/components/sanchay/WeeksFilter";
 
 const WIDTH = 760;
 const HEIGHT = 200;
@@ -44,7 +45,7 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
           <h1 className="ts-title">Forecast accuracy</h1>
           <p className="text-body mt-1">How close the forecasts were to real issues, measured against the AAC method on the same items.</p>
         </div>
-        <span className="ts-body text-muted">Last {data.weeks} weeks</span>
+        <WeeksFilter weeks={data.weeks} />
       </div>
 
       <div className="grid grid-cols-4 gap-4">

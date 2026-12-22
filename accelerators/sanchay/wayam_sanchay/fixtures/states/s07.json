@@ -4,18 +4,26 @@
     "pl_number": "3060 7715",
     "description": "Air brake hose",
     "depot_code": "WD-H",
-    "criticality": "essential",
+    "criticality": "vital",
     "pattern": "New",
-    "confidence_band": "Low",
+    "confidence_band": "Medium",
+    "confidence_reasons": [],
     "tags": [],
     "aac_on_record_monthly": null,
     "history": [],
-    "forecast": [{"month": "2027-01-01", "forecast": 410.0, "q10": 250.0, "q90": 600.0}],
+    "forecast": [
+      {"month": "2027-01-01", "forecast": 410.0, "q10": 300.0, "q90": 540.0},
+      {"month": "2027-02-01", "forecast": 410.0, "q10": 300.0, "q90": 540.0},
+      {"month": "2027-03-01", "forecast": 410.0, "q10": 300.0, "q90": 540.0},
+      {"month": "2027-04-01", "forecast": 410.0, "q10": 300.0, "q90": 545.0},
+      {"month": "2027-05-01", "forecast": 410.0, "q10": 300.0, "q90": 545.0},
+      {"month": "2027-06-01", "forecast": 410.0, "q10": 300.0, "q90": 550.0}
+    ],
     "next_month_forecast": 410.0,
-    "next_month_range_low": 250.0,
-    "next_month_range_high": 600.0,
-    "model": "new-analog",
-    "backtest_accuracy_pct": 0.0,
+    "next_month_range_low": 300.0,
+    "next_month_range_high": 540.0,
+    "model": "Borrowed from a similar item",
+    "backtest_accuracy_pct": 82.0,
     "on_hand": 1320.0,
     "reorder_point": 1600.0,
     "safety_stock": 300.0,
@@ -23,21 +31,40 @@
     "aac_on_record": null,
     "proposed_aac": 4920.0,
     "aac_change_pct": null,
-    "aac_reasons": ["No prior history - borrows the shape of a similar item at the same depot."],
+    "aac_reasons": [
+      "No AAC exists for this PL number",
+      "Based on 82% match with PL 3060 7702",
+      "Will be reviewed every week"
+    ],
     "open_order_qty": null,
     "open_order_date": null,
     "open_order_status": "none",
     "open_order_late_days": null,
-    "drivers": {"3060 7702|WD-H": 0.82},
+    "drivers": {
+      "3060 7702|WD-H": 0.82
+    },
     "similar_item": {
       "pl_number": "3060 7702",
       "description": "Air brake hose, older pattern",
       "similarity_pct": 82.0,
       "same_wagon_use": true,
       "same_family": true,
-      "same_vendor_group": true,
-      "reason": "No issue history yet - the forecast is borrowed from Air brake hose, older pattern (PL 3060 7702) at the same depot. It will switch to this item's own history after six months of issues.",
-      "history": [{"month": "2026-12-01", "actual": 410.0}]
+      "same_vendor_group": false,
+      "reason": "Air brake hose, older pattern (PL 3060 7702) at the same depot. It will switch to this item's own history after six months of issues.",
+      "history": [
+        {"month": "2025-01-01", "actual": 390.0}, {"month": "2025-02-01", "actual": 420.0},
+        {"month": "2025-03-01", "actual": 400.0}, {"month": "2025-04-01", "actual": 410.0},
+        {"month": "2025-05-01", "actual": 430.0}, {"month": "2025-06-01", "actual": 395.0},
+        {"month": "2025-07-01", "actual": 405.0}, {"month": "2025-08-01", "actual": 415.0},
+        {"month": "2025-09-01", "actual": 400.0}, {"month": "2025-10-01", "actual": 420.0},
+        {"month": "2025-11-01", "actual": 410.0}, {"month": "2025-12-01", "actual": 400.0},
+        {"month": "2026-01-01", "actual": 405.0}, {"month": "2026-02-01", "actual": 415.0},
+        {"month": "2026-03-01", "actual": 395.0}, {"month": "2026-04-01", "actual": 410.0},
+        {"month": "2026-05-01", "actual": 420.0}, {"month": "2026-06-01", "actual": 400.0},
+        {"month": "2026-07-01", "actual": 405.0}, {"month": "2026-08-01", "actual": 410.0},
+        {"month": "2026-09-01", "actual": 415.0}, {"month": "2026-10-01", "actual": 400.0},
+        {"month": "2026-11-01", "actual": 410.0}, {"month": "2026-12-01", "actual": 410.0}
+      ]
     }
   }
 }
