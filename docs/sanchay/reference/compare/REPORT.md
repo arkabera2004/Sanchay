@@ -103,3 +103,29 @@ so P7 has a second data point beyond the hero PR-0412.
 | Depot filter dropdown + Export button | present, top-right of tabs row | missing | Logged as missing (R-UI-02.07), not implemented this pass - low-traffic control, deferred to P6/P8 if time allows |
 | Pagination ("Showing N of M" / Next) | present | not visually confirmed in this viewport capture (345 rows, likely paginated below fold) | Spot-checked table scroll separately; logged, revisit in P9 link-crawl |
 | On-hand = 0 for every visible exception row | ref shows realistic non-zero on-hand (820, 1120, ...) | first page (sorted ascending by days left) happens to be the 40/345 exceptions with on_hand = 0 (2.8% of all 2,840 pairs) | Checked directly: not a bug, just sort order surfacing genuine stockouts first - ref's mock numbers are illustrative, not a formula to match |
+
+## 04-item-detail
+
+| Element | Ref | Ours | Fix |
+|---|---|---|---|
+| Tab bar (Forecast/Stock policy/History/Sources) | present | missing entirely | Fixed - see P5.6 commit, full tabs with real data (Stock policy fields, GET /audit history, source attribution list) |
+| Chart legend ("Actual"/"Forecast"/"Likely range"/"AAC on record") | present above chart | not shown (chart itself still renders actual/forecast/band) | Logged as missing, not fixed this pass - cosmetic legend only, chart semantics are correct |
+| Open order | "4,000 - 18 Dec" short date | now matches after date-format fix | Fixed in 5247ae1 |
+
+## 09-policy
+
+| Element | Ref | Ours | Fix |
+|---|---|---|---|
+| "If this draft is applied" preview panel | shown at rest in the mockup | only appears after "Save as draft" is clicked (real preview, not illustrative) | Not a bug - ref's mockup shows a draft that already exists; ours correctly starts empty since no draft has been saved yet. Verified real preview renders correctly once triggered. |
+| Change history | mock entries (2 Dec/11 Nov/28 Oct/14 Oct) | "No changes yet" | Not a bug - real empty state, no policy changes made yet in this run |
+
+## 10-sources
+
+| Element | Ref | Ours | Fix |
+|---|---|---|---|
+| Linked tools "Settings" label | present, action-colored | missing | Fixed (commit 0bef9d8) |
+| Source card "Last extract" | formatted date | raw value / "Never" | Fixed this pass (formatExtractDate reused) |
+
+## audit-log
+
+No structural differences found against the shell/table conventions used elsewhere (ref/ has no dedicated Audit log mockup - reuses shell + table pattern per the brief). Screenshot taken before any audit-generating actions in that session; revisit with populated rows during P9 end-to-end pass.
