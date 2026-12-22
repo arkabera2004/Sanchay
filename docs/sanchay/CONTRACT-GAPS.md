@@ -170,3 +170,18 @@ the last `done` row in `node_runs` for that run_id as a same-effect
 fallback when `runs.ended_at` is null and the run is paused. If core/
 later sets `ended_at` on pause itself, this fallback becomes a no-op
 and can be deleted.
+
+## Live run polling can't observe "running" from a second viewer
+
+`RunLivePoller` (added Stage 09 P8) correctly polls every 2s and stops
+on done/failed/paused, per Board 2's interaction rule - but
+`POST /sanchay/runs` has no real async mode (`sync=false` "always
+behaves like `sync=true`: no background task runner exists in core",
+already logged above this entry). A run's `status` is only ever
+`running` for the duration of the single blocking request that started
+it, so a second browser tab/session polling the same run will only
+ever see it jump straight from not-yet-started to its terminal state -
+there's nothing to usefully show mid-run today. The frontend is ready
+for this the moment core/ gains a real async runner; until then, this
+is an honest implementation of the UI contract, not a working live-
+progress illusion.

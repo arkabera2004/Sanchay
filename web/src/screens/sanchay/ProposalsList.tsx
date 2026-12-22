@@ -3,6 +3,7 @@ import { depotName, formatShortDate } from "@/lib/format";
 import type { ProposalsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
+import { TableKeyNav } from "@/components/ui/TableKeyNav";
 import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 export function ProposalsList({
@@ -25,7 +26,8 @@ export function ProposalsList({
     <div className="flex flex-col gap-4">
       <h1 className="ts-title">Proposals</h1>
       <SegmentedTabs tabs={tabs} active={status} hrefFor={(key) => `/proposals?status=${key}`} />
-      <div className="card overflow-hidden">
+      <TableKeyNav containerId="proposals-table" />
+      <div className="card overflow-hidden" id="proposals-table">
         <table className="w-full ts-body">
           <thead>
             <tr className="bg-surface ts-table-header text-muted text-left">
@@ -39,7 +41,7 @@ export function ProposalsList({
           </thead>
           <tbody>
             {data.rows.map((row) => (
-              <tr key={row.id} className="border-t border-line hover:bg-surface-2">
+              <tr key={row.id} data-row-href={`/proposals/${row.id}`} className="border-t border-line hover:bg-surface-2">
                 <td className="px-4 py-2.5">
                   <Link href={`/proposals/${row.id}`} className="hover:underline">
                     {row.description}

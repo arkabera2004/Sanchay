@@ -3,6 +3,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
 import { RetryRunButton } from "@/components/sanchay/RetryRunButton";
+import { RunLivePoller } from "@/components/sanchay/RunLivePoller";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 
 const STEPS: { key: string; label: string; icon: IconName; tileClass: string }[] = [
@@ -52,6 +53,7 @@ export function WeeklyRun({
 
   return (
     <div className="flex flex-col gap-4">
+      <RunLivePoller status={latestRun?.status ?? null} />
       {failedStep ? (
         <Banner
           tone="fail"
