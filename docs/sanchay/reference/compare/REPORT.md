@@ -79,3 +79,27 @@ Sankalp pricing bug. Not investigated here - this is exactly the class
 of number Phase P7 ("numbers reconciliation") exists to chase down
 with real root-cause analysis, not a P4 screen-wiring issue. Flagging
 so P7 has a second data point beyond the hero PR-0412.
+
+## 01-home (re-check, Stage 09 P5)
+
+| Element | Ref | Ours | Fix |
+|---|---|---|---|
+| Header status chips | 3 chips (below reorder/under 30/run finished) next to title | none | Fixed in aee98a4 |
+| "Decide first" heading | red dot + "ranked by days left and criticality" subtitle | plain heading | Fixed in aee98a4 |
+| Row tags | one priority tag per row | all tags stacked | Fixed in aee98a4 |
+| Rank-0 row | amber tint + filled "Review proposal" button | same as other rows | Fixed in aee98a4 |
+| Bottom link | split "N more" (muted) / "Open the exception queue" (action, right-aligned) | single combined sentence | Fixed in aee98a4 |
+| By-depot panel | bar chart, "of items held" label, "N others" aggregate row | plain name+count list, top 5 | Fixed in aee98a4 (items_held added in 3fd8804) |
+| Last extract date | "Today"/formatted date | raw ISO string | Fixed in 884dfbd |
+| Run finished badge | present even while paused | always blank (ended_at null while paused) | Fixed in 5684a5e (core/ gap logged in CONTRACT-GAPS.md) |
+| Row day counts (0 DAYS for every row) | ref shows illustrative 17/24/28/36 | real pipeline has items genuinely at 0 days of cover | Not a bug - real data, sort is correct (ascending days_left); ties into P7 exception-volume reconciliation, not a P5 visual defect |
+| "N" avatar overlapping officer text at bottom-left | n/a | Next.js dev-mode indicator overlapping in dev server only | Not an app bug - confirm absent in production build during P9 |
+
+## 02-exceptions
+
+| Element | Ref | Ours | Fix |
+|---|---|---|---|
+| Open order date | "12 Jan" short form | raw ISO "2026-11-14" | Fixed in 5247ae1 |
+| Depot filter dropdown + Export button | present, top-right of tabs row | missing | Logged as missing (R-UI-02.07), not implemented this pass - low-traffic control, deferred to P6/P8 if time allows |
+| Pagination ("Showing N of M" / Next) | present | not visually confirmed in this viewport capture (345 rows, likely paginated below fold) | Spot-checked table scroll separately; logged, revisit in P9 link-crawl |
+| On-hand = 0 for every visible exception row | ref shows realistic non-zero on-hand (820, 1120, ...) | first page (sorted ascending by days left) happens to be the 40/345 exceptions with on_hand = 0 (2.8% of all 2,840 pairs) | Checked directly: not a bug, just sort order surfacing genuine stockouts first - ref's mock numbers are illustrative, not a formula to match |
