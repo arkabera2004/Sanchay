@@ -124,19 +124,21 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
         <button className="btn-primary" onClick={() => setShowApprove(true)}>
           Approve
         </button>
-        <button
-          className="btn-secondary"
-          onClick={async () => {
-            await decideProposal(proposal.id, "change", { transferQty, demandQty, note, checked: true });
-            flash("Saved with your changes");
-            await refresh();
-          }}
-        >
-          Change and approve
-        </button>
-        <button className="text-fail ts-body text-left" onClick={() => setShowReject(true)}>
-          Reject
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            className="btn-secondary"
+            onClick={async () => {
+              await decideProposal(proposal.id, "change", { transferQty, demandQty, note, checked: true });
+              flash("Saved with your changes");
+              await refresh();
+            }}
+          >
+            Change and approve
+          </button>
+          <button className="text-fail ts-body" onClick={() => setShowReject(true)}>
+            Reject
+          </button>
+        </div>
       </div>
       <p className="ts-small text-muted">
         Approval is recorded here. In phase 1 you raise the demand in iMMS yourself.
