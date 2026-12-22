@@ -197,7 +197,7 @@ and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
 - [x] P3.1 Sidebar pixel match to `ref/00` (232px, grouped nav, counts, "Data is current" card, user chip)
 - [x] P3.2 Top bar pixel match (48px, breadcrumb, bell, Ask Bodham, Run now) - found search/breadcrumb were swapped, fixed
 - [x] P3.3 Visual-check screenshot vs `ref/00` at 1440x900, logged to `docs/sanchay/reference/compare/REPORT.md`
-- [ ] P3.4 PR `sanchay/stage-09-p3` -> `sanchay/stage-09-final`
+- [x] P3.4 PR `sanchay/stage-09-p3` -> `sanchay/stage-09-final`
 
 ### P4 — Screens 01-10 + Proposals list + Audit log, targets R-UI-01..10.*
 - [ ] P4.1-P4.10 One screen per task, each against its `ref/0N` image section by section, wired to the real API
