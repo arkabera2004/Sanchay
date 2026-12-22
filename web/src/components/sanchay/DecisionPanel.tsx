@@ -3,11 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ProposalDetailOut } from "@/lib/api";
-import { commentOnProposal, decideProposal, undoProposal } from "@/lib/actions";
+import { commentOnProposal, decideProposal, saveProposalDraft, undoProposal } from "@/lib/actions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { Banner } from "@/components/ui/Banner";
-import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: ProposalDetailOut; withinUndoWindow: boolean }) {
   const router = useRouter();
@@ -17,6 +16,22 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
   const [showApprove, setShowApprove] = useState(false);
   const [showReject, setShowReject] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [lastSaved, setLastSaved] = useState({ transferQty: proposal.transfer_qty, demandQty: proposal.demand_qty });
+
+  async function saveDraftOnBlur(nextTransferQty: number, nextDemandQty: number) {
+    if (nextTransferQty === lastSaved.transferQty && nextDemandQty === lastSaved.demandQty) return;
+    try {
+      await saveProposalDraft(proposal.id, nextTransferQty, nextDemandQty);
+      setLastSaved({ transferQty: nextTransferQty, demandQty: nextDemandQty });
+      setDraftError(null);
+      setDraftSaved(true);
+      setTimeout(() => setDraftSaved(false), 2000);
+    } catch {
+      setDraftError("Not saved - must be a multiple of the item's pack size");
+    }
+  }
 
   function flash(msg: string) {
     setToast(msg);
@@ -42,10 +57,17 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
     const withinUndo = withinUndoWindow;
     return (
       <div className="flex flex-col gap-3">
-        <Banner tone={proposalStatusTone(proposal.status) === "pass" ? "pass" : "fail"} title={`Decision: ${proposalStatusLabel(proposal.status)}`}>
-          {proposal.decided_by ? `By ${proposal.decided_by}` : null}
-          {proposal.decision_reason ? ` - ${proposal.decision_reason}` : null}
-        </Banner>
+        <div className="card p-5 flex flex-col gap-1">
+          <h2 className="ts-section font-semibold mb-2">Decision recorded</h2>
+          <div className="flex justify-between ts-body">
+            <span className="text-muted">Transfer quantity</span>
+            <span className="font-semibold">{proposal.transfer_qty.toLocaleString("en-IN")}</span>
+          </div>
+          <div className="flex justify-between ts-body">
+            <span className="text-muted">Demand quantity</span>
+            <span className="font-semibold">{proposal.demand_qty.toLocaleString("en-IN")}</span>
+          </div>
+        </div>
         {withinUndo ? (
           <button
             className="btn-secondary self-start"
@@ -55,7 +77,7 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
               await refresh();
             }}
           >
-            Undo
+            Undo within 30 minutes
           </button>
         ) : null}
         {toast ? <div className="card px-3 py-2 ts-body text-pass">{toast}</div> : null}
@@ -74,6 +96,7 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
           className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body"
           value={transferQty}
           onChange={(e) => setTransferQty(Number(e.target.value))}
+          onBlur={(e) => saveDraftOnBlur(Number(e.target.value), demandQty)}
         />
       </label>
       <label className="ts-small text-muted">
@@ -83,8 +106,11 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
           className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body"
           value={demandQty}
           onChange={(e) => setDemandQty(Number(e.target.value))}
+          onBlur={(e) => saveDraftOnBlur(transferQty, Number(e.target.value))}
         />
       </label>
+      {draftSaved ? <p className="ts-small text-pass">Draft saved</p> : null}
+      {draftError ? <p className="ts-small text-fail">{draftError}</p> : null}
       <label className="ts-small text-muted">
         Note
         <textarea

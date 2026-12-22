@@ -55,6 +55,14 @@ export async function decideProposal(
   revalidatePath("/exceptions");
 }
 
+export async function saveProposalDraft(proposalId: number, transferQty: number, demandQty: number) {
+  await apiPost(`/sanchay/proposals/${proposalId}/draft`, {
+    transfer_qty: transferQty,
+    demand_qty: demandQty,
+    actor: sanchayProduct.identity.actor,
+  });
+}
+
 export async function undoProposal(proposalId: number) {
   await apiPost(`/sanchay/proposals/${proposalId}/undo`, { actor: sanchayProduct.identity.actor });
   revalidatePath(`/proposals/${proposalId}`);

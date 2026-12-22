@@ -3,7 +3,8 @@ import type { ExceptionsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Banner } from "@/components/ui/Banner";
-import { depotName } from "@/lib/format";
+import { depotName, formatShortDate } from "@/lib/format";
+import { TableKeyNav } from "@/components/ui/TableKeyNav";
 
 function daysTone(days: number): "fail" | "amber" | undefined {
   if (days < 30) return "fail";
@@ -48,7 +49,8 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
 
       <SegmentedTabs tabs={tabs} active={tab} hrefFor={(key) => `/exceptions?tab=${key}`} />
 
-      <div className="card overflow-hidden">
+      <TableKeyNav containerId="exceptions-table" />
+      <div className="card overflow-hidden" id="exceptions-table">
         <table className="w-full ts-body">
           <thead>
             <tr className="bg-surface ts-table-header text-muted text-left">
@@ -67,7 +69,11 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
             {data.rows.map((row) => {
               const tone = daysTone(row.days_left);
               return (
-                <tr key={`${row.pl_number}|${row.depot_code}`} className="border-t border-line hover:bg-surface-2">
+                <tr
+                  key={`${row.pl_number}|${row.depot_code}`}
+                  data-row-href={row.proposal_id ? `/proposals/${row.proposal_id}` : undefined}
+                  className="border-t border-line hover:bg-surface-2"
+                >
                   <td className="px-4 py-2.5">
                     <span className={`font-semibold ${tone === "fail" ? "text-fail" : tone === "amber" ? "text-amber" : "text-ink"}`}>
                       {row.days_left.toFixed(0)}
@@ -85,7 +91,7 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
                   <td className="px-4 py-2.5">
                     {row.open_order_date ? (
                       <div>
-                        <div>{row.open_order_date}</div>
+                        <div>{formatShortDate(row.open_order_date)}</div>
                         <Chip tone={row.open_order_status === "late" ? "fail" : "pass"}>
                           {row.open_order_status === "late" ? `${row.open_order_late_days} days late` : "On time"}
                         </Chip>

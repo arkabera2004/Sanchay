@@ -16,7 +16,7 @@ from core.api import list_runs
 from core.audit import list_audit, write_audit
 from core.llm import call_llm
 from wayam_sanchay.backtest import accuracy as backtest_accuracy
-from wayam_sanchay.decisions import add_comment, decide_proposal, undo_decision
+from wayam_sanchay.decisions import add_comment, decide_proposal, save_proposal_draft, undo_decision
 from wayam_sanchay.planner import days_without_stock
 from wayam_sanchay.policy import Z_BY_SERVICE_LEVEL, max_cover_days_for_criticality, reorder_point, safety_stock, z_for_criticality
 from wayam_sanchay.purti import latest_po_vendor_by_pair
@@ -33,6 +33,7 @@ from wayam_sanchay.schemas import (
     DepotCard,
     DepotCount,
     DepotsOut,
+    DraftRequest,
     ExceptionRow,
     ExceptionsOut,
     ExceptionsSummary,
@@ -817,6 +818,28 @@ def get_proposal(proposal_id: int, identity: Identity = Depends(current_identity
         comments=[ProposalCommentOut(author=c["author"], text=c["text"], created_at=c["created_at"]) for c in comments],
         rights=_proposal_rights(identity, row["depot_code"]),
     )
+
+
+@router.post("/proposals/{proposal_id}/draft")
+def save_draft(proposal_id: int, body: DraftRequest, identity: Identity = Depends(current_identity)) -> dict:
+    """Decision-panel quantity fields save on blur (Board 2 H2), not
+    only on approve/change/reject - same rights and pack-size checks
+    as a real decision, but the proposal stays pending."""
+    conn = get_connection()
+    try:
+        row = _proposal_row(conn, proposal_id)
+        item = conn.execute("SELECT pack_size FROM sanchay_items WHERE pl_number = ?", (row["pl_number"],)).fetchone()
+    finally:
+        conn.close()
+    pack_size = item["pack_size"] if item else 0
+
+    if not _proposal_rights(identity, row["depot_code"]).can_decide:
+        raise HTTPException(status_code=403, detail=f"only the stores officer for {row['depot_code']} can decide on this proposal")
+    for qty, name in ((body.transfer_qty, "transfer_qty"), (body.demand_qty, "demand_qty")):
+        if pack_size > 0 and qty % pack_size != 0:
+            raise HTTPException(status_code=422, detail=f"{name} must be a multiple of the item's pack size ({pack_size})")
+
+    return save_proposal_draft(proposal_id, body.actor, body.transfer_qty, body.demand_qty)
 
 
 @router.post("/proposals/{proposal_id}/decide")

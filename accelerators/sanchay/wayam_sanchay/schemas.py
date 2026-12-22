@@ -251,6 +251,12 @@ class DecideRequest(BaseModel):
     actor: str = Field(min_length=1)
 
 
+class DraftRequest(BaseModel):
+    transfer_qty: float = Field(ge=0)
+    demand_qty: float = Field(ge=0)
+    actor: str = Field(min_length=1)
+
+
 class UndoRequest(BaseModel):
     actor: str = Field(min_length=1)
 

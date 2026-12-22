@@ -42,6 +42,24 @@ def decide_proposal(
     return write_audit(actor, f"proposal_{decision}", "proposal", str(proposal_id), {"reason": reason})
 
 
+def save_proposal_draft(proposal_id: int, actor: str, transfer_qty: float, demand_qty: float) -> dict:
+    """Persists an edited transfer/demand quantity on a still-pending
+    proposal (Board 2 H2: "Decision panel saves quantity edits as a
+    draft on blur") without recording a decision - status, decided_by
+    and decided_at are untouched, so the proposal stays open for the
+    officer to actually approve/change/reject later."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            "UPDATE sanchay_proposal SET transfer_qty = ?, demand_qty = ? WHERE id = ? AND status = 'pending'",
+            (transfer_qty, demand_qty, proposal_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return write_audit(actor, "proposal_draft_saved", "proposal", str(proposal_id), {"transfer_qty": transfer_qty, "demand_qty": demand_qty})
+
+
 def undo_decision(proposal_id: int, actor: str, now: dt.datetime | None = None) -> dict:
     """Reverts a proposal to pending, only within 30 minutes and only
     for the user who made the original decision (Board 3: "undo within

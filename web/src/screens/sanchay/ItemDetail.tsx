@@ -1,11 +1,20 @@
 import Link from "next/link";
-import { depotName } from "@/lib/format";
-import type { ItemDetailOut } from "@/lib/api";
+import { depotName, formatShortDate, formatMoneyIndian } from "@/lib/format";
+import { formatDecisionTime } from "@/lib/time";
+import type { ItemDetailOut, AuditEntry } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { ForecastChart } from "@/components/sanchay/ForecastChart";
 import { BodhamPanel } from "@/components/sanchay/BodhamPanel";
 import { MarkReviewedButton } from "@/components/sanchay/MarkReviewedButton";
+
+const SOURCES_FOR_ITEM = [
+  { system: "iMMS", label: "On-hand quantity and bin stock" },
+  { system: "UDM", label: "Monthly issue history behind the forecast" },
+  { system: "IREPS", label: "Open order quantity, vendor and promised date" },
+  { system: "Purti", label: "Vendor lead time and its spread" },
+];
 
 const DRIVER_LABELS: Record<string, string> = {
   season: "Season",
@@ -13,12 +22,9 @@ const DRIVER_LABELS: Record<string, string> = {
   overhaul: "Overhaul schedule",
 };
 
-function formatMoney(n: number) {
-  return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-}
-
-export function ItemDetail({ data }: { data: ItemDetailOut }) {
+export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; history: AuditEntry[]; tab: string }) {
   const confidenceTone = data.confidence_band === "High" ? "pass" : data.confidence_band === "Medium" ? "amber" : "fail";
+  const itemHref = (t: string) => `/items/${encodeURIComponent(data.pl_number)}/${encodeURIComponent(data.depot_code)}?tab=${t}`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -44,7 +50,18 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
         </div>
       </div>
 
-      {data.confidence_band === "Low" ? (
+      <SegmentedTabs
+        tabs={[
+          { key: "forecast", label: "Forecast" },
+          { key: "stock_policy", label: "Stock policy" },
+          { key: "history", label: "History" },
+          { key: "sources", label: "Sources" },
+        ]}
+        active={tab}
+        hrefFor={itemHref}
+      />
+
+      {tab === "forecast" && data.confidence_band === "Low" ? (
         <Banner
           tone="amber"
           title={`Low confidence: this forecast was right only ${data.backtest_accuracy_pct.toFixed(0)}% of the time in the backtest`}
@@ -54,12 +71,100 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
         </Banner>
       ) : null}
 
-      {data.similar_item ? (
+      {tab === "forecast" && data.similar_item ? (
         <Banner tone="violet" title="No issue history yet - the forecast is borrowed from a similar item">
           {data.similar_item.reason}
         </Banner>
       ) : null}
 
+      {tab === "stock_policy" ? (
+        <div className="card p-5 max-w-md">
+          <h2 className="ts-section font-semibold mb-3">Stock policy</h2>
+          <dl className="flex flex-col gap-2 ts-body">
+            <div className="flex justify-between">
+              <dt className="text-muted">Criticality</dt>
+              <dd className="capitalize">{data.criticality}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Pattern</dt>
+              <dd>{data.pattern}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Days of cover</dt>
+              <dd>{data.days_of_cover != null ? `${data.days_of_cover.toFixed(0)} days` : "-"}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">On hand</dt>
+              <dd>{data.on_hand.toLocaleString("en-IN")}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Reorder point</dt>
+              <dd>{data.reorder_point.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Safety stock</dt>
+              <dd>{data.safety_stock.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">AAC on record</dt>
+              <dd>{data.aac_on_record ? formatMoneyIndian(data.aac_on_record) : "Not set"}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Proposed AAC</dt>
+              <dd>{formatMoneyIndian(data.proposed_aac)}</dd>
+            </div>
+          </dl>
+          <Link href="/policy" className="text-action ts-small mt-3 inline-block">
+            Change the policy rules behind this
+          </Link>
+        </div>
+      ) : null}
+
+      {tab === "history" ? (
+        <div className="card overflow-hidden">
+          <table className="w-full ts-body">
+            <thead>
+              <tr className="bg-surface ts-table-header text-muted text-left">
+                <th className="px-4 h-9 font-semibold">Time</th>
+                <th className="px-4 h-9 font-semibold">Actor</th>
+                <th className="px-4 h-9 font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((e) => (
+                <tr key={e.id} className="border-t border-line">
+                  <td className="px-4 py-2 text-muted">{formatDecisionTime(e.ts)}</td>
+                  <td className="px-4 py-2">{e.actor}</td>
+                  <td className="px-4 py-2">{e.action.replace(/_/g, " ")}</td>
+                </tr>
+              ))}
+              {history.length === 0 ? (
+                <tr>
+                  <td className="px-4 py-3 text-muted" colSpan={3}>
+                    No recorded changes for this item yet.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {tab === "sources" ? (
+        <div className="card p-5 max-w-md">
+          <h2 className="ts-section font-semibold mb-3">What this page reads from</h2>
+          <ul className="flex flex-col divide-y divide-line">
+            {SOURCES_FOR_ITEM.map((s) => (
+              <li key={s.system} className="flex justify-between items-center py-2 ts-body">
+                <span>{s.label}</span>
+                <Chip tone="violet">{s.system}</Chip>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {tab === "forecast" ? (
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="card p-5">
           <h2 className="ts-section font-semibold mb-3">Issues per month</h2>
@@ -119,7 +224,7 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
                 <dt className="text-muted">Open order</dt>
                 <dd>
                   {data.open_order_qty
-                    ? `${data.open_order_qty.toLocaleString("en-IN")} - ${data.open_order_date}${data.open_order_status === "late" ? ` (${data.open_order_late_days}d late)` : ""}`
+                    ? `${data.open_order_qty.toLocaleString("en-IN")} - ${formatShortDate(data.open_order_date)}${data.open_order_status === "late" ? ` (${data.open_order_late_days}d late)` : ""}`
                     : "None"}
                 </dd>
               </div>
@@ -139,11 +244,11 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
             <div className="flex gap-6 mt-2">
               <div>
                 <div className="text-muted ts-table-header">On record</div>
-                <div className="font-semibold">{data.aac_on_record ? formatMoney(data.aac_on_record) : "Not set"}</div>
+                <div className="font-semibold">{data.aac_on_record ? formatMoneyIndian(data.aac_on_record) : "Not set"}</div>
               </div>
               <div>
                 <div className="text-muted ts-table-header">Proposed</div>
-                <div className="font-semibold">{formatMoney(data.proposed_aac)}</div>
+                <div className="font-semibold">{formatMoneyIndian(data.proposed_aac)}</div>
               </div>
             </div>
             {data.aac_reasons.length > 0 ? (
@@ -173,6 +278,7 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
           ) : null}
         </div>
       </div>
+      ) : null}
     </div>
   );
 }

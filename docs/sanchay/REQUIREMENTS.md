@@ -70,7 +70,7 @@ default is in use, logged in DECISIONS.md.
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | R-UI-04.01 | Breadcrumb Items / {item name} / {depot}; title; chips (criticality, pattern, confidence); "Ask Bodham about this item" + "Review proposal"/"Mark as reviewed" buttons | done | `GET /sanchay/items/{pl}/{depot}` (S6.06) |
-| R-UI-04.02 | Tabs: Forecast, Stock policy, History, Sources | done | per STAGE-07.md |
+| R-UI-04.02 | Tabs: Forecast, Stock policy, History, Sources | done | `SegmentedTabs` on Item detail (Stage 09 P5) - audit corrected: STAGE-07.md itself logged this as NOT done ("folded into Forecast"), the earlier Stage 09 P0 audit wrongly copied the row status without checking the code |
 | R-UI-04.03 | Forecast chart: Actual line, Forecast line, Likely range band, AAC-on-record dashed line, Today marker | done | `ForecastChart` component (S7.02) |
 | R-UI-04.04 | Below-chart strip: Next month figure, Likely range, Model name, Backtest accuracy | done | per `ref/04` |
 | R-UI-04.05 | Cover card: days-left number + bar, On hand, Reorder point, Safety stock, Open order (qty/date/late chip/source) | done | per `ref/04` |

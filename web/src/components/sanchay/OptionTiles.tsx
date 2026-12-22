@@ -1,5 +1,6 @@
 import type { ProposalOptionOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
+import { formatMoneyIndian } from "@/lib/format";
 
 function riskTone(risk: string): "pass" | "amber" | "fail" {
   if (risk === "low") return "pass";
@@ -25,7 +26,7 @@ export function OptionTiles({ options }: { options: ProposalOptionOut[] }) {
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">Cost now</dt>
-              <dd>Rs {opt.cost_now.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</dd>
+              <dd>{formatMoneyIndian(opt.cost_now)}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">Wagons held up</dt>
