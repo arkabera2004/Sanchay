@@ -3,6 +3,7 @@ import { sanchayProduct } from "@/config/products/sanchay";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 import { Logo } from "@/components/brand/Logo";
 import { SearchBox } from "./SearchBox";
+import { formatExtractDate } from "@/lib/format";
 
 function NavLink({
   label,
@@ -79,7 +80,7 @@ export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, numb
         </div>
         <div className="flex items-center justify-between">
           <span className="text-muted">Last extract</span>
-          <span className="font-semibold">{asOf ?? "Never"}</span>
+          <span className="font-semibold">{formatExtractDate(asOf)}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-muted">Mode</span>

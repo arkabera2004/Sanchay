@@ -9,3 +9,12 @@ export function depotName(code: string | null | undefined): string {
   if (!code) return "-";
   return code.startsWith("WD-") ? `Wagon depot ${code.slice(3)}` : code;
 }
+
+/** `as_of` is a date-only string (no time component) - shows "Today" when it
+ * matches the current date, else a plain "D MMM YYYY", never a raw ISO string. */
+export function formatExtractDate(iso: string | null | undefined): string {
+  if (!iso) return "Never";
+  const today = new Date().toISOString().slice(0, 10);
+  if (iso === today) return "Today";
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
