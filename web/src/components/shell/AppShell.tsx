@@ -1,5 +1,5 @@
 import { Sidebar } from "./Sidebar";
-import { SearchBox } from "./SearchBox";
+import { Breadcrumb } from "./Breadcrumb";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
 import { getSnapshot } from "@/lib/api";
 import { AppIcon } from "@/components/ui/icons";
@@ -24,7 +24,7 @@ export async function AppShell({
           style={{ height: "var(--topbar-height)" }}
         >
           <div className="flex items-center gap-2 ts-body">
-            <SearchBox />
+            <Breadcrumb />
           </div>
           <div className="flex items-center gap-2">
             <IconButton icon="bell" label="Notifications" />

@@ -351,6 +351,26 @@ over-claimed "done" in the P0 ledger, now P4). `npx tsc --noEmit` and
 `npm run build` clean throughout. PR `sanchay/stage-09-p2` ->
 `sanchay/stage-09-final`, merged. Next: Phase P3 (shell pixel-match).
 
+## Stage 09 P3: shell pixel-match - done
+
+Screenshotted the live Home screen at 1440x900 and compared directly
+against `ref/00 Shell template`. Found and fixed: "Stores" tag forced
+uppercase by a reused type-scale class, Exceptions count not amber,
+Weekly run missing its "Mon" schedule badge, nav counts missing
+thousands separators, the Data-is-current card using a single-line
+"Label: value" format instead of ref's two-column layout, and - the
+biggest one - the search box and the top-bar breadcrumb were swapped
+(search sat in the top bar; no breadcrumb existed at all). All six
+fixed. Added `Breadcrumb` (client component, matches pathname to the
+active nav item). `npx tsc --noEmit` clean throughout;
+`npx playwright test` 20/20 pass after the restructure. Saved the
+before-fix ref/ours pair and a diff table to
+`docs/sanchay/reference/compare/`. REQUIREMENTS.md: all six R-UI-00.*
+rows now done (two format-only items - "Last extract" display string
+and full icon-art fidelity - stay logged as P8/already-logged gaps,
+not blocking "done"). PR `sanchay/stage-09-p3` -> `sanchay/stage-09-
+final`, merged. Next: Phase P4 (screens 01-10 + Proposals + Audit log).
+
 ## Known scale note
 
 This spec explicitly expects "hundreds or thousands of commits" across 8
