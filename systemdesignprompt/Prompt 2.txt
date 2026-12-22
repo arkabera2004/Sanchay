@@ -1,0 +1,366 @@
+I’m building a dashboard in **Next.js + TypeScript + Tailwind CSS**.
+
+I have attached a reference screenshot. For now, I ONLY want you to recreate the **overall app shell and left sidebar** from the reference.
+
+Do **not** build the dashboard cards, map, table, right incident panel, or any dashboard content yet.
+
+Treat the attached screenshot as the visual source of truth.
+
+## Tech stack
+
+Use:
+
+* Next.js App Router
+* TypeScript
+* Tailwind CSS
+* Lucide React for icons
+
+Before modifying anything, inspect my existing project structure and reuse the existing setup/components where appropriate.
+
+---
+
+## 1. Overall App Shell
+
+Create the full-screen dark application shell seen in the reference.
+
+The layout should approximately be:
+
+```text
+┌───────────────────────────────────────────────┐
+│ Sidebar │                                     │
+│         │                                     │
+│         │          Main Content Area          │
+│         │                                     │
+│         │                                     │
+└───────────────────────────────────────────────┘
+```
+
+For now the main content area should remain mostly empty.
+
+I only want the structural foundation.
+
+The app should:
+
+* fill `100vh`
+* fill the full viewport width
+* have no browser/body scrolling by default
+* use a near-black background
+* have subtle borders between major layout regions
+* feel like one continuous application surface
+* match the dense premium automotive/telemetry aesthetic of the screenshot
+
+Do not make it look like a generic SaaS admin template.
+
+---
+
+# 2. Sidebar
+
+Recreate the left sidebar as closely as possible.
+
+It should be approximately:
+
+```text
+64–72px wide
+```
+
+and span the full height of the app.
+
+Visual characteristics:
+
+* near-black / charcoal background
+* subtle right border
+* vertically centered icons
+* compact spacing
+* rounded icon buttons
+* active navigation item uses a light/white circular background
+* active icon becomes dark
+* inactive controls use subtle dark-gray circular backgrounds
+* inactive icons are muted gray
+* subtle hover states
+* no text labels
+* premium, minimal appearance
+
+The sidebar should not look like a typical shadcn sidebar.
+
+---
+
+# 3. Sidebar Structure
+
+Use roughly this structure:
+
+```text
+TOP
+
+Brand / logo
+
+Navigation:
+- Dashboard
+- Vehicles
+- Alerts
+- Calendar
+- Maintenance
+- Documents
+
+spacer
+
+BOTTOM
+
+Theme / utility control
+Settings
+```
+
+Use Lucide icons as close as possible to what is visible in the reference.
+
+For example:
+
+* LayoutDashboard
+* Car
+* TriangleAlert
+* CalendarDays
+* Wrench
+* FileText
+* Settings
+
+Exact icons are less important than matching the overall shape and visual density.
+
+---
+
+# 4. Logo Area
+
+At the top of the sidebar create a small abstract placeholder logo.
+
+Do not use text.
+
+Keep it approximately:
+
+```text
+30–36px
+```
+
+in size.
+
+It should visually fit a futuristic automotive / telemetry product.
+
+If an appropriate logo already exists in my project, use it instead.
+
+---
+
+# 5. Sidebar Item Component
+
+Create a reusable component:
+
+```tsx
+<SidebarItem />
+```
+
+Suggested API:
+
+```tsx
+<SidebarItem
+  icon={LayoutDashboard}
+  label="Dashboard"
+  active
+/>
+```
+
+Even though labels are not visually displayed, include them for:
+
+* accessibility
+* `aria-label`
+* future tooltips
+
+---
+
+# 6. Sidebar Button Styling
+
+Buttons should approximately be:
+
+```text
+36–40px × 36–40px
+```
+
+with a circular or strongly rounded shape.
+
+Inactive:
+
+```text
+background: rgba(255,255,255,0.06)
+icon: rgba(255,255,255,0.5)
+```
+
+Active:
+
+```text
+background: #f1f1f1
+icon: #151515
+```
+
+Hover:
+
+```text
+background slightly brighter
+icon slightly brighter
+```
+
+Use subtle:
+
+```text
+150–200ms
+```
+
+transitions.
+
+No glow.
+
+No large shadows.
+
+---
+
+# 7. App Background
+
+The reference isn't pure black.
+
+Create layered dark tones such as:
+
+```css
+--app-bg: #080a0b;
+--sidebar-bg: #0c0e0f;
+--surface: #111314;
+--border: rgba(255,255,255,0.07);
+```
+
+These are starting points.
+
+Adjust visually to match the screenshot.
+
+---
+
+# 8. Main Content Container
+
+Create a reusable app-shell structure such as:
+
+```tsx
+<AppShell>
+  <Sidebar />
+  <main>{children}</main>
+</AppShell>
+```
+
+The main area should:
+
+* take all remaining horizontal space
+* have `min-width: 0`
+* have a dark background
+* be ready for future dashboard components
+* not contain placeholder cards
+
+You may put a small temporary:
+
+```text
+Dashboard
+```
+
+heading to verify spacing, but nothing more.
+
+---
+
+# 9. Outer Frame
+
+Notice that the reference feels like the entire application exists inside one continuous dark frame.
+
+Replicate this feeling with:
+
+* subtle internal borders
+* dark layered surfaces
+* carefully controlled spacing
+* no random white areas
+* no default browser styling
+
+The sidebar/main boundary should be subtle, not a strong divider.
+
+---
+
+# 10. Responsive Behaviour
+
+Desktop is the priority.
+
+On desktop:
+
+```text
+fixed sidebar | flexible main area
+```
+
+On smaller screens:
+
+* sidebar can become narrower or turn into an overlay
+* do not spend significant time on mobile yet
+
+Prioritize matching the desktop screenshot first.
+
+---
+
+# 11. Component Structure
+
+Keep this simple.
+
+Something like:
+
+```text
+components/
+  layout/
+    app-shell.tsx
+    sidebar.tsx
+    sidebar-item.tsx
+```
+
+And then use it inside the Next.js layout/page.
+
+Do not over-engineer this yet.
+
+---
+
+# 12. Important Rules
+
+DO NOT implement:
+
+* Health Score card
+* map
+* vehicle markers
+* dashboard table
+* filters
+* incident panel
+* telemetry cards
+* recent activity
+* fake dashboard content
+
+Only implement:
+
+1. global dark styling
+2. full-screen app shell
+3. sidebar
+4. sidebar navigation items
+5. active/hover states
+6. main content container
+
+---
+
+# Visual Fidelity
+
+Do not redesign the sidebar.
+
+Study the supplied reference and reproduce its:
+
+* width
+* icon sizing
+* vertical spacing
+* button sizing
+* border treatment
+* background shades
+* active state
+* placement of bottom controls
+
+Avoid generic UI-library defaults.
+
+The result should immediately feel like the **same dashboard design system as the reference**, even though the main content area is still empty.
+
+After implementing it, compare your result with the screenshot once more and make a second pass adjusting spacing, widths, icon sizes, and colors before finishing.
