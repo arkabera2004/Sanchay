@@ -15,7 +15,7 @@ export function SegmentedTabs({
         <Link
           key={tab.key}
           href={hrefFor(tab.key)}
-          className={`px-3 py-2 text-[13px] border-b-2 -mb-px ${
+          className={`px-3 py-2 ts-body border-b-2 -mb-px ${
             active === tab.key ? "border-action text-action font-semibold" : "border-transparent text-body hover:text-ink"
           }`}
         >

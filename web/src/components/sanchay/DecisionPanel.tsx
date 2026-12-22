@@ -58,7 +58,7 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
             Undo
           </button>
         ) : null}
-        {toast ? <div className="card px-3 py-2 text-[13px] text-pass">{toast}</div> : null}
+        {toast ? <div className="card px-3 py-2 ts-body text-pass">{toast}</div> : null}
         <CommentBox proposalId={proposal.id} onSent={refresh} />
       </div>
     );
@@ -66,29 +66,29 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
 
   return (
     <div className="card p-5 flex flex-col gap-3">
-      <h2 className="text-[15px] font-semibold">Your decision</h2>
-      <label className="text-[12px] text-muted">
+      <h2 className="ts-section font-semibold">Your decision</h2>
+      <label className="ts-small text-muted">
         Transfer quantity
         <input
           type="number"
-          className="mt-1 w-full h-8 px-2 rounded-md border border-line text-[13px]"
+          className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body"
           value={transferQty}
           onChange={(e) => setTransferQty(Number(e.target.value))}
         />
       </label>
-      <label className="text-[12px] text-muted">
+      <label className="ts-small text-muted">
         Demand quantity
         <input
           type="number"
-          className="mt-1 w-full h-8 px-2 rounded-md border border-line text-[13px]"
+          className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body"
           value={demandQty}
           onChange={(e) => setDemandQty(Number(e.target.value))}
         />
       </label>
-      <label className="text-[12px] text-muted">
+      <label className="ts-small text-muted">
         Note
         <textarea
-          className="mt-1 w-full border border-line rounded-md p-2 text-[13px] h-16"
+          className="mt-1 w-full border border-line rounded-md p-2 ts-body h-16"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -108,15 +108,15 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
         >
           Change and approve
         </button>
-        <button className="text-fail text-[13px] text-left" onClick={() => setShowReject(true)}>
+        <button className="text-fail ts-body text-left" onClick={() => setShowReject(true)}>
           Reject
         </button>
       </div>
-      <p className="text-[12px] text-muted">
+      <p className="ts-small text-muted">
         Approval is recorded here. In phase 1 you raise the demand in iMMS yourself.
       </p>
 
-      {toast ? <div className="card px-3 py-2 text-[13px] text-pass">{toast}</div> : null}
+      {toast ? <div className="card px-3 py-2 ts-body text-pass">{toast}</div> : null}
 
       {showApprove ? (
         <ConfirmDialog
@@ -161,10 +161,10 @@ function CommentBox({ proposalId, onSent }: { proposalId: number; onSent: () => 
 
   return (
     <div className="flex flex-col gap-2 pt-3 border-t border-line">
-      <label className="text-[12px] text-muted">
+      <label className="ts-small text-muted">
         Send a comment
         <textarea
-          className="mt-1 w-full border border-line rounded-md p-2 text-[13px] h-14"
+          className="mt-1 w-full border border-line rounded-md p-2 ts-body h-14"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />

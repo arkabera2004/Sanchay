@@ -21,7 +21,7 @@ export function TestConnectionButton({ sourceKey }: { sourceKey: string }) {
       >
         {pending ? "Testing..." : "Test connection"}
       </button>
-      {result ? <span className={`text-[11px] ${result.startsWith("OK") ? "text-pass" : "text-fail"}`}>{result}</span> : null}
+      {result ? <span className={`ts-table-header ${result.startsWith("OK") ? "text-pass" : "text-fail"}`}>{result}</span> : null}
     </div>
   );
 }

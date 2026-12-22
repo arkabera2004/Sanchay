@@ -6,7 +6,7 @@ export function SkeletonPage({ title, rows = 8 }: { title: string; rows?: number
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">{title}</h1>
+        <h1 className="ts-title">{title}</h1>
         <p className="text-muted mt-1 flex items-center gap-2">
           <span className="w-3 h-3 rounded-full border-2 border-line border-t-action animate-spin inline-block" />
           Loading

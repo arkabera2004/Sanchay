@@ -40,10 +40,10 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Forecast accuracy</h1>
+          <h1 className="ts-title">Forecast accuracy</h1>
           <p className="text-body mt-1">How close the forecasts were to real issues, measured against the AAC method on the same items.</p>
         </div>
-        <span className="text-[13px] text-muted">Last {data.weeks} weeks</span>
+        <span className="ts-body text-muted">Last {data.weeks} weeks</span>
       </div>
 
       <div className="grid grid-cols-4 gap-4">
@@ -65,11 +65,11 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="card p-5">
           <div className="flex items-center gap-4 mb-3">
-            <h2 className="text-[15px] font-semibold">Accuracy by week</h2>
-            <span className="flex items-center gap-1 text-[12px] text-action">
+            <h2 className="ts-section font-semibold">Accuracy by week</h2>
+            <span className="flex items-center gap-1 ts-small text-action">
               <span className="w-2 h-2 rounded-full bg-action inline-block" /> Sanchay
             </span>
-            <span className="flex items-center gap-1 text-[12px] text-muted">
+            <span className="flex items-center gap-1 ts-small text-muted">
               <span className="w-2 h-2 rounded-full bg-muted inline-block" /> AAC method
             </span>
           </div>
@@ -77,13 +77,13 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
         </div>
 
         <div className="card p-5">
-          <h2 className="text-[15px] font-semibold mb-3">Largest misses</h2>
+          <h2 className="ts-section font-semibold mb-3">Largest misses</h2>
           <div className="flex flex-col divide-y divide-line">
             {data.largest_misses.map((m, i) => (
               <div key={i} className="py-2 flex items-center justify-between gap-2">
                 <div>
                   <div className="font-medium">{m.description}</div>
-                  <div className="text-muted text-[12px]">
+                  <div className="text-muted ts-small">
                     {m.depot_code} - Forecast {m.forecast.toFixed(0)}, actual {m.actual.toFixed(0)}
                   </div>
                 </div>
@@ -92,7 +92,7 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
                     {m.actual > m.forecast ? "-" : "+"}
                     {m.abs_error_pct.toFixed(0)}%
                   </Chip>
-                  <Link href={`/items/${encodeURIComponent(m.pl_number)}/${m.depot_code}`} className="text-action text-[12px]">
+                  <Link href={`/items/${encodeURIComponent(m.pl_number)}/${m.depot_code}`} className="text-action ts-small">
                     Open
                   </Link>
                 </div>
@@ -103,10 +103,10 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
       </div>
 
       <div className="card p-5">
-        <h2 className="text-[15px] font-semibold mb-3">By demand pattern</h2>
-        <table className="w-full text-[13px]">
+        <h2 className="ts-section font-semibold mb-3">By demand pattern</h2>
+        <table className="w-full ts-body">
           <thead>
-            <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+            <tr className="ts-table-header text-muted text-left">
               <th className="py-2 px-2 font-semibold">Pattern</th>
               <th className="py-2 px-2 font-semibold text-right">Items</th>
               <th className="py-2 px-2 font-semibold">Model used</th>

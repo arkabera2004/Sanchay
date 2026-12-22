@@ -37,12 +37,12 @@ export function ItemsFilterBar() {
     <div className="flex gap-2">
       <input
         placeholder="PL number or item name"
-        className="flex-1 h-9 px-3 rounded-md border border-line text-[13px]"
+        className="flex-1 h-9 px-3 rounded-md border border-line ts-body"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
       <select
-        className="h-9 px-2 rounded-md border border-line text-[13px]"
+        className="h-9 px-2 rounded-md border border-line ts-body"
         value={searchParams.get("depot") ?? ""}
         onChange={(e) => updateParam("depot", e.target.value)}
       >
@@ -54,7 +54,7 @@ export function ItemsFilterBar() {
         ))}
       </select>
       <select
-        className="h-9 px-2 rounded-md border border-line text-[13px]"
+        className="h-9 px-2 rounded-md border border-line ts-body"
         value={searchParams.get("pattern") ?? ""}
         onChange={(e) => updateParam("pattern", e.target.value)}
       >
@@ -66,7 +66,7 @@ export function ItemsFilterBar() {
         ))}
       </select>
       <select
-        className="h-9 px-2 rounded-md border border-line text-[13px]"
+        className="h-9 px-2 rounded-md border border-line ts-body"
         value={searchParams.get("criticality") ?? ""}
         onChange={(e) => updateParam("criticality", e.target.value)}
       >

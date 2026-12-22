@@ -13,10 +13,10 @@ export function OptionTiles({ options }: { options: ProposalOptionOut[] }) {
       {options.map((opt) => (
         <div key={opt.label} className={`card p-4 flex flex-col gap-2 ${opt.recommended ? "border-action border-2" : ""}`}>
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[13px] capitalize">{opt.label}</span>
+            <span className="font-semibold ts-body capitalize">{opt.label}</span>
             {opt.recommended ? <Chip tone="action">Recommended</Chip> : null}
           </div>
-          <dl className="flex flex-col gap-1 text-[13px]">
+          <dl className="flex flex-col gap-1 ts-body">
             <div className="flex justify-between">
               <dt className="text-muted">Days without stock</dt>
               <dd>

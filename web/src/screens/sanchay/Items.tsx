@@ -24,7 +24,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Items</h1>
+          <h1 className="ts-title">Items</h1>
           <p className="text-body mt-1">{data.total.toLocaleString("en-IN")} item-depot pairs</p>
         </div>
       </div>
@@ -34,15 +34,15 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
       {data.total === 0 ? (
         <div className="card p-10 flex flex-col items-center gap-2 text-center">
           <p className="font-semibold">No item matches these filters</p>
-          <p className="text-muted text-[13px]">The PL number may be held at another depot, or isn&apos;t in the item families brought in yet.</p>
+          <p className="text-muted ts-body">The PL number may be held at another depot, or isn&apos;t in the item families brought in yet.</p>
         </div>
       ) : (
         <>
       <TableKeyNav containerId="items-table" />
       <div className="card overflow-hidden" id="items-table">
-        <table className="w-full text-[13px]">
+        <table className="w-full ts-body">
           <thead>
-            <tr className="bg-surface text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+            <tr className="bg-surface ts-table-header text-muted text-left">
               <th className="px-4 h-9 font-semibold">Item</th>
               <th className="px-4 h-9 font-semibold">Depot</th>
               <th className="px-4 h-9 font-semibold">Pattern</th>
@@ -64,7 +64,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                   <Link href={`/items/${encodeURIComponent(row.pl_number)}/${row.depot_code}`} className="hover:underline">
                     {row.description}
                   </Link>
-                  <div className="text-muted text-[12px]">PL {row.pl_number}</div>
+                  <div className="text-muted ts-small">PL {row.pl_number}</div>
                 </td>
                 <td className="px-4 py-2.5">{row.depot_code}</td>
                 <td className="px-4 py-2.5">
@@ -99,7 +99,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-[12px] text-muted">
+      <div className="flex items-center justify-between ts-small text-muted">
         <span>
           Showing page {data.page} of {totalPages}
         </span>

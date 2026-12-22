@@ -45,7 +45,7 @@ export function Policy({ data }: { data: PolicyOut }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em]">Stock policy</h1>
+          <h1 className="ts-title">Stock policy</h1>
           <p className="text-body mt-1">The rules used to set safety stock and reorder points. A change takes effect after the controlling officer approves it.</p>
         </div>
         <div className="flex gap-2">
@@ -63,15 +63,15 @@ export function Policy({ data }: { data: PolicyOut }) {
           </button>
         </div>
       </div>
-      {sent ? <div className="card px-3 py-2 text-[13px] text-pass">Sent for approval</div> : null}
+      {sent ? <div className="card px-3 py-2 ts-body text-pass">Sent for approval</div> : null}
 
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="flex flex-col gap-4">
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Service level by criticality</h2>
-            <table className="w-full text-[13px]">
+            <h2 className="ts-section font-semibold mb-3">Service level by criticality</h2>
+            <table className="w-full ts-body">
               <thead>
-                <tr className="text-[11px] uppercase tracking-[0.04em] text-muted text-left">
+                <tr className="ts-table-header text-muted text-left">
                   <th className="py-2 px-2 font-semibold">Class</th>
                   <th className="py-2 px-2 font-semibold">Service level</th>
                   <th className="py-2 px-2 font-semibold">Review</th>
@@ -85,17 +85,17 @@ export function Policy({ data }: { data: PolicyOut }) {
                     <tr key={key} className="border-t border-line">
                       <td className="py-3 px-2">
                         <div className="font-medium">{meta.label}</div>
-                        <div className="text-muted text-[12px]">{meta.description}</div>
+                        <div className="text-muted ts-small">{meta.description}</div>
                       </td>
                       <td className="py-3 px-2">
                         <input
                           type="number"
-                          className="w-20 h-8 px-2 rounded-md border border-line text-[13px]"
+                          className="w-20 h-8 px-2 rounded-md border border-line ts-body"
                           value={Math.round(edited[key] * 100)}
                           onChange={(e) => setEdited((s) => ({ ...s, [key]: Number(e.target.value) / 100 }))}
                         />
                         %{" "}
-                        {edited[key] !== sl.value ? <span className="text-amber text-[11px]">was {Math.round(sl.value * 100)}%</span> : null}
+                        {edited[key] !== sl.value ? <span className="text-amber ts-table-header">was {Math.round(sl.value * 100)}%</span> : null}
                       </td>
                       <td className="py-3 px-2">{meta.review}</td>
                       <td className="py-3 px-2">{maxCovers[key]?.value ?? "-"} days</td>
@@ -107,28 +107,28 @@ export function Policy({ data }: { data: PolicyOut }) {
           </div>
 
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Lead time used</h2>
+            <h2 className="ts-section font-semibold mb-3">Lead time used</h2>
             <div className="flex flex-col gap-2">
               <label className={`border rounded-lg p-3 flex gap-2 ${leadTimeSource === "purti" ? "border-action bg-action-bg/40" : "border-line"}`}>
                 <input type="radio" checked={leadTimeSource === "purti"} readOnly className="mt-1" />
                 <div>
-                  <div className="font-medium text-[13px]">Real lead time from Purti</div>
-                  <div className="text-muted text-[12px]">Per vendor, with its spread. Updated each week.</div>
+                  <div className="font-medium ts-body">Real lead time from Purti</div>
+                  <div className="text-muted ts-small">Per vendor, with its spread. Updated each week.</div>
                 </div>
               </label>
               <label className={`border rounded-lg p-3 flex gap-2 ${leadTimeSource !== "purti" ? "border-action bg-action-bg/40" : "border-line"}`}>
                 <input type="radio" checked={leadTimeSource !== "purti"} readOnly className="mt-1" />
                 <div>
-                  <div className="font-medium text-[13px]">Fixed lead time from the purchase order</div>
-                  <div className="text-muted text-[12px]">The figure assumed today.</div>
+                  <div className="font-medium ts-body">Fixed lead time from the purchase order</div>
+                  <div className="text-muted ts-small">The figure assumed today.</div>
                 </div>
               </label>
             </div>
           </div>
 
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Forecast horizon and rounding</h2>
-            <dl className="flex flex-col gap-2 text-[13px]">
+            <h2 className="ts-section font-semibold mb-3">Forecast horizon and rounding</h2>
+            <dl className="flex flex-col gap-2 ts-body">
               <div className="flex justify-between">
                 <dt className="text-muted">Forecast horizon</dt>
                 <dd>{horizon} months</dd>
@@ -148,9 +148,9 @@ export function Policy({ data }: { data: PolicyOut }) {
         <div className="flex flex-col gap-4">
           {preview ? (
             <div className="card p-5 bg-amber-bg/40">
-              <h2 className="text-[15px] font-semibold mb-1">If this draft is applied</h2>
-              <div className="text-[13px] text-muted mb-3">{preview.items_changed} items change</div>
-              <dl className="flex flex-col gap-2 text-[13px]">
+              <h2 className="ts-section font-semibold mb-1">If this draft is applied</h2>
+              <div className="ts-body text-muted mb-3">{preview.items_changed} items change</div>
+              <dl className="flex flex-col gap-2 ts-body">
                 <div className="flex justify-between">
                   <dt>Safety stock in total</dt>
                   <dd>{preview.safety_stock_pct_change > 0 ? "+" : ""}{preview.safety_stock_pct_change.toFixed(1)}%</dd>
@@ -166,20 +166,20 @@ export function Policy({ data }: { data: PolicyOut }) {
                   </dd>
                 </div>
               </dl>
-              <p className="text-[11px] text-muted mt-2">Preview from last night&apos;s data.</p>
+              <p className="ts-table-header text-muted mt-2">Preview from last night&apos;s data.</p>
             </div>
           ) : null}
 
           <div className="card p-5">
-            <h2 className="text-[15px] font-semibold mb-3">Change history</h2>
+            <h2 className="ts-section font-semibold mb-3">Change history</h2>
             <div className="flex flex-col divide-y divide-line">
               {data.change_history.map((h, i) => (
-                <div key={i} className="py-2 text-[13px]">
-                  <div className="text-muted text-[12px]">{String(h.ts).slice(0, 10)}</div>
+                <div key={i} className="py-2 ts-body">
+                  <div className="text-muted ts-small">{String(h.ts).slice(0, 10)}</div>
                   <div>{h.action as string}</div>
                 </div>
               ))}
-              {data.change_history.length === 0 ? <p className="text-muted text-[13px] py-2">No changes yet.</p> : null}
+              {data.change_history.length === 0 ? <p className="text-muted ts-body py-2">No changes yet.</p> : null}
             </div>
           </div>
         </div>
