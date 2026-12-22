@@ -16,7 +16,7 @@ export function Logo() {
       </span>
       <span className="flex items-baseline gap-1.5">
         <span className="font-semibold ts-section tracking-[-0.01em]">{sanchayProduct.name}</span>
-        <span className="ts-table-header text-muted">Stores</span>
+        <span className="ts-small text-muted">Stores</span>
       </span>
     </div>
   );
