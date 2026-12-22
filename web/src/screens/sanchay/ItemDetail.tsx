@@ -167,7 +167,10 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
       {tab === "forecast" ? (
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         <div className="card p-5">
-          <h2 className="ts-section font-semibold mb-3">Issues per month</h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="ts-section font-semibold">Issues per month</h2>
+            <ChartLegend hasSimilar={!!data.similar_item} hasAac={data.aac_on_record_monthly != null} />
+          </div>
           <ForecastChart
             history={data.history}
             forecast={data.forecast}
@@ -278,6 +281,32 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
           ) : null}
         </div>
       </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ChartLegend({ hasSimilar, hasAac }: { hasSimilar: boolean; hasAac: boolean }) {
+  return (
+    <div className="flex items-center gap-3 ts-small text-muted">
+      <span className="flex items-center gap-1">
+        <span className="inline-block w-3 h-0.5 bg-body" /> Actual
+      </span>
+      <span className="flex items-center gap-1">
+        <span className="inline-block w-3 h-0.5 bg-action" /> Forecast
+      </span>
+      <span className="flex items-center gap-1">
+        <span className="inline-block w-3 h-2 bg-action-bg" /> Likely range
+      </span>
+      {hasAac ? (
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-3 h-0.5 border-t border-dashed border-muted" /> AAC on record
+        </span>
+      ) : null}
+      {hasSimilar ? (
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-3 h-0.5 border-t border-dashed border-violet" /> Similar item
+        </span>
       ) : null}
     </div>
   );
