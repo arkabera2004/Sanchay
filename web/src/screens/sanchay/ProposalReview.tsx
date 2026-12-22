@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { depotName } from "@/lib/format";
 import type { ProposalDetailOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { OptionTiles } from "@/components/sanchay/OptionTiles";
@@ -21,7 +22,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
           <Chip tone={proposalStatusTone(proposal.status)}>{proposalStatusLabel(proposal.status)}</Chip>
         </div>
         <p className="text-body mt-1">
-          {proposal.description} - PL {proposal.pl_number} - {proposal.depot_code} - drafted {proposal.created_at}
+          {proposal.description} - PL {proposal.pl_number} - {depotName(proposal.depot_code)} - drafted {proposal.created_at}
         </p>
       </div>
 

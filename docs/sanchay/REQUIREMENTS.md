@@ -49,7 +49,7 @@ default is in use, logged in DECISIONS.md.
 | R-UI-02.02 | 4 summary chips: under 30 days / safety items / transfer possible / low confidence | done | matches `ref/02` |
 | R-UI-02.03 | Tab row: All N / Safety N / Transfer possible N / Waiting on order N | done | tabs implemented per STAGE-07.md |
 | R-UI-02.04 | Depot filter dropdown + Export button, top right | partial | Export present; dropdown is a native `<select>`, not the custom Select (see R-SD-05.01) |
-| R-UI-02.05 | Table columns: Days left, Item and PL number, Depot, On hand, Reorder point, Forecast a month, Open order (date + late/on-time chip), Why, Action (Review button) | done | matches `ref/02` |
+| R-UI-02.05 | Table columns: Days left, Item and PL number, Depot, On hand, Reorder point, Forecast a month, Open order (date + late/on-time chip), Why, Action (Review button) | done | matches `ref/02`; Depot column showed raw `WD-X` codes until P4's visual check, fixed via `depotName()` (commit `90aedd9`) |
 | R-UI-02.06 | Pagination "Showing N of M" + Next | done | per S6.04 |
 | R-UI-02.07 | J/K keyboard row nav + Enter opens row, same as Items | missing | STAGE-08.md S8.04: only Items has it; logged gap, closes in Phase P8 |
 
@@ -59,7 +59,7 @@ default is in use, logged in DECISIONS.md.
 |---|---|---|---|
 | R-UI-03.01 | Title + "2,840 item and depot pairs. Forecast, stock policy and cover for each." | done | `GET /sanchay/items` (S6.05) |
 | R-UI-03.02 | Search box + 4 filter dropdowns (Depot, Pattern, Criticality, Status) + Export | partial | filters present; native `<select>`s, not custom Select (R-SD-05.01) |
-| R-UI-03.03 | Columns: Item and PL number, Depot, Pattern chip, Forecast a month, AAC on record, Proposed AAC (+change%, coloured), Safety stock, Days of cover (number + bar), Confidence chip | done | matches `ref/03`; sparkline column present per S6.05 |
+| R-UI-03.03 | Columns: Item and PL number, Depot, Pattern chip, Forecast a month, AAC on record, Proposed AAC (+change%, coloured), Safety stock, Days of cover (number + bar), Confidence chip | done | matches `ref/03`; sparkline column present per S6.05; Depot column fixed to show full names (commit `90aedd9`); AAC columns intentionally show money (`Rs ...`) - ref's mockup omits the prefix for brevity, formatMoney() is a deliberate earlier-session choice (Items.tsx), not re-litigated here |
 | R-UI-03.04 | Pagination "1 to 10 of 2,840", Previous/Next | done | per S6.05 |
 | R-UI-03.05 | `/` focuses search, J/K + Enter row nav | done | STAGE-08.md S8.04 (Items only) |
 | R-UI-03.06 | Search debounce 250ms, matches PL number with/without spaces | done | per H2 interaction rules; STAGE-07.md fixed multi-word search space-stripping bug |
@@ -96,7 +96,7 @@ default is in use, logged in DECISIONS.md.
 |---|---|---|---|
 | R-UI-06.01 | Title + 2 chips (depots with items under 30 days / depots with surplus) | done | `GET /sanchay/depots` (S6.12) |
 | R-UI-06.02 | 12 depot cards, 4x3 grid: name, optional status tag (below reorder / surplus), Items held, cover bar + days | done | matches `ref/06` |
-| R-UI-06.03 | "Transfer opportunities" table: Item, From, To, Quantity, Days of cover gained, Open proposal | done | planner's surplus/transfer logic (S5.09) |
+| R-UI-06.03 | "Transfer opportunities" table: Item, From, To, Quantity, Days of cover gained, Open proposal | done | planner's surplus/transfer logic (S5.09); From/To showed raw codes while the depot cards above already used full names - fixed (commit `f6d7443`) |
 
 ### R-UI-07 Weekly run · Live
 
@@ -156,7 +156,7 @@ default is in use, logged in DECISIONS.md.
 | R-UI-S10.01 | Approved: green banner with "Approved by you at HH:MM" + Copy reference, Undo within 30 minutes button, timeline grows, 4s toast | partial | undo window exists (S5.16); toast and focus-return need a check |
 | R-UI-S11.01 | Reject dialog: 4 radio reasons + free-text note, Reject disabled until a reason is picked | partial | `ReasonDialog` exists; radio group likely native, button-disable-until-reason needs a check |
 | R-UI-S12.01 | View only: lock banner "You can view this proposal... Only the stores officer for {depot} can decide", fields read-only, Approve disabled, "Send a comment" | done | rights enforced server-side (S6.17), `comments` endpoint (S6.11) |
-| R-UI-S13.01 | Weekly run failed: red banner naming the failed step + cause, failed step card red, later steps "Not started", Retry from {step} / Use last week's forecast | partial | failure surfacing exists; "Retry from {step}"/"Use last week's forecast" actions need a check against core's actual resume support (R-HO-03.09) |
+| R-UI-S13.01 | Weekly run failed: red banner naming the failed step + cause, failed step card red, later steps "Not started", Retry from {step} / Use last week's forecast | partial | failure surfacing done; "Retry from {step}" now wired end to end (`RunCreateRequest.run_id` -> resume from the failed step, `RetryRunButton`, commit `6713940`) and manually verified against the live server; "Use last week's forecast" (skip Forecaster, reuse prior output) has no backend support yet - button disabled with a tooltip, real gap for P6/P9 |
 
 ---
 

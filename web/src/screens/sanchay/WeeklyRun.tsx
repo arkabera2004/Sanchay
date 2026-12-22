@@ -2,6 +2,7 @@ import type { CoreRun, NodeRun } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
+import { RetryRunButton } from "@/components/sanchay/RetryRunButton";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 
 const STEPS: { key: string; label: string; icon: IconName; tileClass: string }[] = [
@@ -57,8 +58,13 @@ export function WeeklyRun({
           title={`${STEPS.find((s) => s.key === failedStep.step)?.label ?? failedStep.step} stopped: ${failedStep.notes}`}
           actions={
             <>
-              <button className="btn-primary">Retry from {STEPS.find((s) => s.key === failedStep.step)?.label}</button>
-              <button className="btn-secondary">Use last week&apos;s forecast</button>
+              <RetryRunButton
+                runId={latestRun!.id}
+                label={STEPS.find((s) => s.key === failedStep.step)?.label ?? failedStep.step}
+              />
+              <button className="btn-secondary" disabled title="Not available yet">
+                Use last week&apos;s forecast
+              </button>
             </>
           }
         />

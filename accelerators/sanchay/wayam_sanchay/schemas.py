@@ -16,6 +16,9 @@ class RunCreateRequest(BaseModel):
     params: dict = Field(default_factory=dict)
     run_cap_usd: float | None = Field(default=None, ge=0)
     auto_approve: bool = False
+    # Set to retry a specific failed run from its failed step, reusing
+    # that run's own params (R-UI-S13 "Retry from <step>").
+    run_id: str | None = None
 
 
 class RunOut(BaseModel):

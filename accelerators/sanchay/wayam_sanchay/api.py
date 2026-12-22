@@ -157,10 +157,36 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
     pauses for consent and `auto_approve` is set, every pending
     proposal is approved and the run is resumed once."""
     workflow = _WORKFLOWS_BY_KIND[kind]
-    result = workflow.run(params=body.params)
+    params = dict(body.params)
+    retry_run_id = None
+    retry_start_from = None
+    if body.run_id:
+        conn = get_connection()
+        try:
+            run_row = conn.execute("SELECT params_json FROM runs WHERE id = ?", (body.run_id,)).fetchone()
+            failed_row = conn.execute(
+                "SELECT step FROM node_runs WHERE run_id = ? AND status = 'failed' ORDER BY id DESC LIMIT 1",
+                (body.run_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        if run_row is not None:
+            params = json.loads(run_row["params_json"])
+        if failed_row is not None:
+            retry_run_id = body.run_id
+            retry_start_from = failed_row["step"]
+    params.setdefault("data_dir", DEFAULT_DATA_DIR)
+    if not params.get("as_of"):
+        resolved_as_of = _latest_run_as_of(params["data_dir"])
+        if resolved_as_of is None:
+            as_of_path = Path(params["data_dir"]) / "as_of.json"
+            resolved_as_of = json.loads(as_of_path.read_text())["as_of"][:10] if as_of_path.exists() else None
+        if resolved_as_of is not None:
+            params["as_of"] = resolved_as_of
+    result = workflow.run(params=params, run_id=retry_run_id, start_from=retry_start_from)
     if body.auto_approve and result["status"] == "paused":
         _auto_approve_pending_proposals()
-        result = workflow.run(params=body.params, run_id=result["run_id"], start_from=result["step"])
+        result = workflow.run(params=params, run_id=result["run_id"], start_from=result["step"])
     return RunOut(**result)
 
 

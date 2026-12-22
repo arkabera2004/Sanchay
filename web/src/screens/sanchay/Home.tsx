@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { depotName } from "@/lib/format";
 import type { HomeOut, SnapshotOut } from "@/lib/api";
 import { StatCard } from "@/components/ui/StatCard";
 import { Chip } from "@/components/ui/Chip";
@@ -121,7 +122,7 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
           <div className="flex flex-col gap-1">
             {data.exceptions_by_depot.slice(0, 5).map((d) => (
               <div key={d.depot_code} className="flex items-center justify-between ts-body">
-                <span>{d.depot_code}</span>
+                <span>{depotName(d.depot_code)}</span>
                 <span className="text-muted">{d.count}</span>
               </div>
             ))}

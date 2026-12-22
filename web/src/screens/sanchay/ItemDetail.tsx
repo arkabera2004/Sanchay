@@ -1,10 +1,17 @@
 import Link from "next/link";
+import { depotName } from "@/lib/format";
 import type { ItemDetailOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
 import { ForecastChart } from "@/components/sanchay/ForecastChart";
 import { BodhamPanel } from "@/components/sanchay/BodhamPanel";
 import { MarkReviewedButton } from "@/components/sanchay/MarkReviewedButton";
+
+const DRIVER_LABELS: Record<string, string> = {
+  season: "Season",
+  fleet: "Fleet holdings",
+  overhaul: "Overhaul schedule",
+};
 
 function formatMoney(n: number) {
   return `Rs ${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -23,7 +30,7 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
           <h1 className="ts-title">{data.description}</h1>
           <div className="flex items-center gap-2 mt-1 ts-body text-muted">
             <span>
-              PL {data.pl_number} - {data.depot_code}
+              PL {data.pl_number} - {depotName(data.depot_code)}
             </span>
             {data.tags.map((t) => (
               <Chip key={t}>{t}</Chip>
@@ -154,11 +161,11 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
               {Object.entries(data.drivers).map(([key, pct]) => (
                 <div key={key} className="mb-2">
                   <div className="flex justify-between ts-body mb-1">
-                    <span>{key}</span>
-                    <span>{(pct * 100).toFixed(0)}%</span>
+                    <span>{DRIVER_LABELS[key] ?? key}</span>
+                    <span>{pct.toFixed(0)}%</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
-                    <div className="h-full bg-action rounded-full" style={{ width: `${pct * 100}%` }} />
+                    <div className="h-full bg-action rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
                   </div>
                 </div>
               ))}

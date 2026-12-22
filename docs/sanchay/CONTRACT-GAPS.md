@@ -139,3 +139,18 @@ use the same shape (`run_finished_at: null`) - genuinely
 indistinguishable under the current schema. Revisit if the frontend
 needs to tell them apart (would mean adding a `run_status` field to
 `HomeOut` and to real `get_home()`, not just the fixture).
+
+## "Use last week's forecast" (S13 retry action) has no backend support
+
+`ref/S13` (Weekly run failed) shows two recovery actions on a failed
+run: "Retry from {step}" and "Use last week's forecast". Only the
+first exists anywhere in core/wayam_sanchay - it resumes the same
+workflow from its failed step (now wired, Stage 09 P4). The second
+implies a materially different path: skip the Forecaster step
+entirely and reuse the previous successful run's forecast/stock_policy
+outputs for this run. No step, workflow branch, or stored "last good
+forecast" concept exists to do that. The frontend button is disabled
+with a tooltip pending this. Real work needed: a way to fetch the
+most recent `forecaster`/`stock_policy` step_outputs for a given
+data_dir and splice them into a new run as if those steps had just
+run, skipping their re-execution.

@@ -85,6 +85,17 @@ export async function startRun(kind: "weekly" | "nightly" = "weekly") {
   return result;
 }
 
+export async function retryRun(runId: string, kind: "weekly" | "nightly" = "weekly") {
+  const result = await apiPost<{ run_id: string; status: string }>(
+    `/sanchay/runs?kind=${kind}&sync=true`,
+    { workspace: sanchayProduct.workspace, params: {}, run_id: runId },
+    { role: "admin" },
+  );
+  revalidatePath("/run");
+  revalidatePath("/");
+  return result;
+}
+
 export type PolicyPreview = {
   items_changed: number;
   safety_stock_total_before: number;
