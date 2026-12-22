@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { DepotsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { coverTone } from "@/components/ui/CoverBar";
+import { depotName } from "@/lib/format";
 
 const TONE_BAR: Record<string, string> = { fail: "bg-fail", amber: "bg-amber", ink: "bg-pass" };
 
@@ -64,8 +65,8 @@ export function Depots({ data }: { data: DepotsOut }) {
             {data.transfer_opportunities.map((t) => (
               <tr key={t.proposal_id} className="border-t border-line">
                 <td className="py-2.5 px-2">{t.description}</td>
-                <td className="py-2.5 px-2">{t.from_depot}</td>
-                <td className="py-2.5 px-2">{t.to_depot}</td>
+                <td className="py-2.5 px-2">{depotName(t.from_depot)}</td>
+                <td className="py-2.5 px-2">{depotName(t.to_depot)}</td>
                 <td className="py-2.5 px-2 text-right">{t.quantity.toLocaleString("en-IN")}</td>
                 <td className="py-2.5 px-2 text-right text-pass">+{t.days_of_cover_gained.toFixed(0)} days</td>
                 <td className="py-2.5 px-2 text-right">
