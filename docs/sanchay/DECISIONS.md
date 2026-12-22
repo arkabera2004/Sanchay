@@ -606,3 +606,24 @@ replay (~7 min) to restore real data. Until tests use an isolated data
 dir/tmp path (a P6/P9 candidate improvement), avoid running the
 backend test suite against the same `var/` the dev server is using for
 a live check - or expect to re-run the weekly run afterward.
+
+## Stage 09 P7: re-verified against a fresh clean run - no fudging needed
+
+A fresh `rm -rf var/`, regenerate, and full weekly run (run_id
+`ebbd259f-070d-4742-8de1-8c166f9fa1a8`, paused at `recoupment_planner`
+as expected) reproduces the same numbers S5R/S5S already diagnosed:
+
+- `GET /sanchay/home`: `items_at_risk: 345` on the full 2,840-pair
+  dataset - the same figure and the same real cause already written up
+  in STAGE-06.md (every depot genuinely has *some* surplus at this
+  scale; 14 is the generator's own small self-check subset, not a
+  comparable denominator).
+- Hero proposal (id 4, PL 3010 2217, WD-A): `transfer_qty: 300`,
+  `transfer_from_depot: "WD-G"`, `demand_qty: 0` - matches STAGE-05.md
+  S5R.03's diagnosis exactly (WD-G beats the board-planted WD-D under
+  the real `surplus_at_donor` formula; demand is 0 because the open PO
+  already covers the gap).
+
+No code changed in this entry - this is a re-verification that the
+real-cause explanations already on record still hold on current data,
+per the brief's "never hardcode or fudge" rule for Phase P7.
