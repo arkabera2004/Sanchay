@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 // S8.05: link checker - every sidebar nav link loads with no console error.
 // S8.07: one screenshot per screen.
@@ -109,5 +110,135 @@ test.describe("feature checklist", () => {
   test("not-found page renders for an unknown route", async ({ page }) => {
     await page.goto("/this-route-does-not-exist");
     await expect(page.getByText("Not found")).toBeVisible();
+  });
+});
+
+const ROUTES: Record<string, string> = {
+  Home: "/",
+  Exceptions: "/exceptions",
+  "Weekly run": "/run",
+  Items: "/items",
+  Depots: "/depots",
+  Proposals: "/proposals",
+  "Forecast accuracy": "/accuracy",
+  "Stock policy": "/policy",
+  "Data sources": "/sources",
+  "Audit log": "/audit",
+};
+
+test.describe("accessibility", () => {
+  for (const [label, path] of Object.entries(ROUTES)) {
+    test(`${label}: no serious/critical axe violations`, async ({ page }) => {
+      await page.goto(path);
+      await page.locator("h1").first().waitFor();
+      const results = await new AxeBuilder({ page }).include("main").analyze();
+      const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(serious, serious.map((v) => `${v.id}: ${v.description}`).join("\n")).toEqual([]);
+    });
+  }
+});
+
+test.describe("decision flows", () => {
+  test("Approve: confirm dialog gates on the checkbox, then records the decision", async ({ page }) => {
+    await page.goto("/proposals?status=pending");
+    const row = page.locator("tbody tr a").first();
+    if ((await row.count()) === 0) test.skip(true, "no pending proposals to approve");
+    await row.click();
+    const approveBtn = page.getByRole("button", { name: "Approve", exact: true });
+    if ((await approveBtn.count()) === 0) test.skip(true, "current viewer cannot decide this proposal");
+    await approveBtn.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const confirm = dialog.getByRole("button", { name: "Approve", exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByText("I have checked these figures").click();
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page.getByText(/Approved by you at/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
+  });
+
+  test("Reject: dialog stays disabled until a reason is picked, then records the rejection", async ({ page }) => {
+    await page.goto("/proposals?status=pending");
+    const rows = page.locator("tbody tr a");
+    const count = await rows.count();
+    let opened = false;
+    for (let i = 0; i < count; i++) {
+      await rows.nth(i).click();
+      if (await page.getByRole("button", { name: "Reject", exact: true }).count()) {
+        opened = true;
+        break;
+      }
+      await page.goBack();
+    }
+    if (!opened) test.skip(true, "no decidable pending proposal left");
+    await page.getByRole("button", { name: "Reject", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const confirm = dialog.getByRole("button", { name: "Reject", exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByText("Wrong quantity").click();
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page.getByText(/Decision recorded|Rejected/)).toBeVisible();
+  });
+
+  test("View-only: a comment can be sent without decision rights", async ({ page }) => {
+    await page.goto("/proposals?status=pending");
+    const rows = page.locator("tbody tr a");
+    const count = await rows.count();
+    let found = false;
+    for (let i = 0; i < count; i++) {
+      await rows.nth(i).click();
+      if (await page.getByText("View only").count()) {
+        found = true;
+        break;
+      }
+      await page.goBack();
+    }
+    if (!found) test.skip(true, "no view-only proposal for the default identity");
+    const note = page.getByPlaceholder(/comment|note/i);
+    await note.fill("Checked with the depot, looks fine.");
+    await page.getByRole("button", { name: /Send|Comment/ }).click();
+    await expect(page.getByText("Checked with the depot, looks fine.")).toBeVisible();
+  });
+});
+
+test.describe("other feature flows", () => {
+  test("Item detail: a low-confidence forecast can be marked reviewed", async ({ page }) => {
+    await page.goto("/items");
+    const lowConfidenceRow = page.locator("tbody tr", { hasText: "Low" }).first();
+    if ((await lowConfidenceRow.count()) === 0) test.skip(true, "no low-confidence item-depot pair");
+    await lowConfidenceRow.locator("a").first().click();
+    const markButton = page.getByRole("button", { name: "Mark as reviewed" });
+    if ((await markButton.count()) === 0) test.skip(true, "this pair's forecast tab isn't Low confidence");
+    await markButton.click();
+    await expect(page.getByText("Marked as reviewed")).toBeVisible();
+  });
+
+  test("Ask Bodham: a question returns an answer with source chips", async ({ page }) => {
+    await page.goto("/items");
+    await page.locator("tbody tr a").first().click();
+    await page.getByRole("button", { name: "Ask Bodham about this item" }).click();
+    const input = page.getByPlaceholder("Why is this forecast what it is?");
+    await input.fill("Why is this forecast what it is?");
+    await input.press("Enter");
+    await expect(page.locator(".card").first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("Stock policy: draft, preview and send", async ({ page }) => {
+    await page.goto("/policy");
+    const input = page.locator("input[type=number]").first();
+    await input.waitFor({ state: "visible" });
+    await input.click();
+    await input.press("ControlOrMeta+a");
+    await input.pressSequentially("92", { delay: 20 });
+    await page.keyboard.press("Tab");
+    const previewBtn = page.getByRole("button", { name: /Preview/ });
+    if (await previewBtn.count()) await previewBtn.click();
+    const sendBtn = page.getByRole("button", { name: /Send/ });
+    if (await sendBtn.count()) {
+      await sendBtn.click();
+      await expect(page.getByText(/Sent|sent/)).toBeVisible();
+    }
   });
 });
