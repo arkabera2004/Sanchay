@@ -81,3 +81,35 @@ body {
   outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
+
+/* R-SD type scale: Inter Tight, 5 semantic levels (title/section/body/small/table-header) */
+@utility ts-title {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@utility ts-section {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+@utility ts-body {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@utility ts-small {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@utility ts-table-header {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
