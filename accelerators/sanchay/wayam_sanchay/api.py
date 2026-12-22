@@ -27,6 +27,7 @@ from wayam_sanchay.schemas import (
     AskOut,
     AskRequest,
     AskSource,
+    ClosestToReorderRow,
     CommentRequest,
     DecideFirstItem,
     DecideRequest,
@@ -451,6 +452,10 @@ def get_exceptions(
         reasons_by_proposal: dict[int, str] = {}
         for r in conn.execute("SELECT proposal_id, MIN(rowid) AS rid, text FROM sanchay_proposal_reason GROUP BY proposal_id"):
             reasons_by_proposal[r["proposal_id"]] = r["text"]
+        non_exceptions = [dict(r) for r in conn.execute(
+            "SELECT * FROM sanchay_stock_policy WHERE is_exception = 0 ORDER BY days_of_cover ASC LIMIT 3"
+        )]
+        items_checked = conn.execute("SELECT COUNT(*) AS n FROM sanchay_stock_policy").fetchone()["n"]
     finally:
         conn.close()
 
@@ -499,7 +504,27 @@ def get_exceptions(
     rows.sort(key=lambda r: r.days_left)
     total = len(rows)
     start = (page - 1) * page_size
-    return ExceptionsOut(total=total, summary=summary, page=page, page_size=page_size, rows=rows[start:start + page_size])
+
+    checked_at = None
+    for run in list_runs(limit=20):
+        if run["params"].get("data_dir") == data_dir and run.get("ended_at"):
+            checked_at = run["ended_at"]
+            break
+
+    closest_to_reorder: list[ClosestToReorderRow] = []
+    if total == 0:
+        for r in non_exceptions:
+            item = items_by_pl.get(r["pl_number"], {})
+            days_until_reorder = (r["on_hand"] - r["reorder_point"]) / r["daily_rate"] if r["daily_rate"] else r["days_of_cover"]
+            closest_to_reorder.append(ClosestToReorderRow(
+                pl_number=r["pl_number"], description=item.get("description", ""), depot_code=r["depot_code"],
+                days_of_cover=r["days_of_cover"], days_until_reorder=max(0.0, days_until_reorder),
+            ))
+
+    return ExceptionsOut(
+        total=total, summary=summary, page=page, page_size=page_size, rows=rows[start:start + page_size],
+        items_checked=items_checked, checked_at=checked_at, closest_to_reorder=closest_to_reorder,
+    )
 
 
 @router.get("/items")

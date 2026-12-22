@@ -139,3 +139,31 @@ No structural differences found against the shell/table conventions used elsewhe
 | Sidebar "Data is current" card | "No data yet / Last extract Never" | Still shows real current snapshot data ("Data is current" / real date) | Not fixed - `getSnapshot`'s state-fixture set only includes `s05`, and the `s01` fixture has no `snapshot`-endpoint override to key off; fixing honestly needs a new backend fixture, logged as a real but minor gap |
 
 Everything else (title, subtitle, card copy, button order/labels, 3-step cards' numbers/badges/body text/status, CRIS note) matches.
+
+## S02 - Items loading (Stage 09 P9 visual-completeness pass)
+
+Not a `?state=` fixture - it's Next.js's route-level Suspense fallback
+(`app/items/loading.tsx`), shown only for the instant real data is
+loading, not capturable as a stable URL screenshot. Verified by
+reading the source directly against ref/S02: title "Items", spinner +
+"Reading 2,840 item and depot pairs", 4 filter-bar skeleton pills
+(180/90/90/100px), 8-row table skeleton with per-column skeleton bars
+- matches exactly. No fix needed.
+
+## S03 - Exceptions all clear (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Entire screen | Rich all-clear card: checkmark circle, "All 2,840 items have enough cover", subtext, "See items closest to reorder"/"Past exceptions" buttons, "Checked today HH:MM" chip, a real "Closest to reorder point" list of 3 items | A single plain `Banner` with generic text | Built the full layout in `Exceptions.tsx`; backend `GET /sanchay/exceptions` gained `items_checked`, `checked_at` (from the matching run's `ended_at`) and `closest_to_reorder` (top-3 non-exception pairs by days_of_cover, with a real `days_until_reorder = (on_hand - reorder_point) / daily_rate` calculation) so none of it is a hardcoded figure |
+
+Matches ref exactly: headline, subtext, button labels/order, "Checked today HH:MM" chip, and all 3 closest-to-reorder rows (days/name/depot/reorder-in-N-days/Open item link).
+
+## S04 - Items no results (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Empty-state icon | Search icon in a tinted circle | None | Added |
+| Headline | Names the actual search term and depot ("No item matches PL 9914 0032 at Wagon depot A") | Generic "No item matches these filters" regardless of what was searched | Personalized using `query.q`/`query.depot`, falls back to the generic line when no search term is set |
+| Actions | "Search all depots" / "Clear filters" / "Ask to add this item" | None | Added - "Search all depots" drops only the depot filter (keeps the search term), "Clear filters" resets everything, "Ask to add this item" links to Data sources (no real "request a new item" workflow exists to wire it to, logged as an honest scope boundary rather than a fake action) |
+
+Verified with the exact ref filters (`q=PL 9914 0032`, `depot=WD-A`, `pattern=Lumpy`) - now matches closely.

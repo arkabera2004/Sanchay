@@ -91,6 +91,9 @@ export type ExceptionsOut = {
     low_confidence: number;
   };
   rows: ExceptionRow[];
+  items_checked: number;
+  checked_at: string | null;
+  closest_to_reorder: { pl_number: string; description: string; depot_code: string; days_of_cover: number; days_until_reorder: number }[];
 };
 
 class ApiError extends Error {
