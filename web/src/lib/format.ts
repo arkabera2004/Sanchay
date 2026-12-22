@@ -5,6 +5,7 @@
  * Screens that already get a joined `name` from the API (Depots,
  * Data sources) don't need this.
  */
-export function depotName(code: string): string {
+export function depotName(code: string | null | undefined): string {
+  if (!code) return "-";
   return code.startsWith("WD-") ? `Wagon depot ${code.slice(3)}` : code;
 }

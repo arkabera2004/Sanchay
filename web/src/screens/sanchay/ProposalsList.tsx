@@ -48,7 +48,7 @@ export function ProposalsList({
                 </td>
                 <td className="px-4 py-2.5">{depotName(row.depot_code)}</td>
                 <td className="px-4 py-2.5 text-right">
-                  {row.transfer_qty > 0 ? `${row.transfer_qty.toLocaleString("en-IN")} from ${row.transfer_from_depot}` : "-"}
+                  {row.transfer_qty > 0 ? `${row.transfer_qty.toLocaleString("en-IN")} from ${depotName(row.transfer_from_depot)}` : "-"}
                 </td>
                 <td className="px-4 py-2.5 text-right">{row.demand_qty > 0 ? row.demand_qty.toLocaleString("en-IN") : "-"}</td>
                 <td className="px-4 py-2.5">
