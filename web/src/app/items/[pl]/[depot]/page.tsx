@@ -1,23 +1,26 @@
 import { AppShell } from "@/components/shell/AppShell";
 import { ItemDetail } from "@/screens/sanchay/ItemDetail";
-import { getItemDetail } from "@/lib/api";
+import { getItemDetail, getAudit } from "@/lib/api";
 
 export default async function ItemDetailPage({
   params,
   searchParams,
 }: {
   params: Promise<{ pl: string; depot: string }>;
-  searchParams: Promise<{ state?: string }>;
+  searchParams: Promise<{ state?: string; tab?: string }>;
 }) {
   const { pl, depot } = await params;
-  const { state } = await searchParams;
+  const { state, tab } = await searchParams;
   // `pl` arrives from the URL still percent-encoded (the space in "3010
   // 2217" is encoded by every link into this route) - decode once here so
   // getItemDetail's own encodeURIComponent doesn't double-encode it.
-  const data = await getItemDetail(decodeURIComponent(pl), decodeURIComponent(depot), { state });
+  const decodedPl = decodeURIComponent(pl);
+  const decodedDepot = decodeURIComponent(depot);
+  const data = await getItemDetail(decodedPl, decodedDepot, { state });
+  const history = await getAudit({ entity_type: "forecast", entity_id: `${decodedPl}/${decodedDepot}` });
   return (
     <AppShell>
-      <ItemDetail data={data} />
+      <ItemDetail data={data} history={history} tab={tab ?? "forecast"} />
     </AppShell>
   );
 }

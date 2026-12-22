@@ -1,4 +1,5 @@
 import type { AuditEntry } from "@/lib/api";
+import { formatDecisionTime } from "@/lib/time";
 
 export function AuditLog({ entries }: { entries: AuditEntry[] }) {
   return (
@@ -20,7 +21,7 @@ export function AuditLog({ entries }: { entries: AuditEntry[] }) {
           <tbody>
             {[...entries].reverse().slice(0, 200).map((e) => (
               <tr key={e.id} className="border-t border-line">
-                <td className="px-4 py-2 text-muted">{e.ts}</td>
+                <td className="px-4 py-2 text-muted">{formatDecisionTime(e.ts)}</td>
                 <td className="px-4 py-2">{e.actor}</td>
                 <td className="px-4 py-2">{e.action}</td>
                 <td className="px-4 py-2 text-muted">
