@@ -174,7 +174,7 @@ and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
 - [x] P0.1 `docs/sanchay/reference/INDEX.md` - screenshot-to-identity map
 - [x] P0.2 `docs/sanchay/REQUIREMENTS.md` - full requirements ledger + audit (R-UI/R-HO/R-AG/R-SD)
 - [x] P0.3 Log branch-base deviation and Poisson-gate non-trigger in DECISIONS.md
-- [ ] P0.4 Open PR `sanchay/stage-09-p0` -> `sanchay/stage-09-final`, merge
+- [x] P0.4 Open PR `sanchay/stage-09-p0` -> `sanchay/stage-09-final`, merge (PR #21)
 
 ### P1 — Design-system foundation (light), targets R-SD-03.*/03.02, R-HO-02.01/02.02, R-SD-general.*
 - [ ] P1.1 Tier 1 reference tokens (raw palette, type scale, spacing/radius scale) as a single source file
