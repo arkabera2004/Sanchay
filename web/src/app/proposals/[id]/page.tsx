@@ -25,7 +25,7 @@ export default async function ProposalDetailPage({
         </>
       }
     >
-      <ProposalReview proposal={proposal} />
+      <ProposalReview proposal={proposal} previewState={state} />
     </AppShell>
   );
 }

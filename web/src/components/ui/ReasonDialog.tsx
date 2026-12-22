@@ -8,10 +8,12 @@ const REASONS = ["Stock arrived since this was drafted", "Depot doesn't need it"
 
 export function ReasonDialog({
   title,
+  confirmLabel = "Reject",
   onConfirm,
   onClose,
 }: {
   title: string;
+  confirmLabel?: string;
   onConfirm: (reason: string, note: string) => Promise<void> | void;
   onClose: () => void;
 }) {
@@ -22,9 +24,15 @@ export function ReasonDialog({
   return (
     <DialogShell title={title} onClose={onClose}>
       <h2 className="ts-section font-semibold">{title}</h2>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         {REASONS.map((r) => (
-          <Radio key={r} name="reject-reason" checked={reason === r} onChange={() => setReason(r)} label={r} />
+          <div
+            key={r}
+            className={`border rounded-lg p-3 flex gap-2 cursor-pointer ${reason === r ? "border-action bg-action-bg/40" : "border-line"}`}
+            onClick={() => setReason(r)}
+          >
+            <Radio name="reject-reason" checked={reason === r} onChange={() => setReason(r)} label={r} />
+          </div>
         ))}
       </div>
       <textarea
@@ -38,7 +46,7 @@ export function ReasonDialog({
           Cancel
         </button>
         <button
-          className="btn-primary disabled:opacity-40"
+          className="btn-danger disabled:opacity-40"
           disabled={!reason || pending}
           onClick={async () => {
             setPending(true);
@@ -46,7 +54,7 @@ export function ReasonDialog({
             setPending(false);
           }}
         >
-          {pending ? "Saving..." : "Reject"}
+          {pending ? "Saving..." : confirmLabel}
         </button>
       </div>
     </DialogShell>

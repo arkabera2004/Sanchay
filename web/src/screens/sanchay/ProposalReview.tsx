@@ -11,7 +11,7 @@ import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 const UNDO_WINDOW_MS = 30 * 60 * 1000;
 
-export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
+export function ProposalReview({ proposal, previewState }: { proposal: ProposalDetailOut; previewState?: string }) {
   const withinUndoWindow = proposal.decided_at ? isWithinWindowOf(proposal.decided_at, UNDO_WINDOW_MS) : false;
   return (
     <div className="flex flex-col gap-5">
@@ -107,7 +107,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
         </div>
 
         <div className="flex flex-col gap-4">
-          <DecisionPanel proposal={proposal} withinUndoWindow={withinUndoWindow} />
+          <DecisionPanel proposal={proposal} withinUndoWindow={withinUndoWindow} previewState={previewState} />
 
           <div className="card p-5">
             <h2 className="ts-section font-semibold mb-3">Timeline</h2>

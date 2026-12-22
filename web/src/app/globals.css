@@ -99,6 +99,16 @@ body {
   font-size: 13px;
 }
 
+.btn-danger {
+  background: var(--color-fail);
+  color: white;
+  border-radius: 8px;
+  height: 32px;
+  padding: 0 14px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
 .card {
   background: white;
   border: 1px solid var(--color-line);

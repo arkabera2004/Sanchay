@@ -7,14 +7,23 @@ import { commentOnProposal, decideProposal, saveProposalDraft, undoProposal } fr
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { Banner } from "@/components/ui/Banner";
+import { depotName, formatMoneyIndian } from "@/lib/format";
 
-export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: ProposalDetailOut; withinUndoWindow: boolean }) {
+export function DecisionPanel({
+  proposal,
+  withinUndoWindow,
+  previewState,
+}: {
+  proposal: ProposalDetailOut;
+  withinUndoWindow: boolean;
+  previewState?: string;
+}) {
   const router = useRouter();
   const [transferQty, setTransferQty] = useState(proposal.transfer_qty);
   const [demandQty, setDemandQty] = useState(proposal.demand_qty);
   const [note, setNote] = useState("");
-  const [showApprove, setShowApprove] = useState(false);
-  const [showReject, setShowReject] = useState(false);
+  const [showApprove, setShowApprove] = useState(previewState === "s09");
+  const [showReject, setShowReject] = useState(previewState === "s11");
   const [toast, setToast] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -148,13 +157,14 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
 
       {showApprove ? (
         <ConfirmDialog
-          title="Approve this proposal?"
+          title={`Approve proposal PR-${String(proposal.id).padStart(4, "0")}?`}
           figures={[
-            { label: "Transfer quantity", value: transferQty.toLocaleString("en-IN") },
-            { label: "Demand quantity", value: demandQty.toLocaleString("en-IN") },
-            { label: "Depot", value: proposal.depot_code },
+            { label: "Transfer", value: transferQty.toLocaleString("en-IN") },
+            { label: "Demand", value: demandQty.toLocaleString("en-IN") },
+            { label: "Cost now", value: formatMoneyIndian(proposal.options.find((o) => o.recommended)?.cost_now ?? proposal.options[0]?.cost_now ?? 0) },
           ]}
           confirmLabel="Approve"
+          checkboxLabel={`I have checked stock at ${depotName(proposal.depot_code)}`}
           onClose={() => setShowApprove(false)}
           onConfirm={async () => {
             await decideProposal(proposal.id, "approve", { transferQty, demandQty, note, checked: true });
@@ -167,7 +177,8 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
 
       {showReject ? (
         <ReasonDialog
-          title="Reject this proposal"
+          title={`Reject proposal PR-${String(proposal.id).padStart(4, "0")}`}
+          confirmLabel="Reject proposal"
           onClose={() => setShowReject(false)}
           onConfirm={async (reason, rejectNote) => {
             await decideProposal(proposal.id, "reject", { rejectReason: reason, note: rejectNote, checked: true });
