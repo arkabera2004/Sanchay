@@ -95,6 +95,8 @@ function primaryTag(tags: string[]): string | undefined {
 }
 
 export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut }) {
+  if (data.items_checked === 0 && data.depots_checked === 0) return <FirstUse />;
+
   const weekOf = data.week_of ? new Date(data.week_of).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
   const staleSource = snapshot.sources.find((s) => s.stale);
 

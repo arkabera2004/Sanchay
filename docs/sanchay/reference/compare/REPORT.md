@@ -129,3 +129,13 @@ so P7 has a second data point beyond the hero PR-0412.
 ## audit-log
 
 No structural differences found against the shell/table conventions used elsewhere (ref/ has no dedicated Audit log mockup - reuses shell + table pattern per the brief). Screenshot taken before any audit-generating actions in that session; revisit with populated rows during P9 end-to-end pass.
+
+## S01 - First use (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Entire screen | Dedicated "Set up Sanchay" onboarding view: illustration card, 3 numbered step cards, CRIS requirements note | Home rendered the normal zeroed-out "Monday brief" dashboard - the dedicated onboarding screen didn't exist at all | Built `FirstUse()` in `Home.tsx`, triggered when `items_checked === 0 && depots_checked === 0` (commit `b701c1b`) |
+| Illustration icon | Paper's original colourful crate/shelf art | Font Awesome `faBoxArchive`, tinted orange | Not fixed - known limit, Paper MCP unreachable (logged earlier in DECISIONS.md) |
+| Sidebar "Data is current" card | "No data yet / Last extract Never" | Still shows real current snapshot data ("Data is current" / real date) | Not fixed - `getSnapshot`'s state-fixture set only includes `s05`, and the `s01` fixture has no `snapshot`-endpoint override to key off; fixing honestly needs a new backend fixture, logged as a real but minor gap |
+
+Everything else (title, subtitle, card copy, button order/labels, 3-step cards' numbers/badges/body text/status, CRIS note) matches.
