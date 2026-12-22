@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { depotName } from "@/lib/format";
+import { depotName, formatShortDate } from "@/lib/format";
 import type { ItemDetailOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
@@ -119,7 +119,7 @@ export function ItemDetail({ data }: { data: ItemDetailOut }) {
                 <dt className="text-muted">Open order</dt>
                 <dd>
                   {data.open_order_qty
-                    ? `${data.open_order_qty.toLocaleString("en-IN")} - ${data.open_order_date}${data.open_order_status === "late" ? ` (${data.open_order_late_days}d late)` : ""}`
+                    ? `${data.open_order_qty.toLocaleString("en-IN")} - ${formatShortDate(data.open_order_date)}${data.open_order_status === "late" ? ` (${data.open_order_late_days}d late)` : ""}`
                     : "None"}
                 </dd>
               </div>

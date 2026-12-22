@@ -3,7 +3,7 @@ import type { ExceptionsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Banner } from "@/components/ui/Banner";
-import { depotName } from "@/lib/format";
+import { depotName, formatShortDate } from "@/lib/format";
 
 function daysTone(days: number): "fail" | "amber" | undefined {
   if (days < 30) return "fail";
@@ -85,7 +85,7 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
                   <td className="px-4 py-2.5">
                     {row.open_order_date ? (
                       <div>
-                        <div>{row.open_order_date}</div>
+                        <div>{formatShortDate(row.open_order_date)}</div>
                         <Chip tone={row.open_order_status === "late" ? "fail" : "pass"}>
                           {row.open_order_status === "late" ? `${row.open_order_late_days} days late` : "On time"}
                         </Chip>

@@ -18,3 +18,10 @@ export function formatExtractDate(iso: string | null | undefined): string {
   if (iso === today) return "Today";
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** Short "D MMM" form used for order/delivery dates in tables (ref/02, ref/04,
+ * proposals), never a raw ISO string. */
+export function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return "-";
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
