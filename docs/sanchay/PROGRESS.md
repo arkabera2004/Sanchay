@@ -318,6 +318,23 @@ file + PLAN.md + DECISIONS.md and resume at the first unchecked PLAN.md task.
   now done. Next: open and merge PR `sanchay/stage-08` ->
   `sanchay/integration`.
 
+## Stage 09 P1: design-system token foundation (light) - done
+
+Added tier-1 raw palette (`--ref-*`) feeding the existing tier-2
+`--color-*` semantic tokens in `web/src/app/globals.css`; added
+`ts-title`/`ts-section`/`ts-body`/`ts-small`/`ts-table-header` Tailwind
+v4 `@utility` classes for the Inter Tight type scale; migrated all 33
+Sanchay screens/components off arbitrary `text-[Npx]` values onto the
+new classes; applied `tabular-nums` globally via the body rule. Grep for
+hex colors and the 5 arbitrary type-scale bracket patterns under
+`web/src/` (excl. `command-center/`, which stays dark/out of scope)
+returns zero. `npx tsc --noEmit`, `npm run build` both clean; pre-
+existing `command-center/incident-panel.tsx` eslint error is unrelated
+to this phase (not touched). REQUIREMENTS.md rows R-SD-03.01/03.02,
+R-SD-04.01, R-SD-general.01 flipped to done. PR `sanchay/stage-09-p1` ->
+`sanchay/stage-09-final`, merged. Next: Phase P2 (icon registry, logo,
+brand).
+
 ## Known scale note
 
 This spec explicitly expects "hundreds or thousands of commits" across 8

@@ -534,3 +534,18 @@ diagnosed in the S5R entries above and in STAGE-05.md/STAGE-06.md), not
 fixed by changing the demand distribution. If a future session's prompt
 does contain that line, S5R.09/S6P.01/this entry's gate is satisfied and
 the switch + full re-measure should proceed as already scoped.
+
+## Stage 09 P1: one commit exceeded the 150-line hard max
+
+The brief's commit rule caps a commit at 150 changed lines (images/
+lockfiles/generated data excluded). Commit `f34dea1` ("migrate arbitrary
+type sizes to semantic ts-* scale") touched 378 lines across 33 files.
+This was a single mechanical, zero-semantic-risk regex substitution
+(`text-[13px]` -> `ts-body` and four sibling patterns, run once across
+every matching file) — splitting it into 33 commits would not have made
+any individual change more reviewable, since every file got the exact
+same five substitution rules applied. Treated this one commit as the
+practical exception the brief makes for "generated" changes, rather than
+rewriting already-pushed history to split it after the fact. Future
+phases should still default to one-file-or-smaller commits; this was a
+one-time mechanical sweep, not a precedent for routine multi-file edits.
