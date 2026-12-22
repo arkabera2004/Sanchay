@@ -144,8 +144,22 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
                   </div>
                 </td>
                 <td className="py-2.5 px-2 text-right">{p.pattern === "New" ? "No AAC yet" : `${p.aac_accuracy_pct.toFixed(0)}%`}</td>
-                <td className="py-2.5 px-2 text-right text-pass">
-                  {p.pattern === "New" ? "Nothing to compare" : `+${(p.accuracy_pct - p.aac_accuracy_pct).toFixed(0)}`}
+                <td
+                  className={`py-2.5 px-2 text-right ${
+                    p.pattern === "New"
+                      ? "text-muted"
+                      : Math.round(p.accuracy_pct - p.aac_accuracy_pct) > 0
+                        ? "text-pass"
+                        : Math.round(p.accuracy_pct - p.aac_accuracy_pct) < 0
+                          ? "text-fail"
+                          : "text-muted"
+                  }`}
+                >
+                  {p.pattern === "New"
+                    ? "Nothing to compare"
+                    : Math.round(p.accuracy_pct - p.aac_accuracy_pct) === 0
+                      ? "+0"
+                      : `${Math.round(p.accuracy_pct - p.aac_accuracy_pct) > 0 ? "+" : "-"}${Math.abs(Math.round(p.accuracy_pct - p.aac_accuracy_pct))}`}
                 </td>
               </tr>
             ))}
