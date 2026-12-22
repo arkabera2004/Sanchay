@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Checkbox } from "@/components/ui/Checkbox";
 
 export function ConfirmDialog({
   title,
@@ -31,10 +32,7 @@ export function ConfirmDialog({
             </div>
           ))}
         </dl>
-        <label className="flex items-center gap-2 ts-body">
-          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-          I have checked these figures
-        </label>
+        <Checkbox checked={checked} onChange={setChecked} label="I have checked these figures" />
         <div className="flex justify-end gap-2">
           <button className="btn-secondary" onClick={onClose}>
             Cancel
