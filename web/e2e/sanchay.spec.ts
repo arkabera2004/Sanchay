@@ -158,21 +158,19 @@ test.describe("decision flows", () => {
     await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
   });
 
-  test("Reject: dialog stays disabled until a reason is picked, then records the rejection", async ({ page }) => {
-    await page.goto("/proposals?status=pending");
-    const rows = page.locator("tbody tr a");
-    const count = await rows.count();
-    let opened = false;
-    for (let i = 0; i < count; i++) {
-      await rows.nth(i).click();
-      if (await page.getByRole("button", { name: "Reject", exact: true }).count()) {
-        opened = true;
-        break;
-      }
-      await page.goBack();
-    }
-    if (!opened) test.skip(true, "no decidable pending proposal left");
-    await page.getByRole("button", { name: "Reject", exact: true }).click();
+  test("Reject: dialog stays disabled until a reason is picked, then records the rejection", async ({ page, request }) => {
+    // Only a proposal at the officer's own depot (WD-A, the default
+    // identity) can be decided - looking it up directly avoids clicking
+    // through up to 345 pending rows on other depots to find one.
+    const res = await request.get("http://127.0.0.1:8010/sanchay/proposals?status=pending&workspace=default&depot=WD-A&page_size=5", {
+      headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
+    });
+    const rows = (await res.json()).rows as { id: number }[];
+    if (rows.length === 0) test.skip(true, "no decidable pending proposal at WD-A");
+    await page.goto(`/proposals/${rows[0].id}`);
+    const rejectBtn = page.getByRole("button", { name: "Reject", exact: true });
+    if ((await rejectBtn.count()) === 0) test.skip(true, "proposal is no longer decidable");
+    await rejectBtn.click();
     const dialog = page.getByRole("dialog");
     const confirm = dialog.getByRole("button", { name: "Reject", exact: true });
     await expect(confirm).toBeDisabled();
@@ -182,24 +180,20 @@ test.describe("decision flows", () => {
     await expect(page.getByText(/Decision recorded|Rejected/)).toBeVisible();
   });
 
-  test("View-only: a comment can be sent without decision rights", async ({ page }) => {
-    await page.goto("/proposals?status=pending");
-    const rows = page.locator("tbody tr a");
-    const count = await rows.count();
-    let found = false;
-    for (let i = 0; i < count; i++) {
-      await rows.nth(i).click();
-      if (await page.getByText("View only").count()) {
-        found = true;
-        break;
-      }
-      await page.goBack();
-    }
-    if (!found) test.skip(true, "no view-only proposal for the default identity");
-    const note = page.getByPlaceholder(/comment|note/i);
+  test("View-only: a comment can be sent without decision rights", async ({ page, request }) => {
+    // The default identity (WD-A) only has decision rights at WD-A, so
+    // any pending proposal at a different depot is view-only for it.
+    const res = await request.get("http://127.0.0.1:8010/sanchay/proposals?status=pending&workspace=default&depot=WD-B&page_size=5", {
+      headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
+    });
+    const rows = (await res.json()).rows as { id: number }[];
+    if (rows.length === 0) test.skip(true, "no pending proposal at WD-B");
+    await page.goto(`/proposals/${rows[0].id}`);
+    if ((await page.getByText("View only").count()) === 0) test.skip(true, "proposal is decidable, not view-only");
+    const note = page.getByLabel("Send a comment");
     await note.fill("Checked with the depot, looks fine.");
-    await page.getByRole("button", { name: /Send|Comment/ }).click();
-    await expect(page.getByText("Checked with the depot, looks fine.")).toBeVisible();
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    await expect(page.getByText("Checked with the depot, looks fine.").first()).toBeVisible();
   });
 });
 

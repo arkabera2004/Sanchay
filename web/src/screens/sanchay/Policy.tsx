@@ -92,6 +92,7 @@ export function Policy({ data }: { data: PolicyOut }) {
                       <td className="py-3 px-2">
                         <input
                           type="number"
+                          aria-label={`Service level for ${meta.label}`}
                           className="w-20 h-8 px-2 rounded-md border border-line ts-body"
                           value={Math.round(edited[key] * 100)}
                           onChange={(e) => setEdited((s) => ({ ...s, [key]: Number(e.target.value) / 100 }))}
