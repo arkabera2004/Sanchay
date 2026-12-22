@@ -191,7 +191,7 @@ and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
 - [x] P2.4 Icons for the 6 agent step cards (Weekly run screen) - FA equivalents, Paper asset unreachable (see DECISIONS.md)
 - [x] P2.5 Icons for source cards (iMMS/UDM/IREPS) matching `ref/10`; linked tools (Purti/Sankalp/Bodham) stay text-only per ref - no icon tiles shown there
 - [ ] P2.6 Accessible labels on every icon-only control (R-SD-05.03) - `IconButton` enforces this for new controls; full existing-control audit deferred to P8
-- [ ] P2.7 PR `sanchay/stage-09-p2` -> `sanchay/stage-09-final`
+- [x] P2.7 PR `sanchay/stage-09-p2` -> `sanchay/stage-09-final`
 
 ### P3 — Shell, targets R-UI-00.*
 - [ ] P3.1 Sidebar pixel match to `ref/00` (232px, grouped nav, counts, "Data is current" card, user chip)
