@@ -182,7 +182,7 @@ and `docs/sanchay/reference/INDEX.md` for which screenshot is which.
 - [x] P1.3 Tier 2 exposed as Tailwind v4 `@theme` vars (auto-generates `bg-*`/`text-*` utilities) and `@utility ts-*` classes
 - [x] P1.4 Migrated all 33 Sanchay screens/components off arbitrary `text-[Npx]`/`leading-[Npx]`/`tracking-[]` values (commit f34dea1)
 - [x] P1.5 Grep audit clean: zero hex colors, zero arbitrary type-scale brackets under `web/src/` excl. `command-center/`; `tabular-nums` applied globally
-- [ ] P1.6 PR `sanchay/stage-09-p1` -> `sanchay/stage-09-final`
+- [x] P1.6 PR `sanchay/stage-09-p1` -> `sanchay/stage-09-final`
 
 ### P2 — Icons, logo, brand, targets R-SD-05.*, R-UI-00.01
 - [ ] P2.1 Central icon registry file (semantic name -> icon component) + `AppIcon` primitive
