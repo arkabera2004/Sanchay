@@ -568,3 +568,25 @@ reconnects in a later session, these are the components to swap
 (`web/src/components/ui/icons.tsx` is the single file that would need
 updating; every consumer goes through `AppIcon`/semantic names, not raw
 icon imports).
+
+## Stage 09 P4: "Run now" crashed every real run (found, fixed)
+
+Screenshotting the Weekly run screen for its visual-check pass surfaced
+a real bug, not a styling gap: every click of "Run now" failed
+immediately with `data_intake() missing 2 required positional
+arguments: 'data_dir' and 'as_of'`. `POST /sanchay/runs` passed the
+client's `params` straight to `Workflow.run()`, and the frontend's
+`startRun()` action sends `params: {}` - so this had never worked
+through the UI, only through tests/scripts that passed `data_dir`/
+`as_of` explicitly. Fixed by defaulting `data_dir` to `DEFAULT_DATA_DIR`
+and resolving `as_of` the same way `get_snapshot()` already does
+(latest run's own `as_of`, else `data_dir/as_of.json`). Also added
+`RunCreateRequest.run_id` so a failed run can actually be retried from
+its failed step - the "Retry from {step}" button existed in the UI
+with no `onClick` at all. Both verified against the full backend test
+suite (297 passed, 2 skipped, no regressions) and a live `POST
+/sanchay/runs` call to the running dev server. Logged here rather than
+only in a commit message because it's exactly the kind of gap Phase P6
+("backend completeness") and P9 ("end-to-end proof") are meant to
+catch - worth knowing it was a P4 visual-check side effect, not planned
+P6/P9 work.
