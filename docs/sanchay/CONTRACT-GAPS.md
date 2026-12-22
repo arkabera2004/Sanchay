@@ -239,3 +239,15 @@ show 2 of the 4-5 ref rows. Adding the other timestamps means the
 weekly-run pipeline recording them against the proposal row at
 creation time - real pipeline work, not a frontend display fix.
 Logged rather than fabricating timestamps.
+
+## Sidebar identity doesn't reflect the viewing officer (ref/S12)
+
+`ref/S12`'s sidebar footer shows "Depot Officer / Wagon depot D
+stores" - a different depot's officer, viewing someone else's
+proposal read-only. The app has no real multi-identity/login system
+(`X-Role`/`X-Depot` headers are hardcoded in `sanchayProduct.identity`
+and sent in every `apiGet` call), so the sidebar always shows the one
+configured "Stores Officer / Wagon depot stores" regardless of which
+proposal's rights are being evaluated. Showing a different officer in
+the sidebar for the S12 preview would mean faking an identity the
+session doesn't actually have - logged rather than hardcoded.

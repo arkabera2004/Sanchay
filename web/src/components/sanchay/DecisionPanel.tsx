@@ -56,9 +56,34 @@ export function DecisionPanel({
   if (!proposal.rights.can_decide) {
     return (
       <div className="flex flex-col gap-3">
-        <Banner tone="neutral" title="View only">
-          {proposal.rights.reason}
+        <Banner tone="neutral" title="You can view this proposal">
+          {proposal.rights.reason.charAt(0).toUpperCase() + proposal.rights.reason.slice(1)}.
         </Banner>
+        <div className="card p-5 flex flex-col gap-3">
+          <h2 className="ts-section font-semibold">Decision</h2>
+          <label className="ts-small text-muted">
+            Transfer quantity
+            <input
+              type="number"
+              disabled
+              value={proposal.transfer_qty}
+              className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body bg-surface-2 text-muted"
+            />
+          </label>
+          <label className="ts-small text-muted">
+            Demand quantity
+            <input
+              type="number"
+              disabled
+              value={proposal.demand_qty}
+              className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body bg-surface-2 text-muted"
+            />
+          </label>
+          <button className="btn-primary opacity-40 cursor-not-allowed" disabled>
+            Approve
+          </button>
+          <p className="ts-small text-muted">Ask the stores officer for {depotName(proposal.depot_code)}, or request access from the controlling officer.</p>
+        </div>
         <CommentBox proposalId={proposal.id} onSent={refresh} />
       </div>
     );
