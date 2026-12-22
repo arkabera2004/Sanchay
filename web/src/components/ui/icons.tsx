@@ -23,6 +23,9 @@ import {
   faChevronDown,
   faChevronRight,
   faArrowRotateLeft,
+  faChartColumn,
+  faHourglassHalf,
+  faCalendarDays,
 } from "@fortawesome/free-solid-svg-icons";
 
 /**
@@ -54,6 +57,12 @@ export const ICONS = {
   "chevron-down": faChevronDown,
   "chevron-right": faChevronRight,
   undo: faArrowRotateLeft,
+  "agent-data-intake": faBoxArchive,
+  "agent-demand-profiler": faChartColumn,
+  "agent-forecaster": faChartLine,
+  "agent-stock-policy": faTriangleExclamation,
+  "agent-cover-monitor": faHourglassHalf,
+  "agent-recoupment-planner": faCalendarDays,
 } as const;
 
 export type IconName = keyof typeof ICONS;

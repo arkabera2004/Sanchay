@@ -2,14 +2,15 @@ import type { CoreRun, NodeRun } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
+import { AppIcon, type IconName } from "@/components/ui/icons";
 
-const STEPS = [
-  { key: "data_intake", label: "Data Intake" },
-  { key: "demand_profiler", label: "Demand Profiler" },
-  { key: "forecaster", label: "Forecaster" },
-  { key: "stock_policy", label: "Stock Policy" },
-  { key: "cover_monitor", label: "Cover Monitor" },
-  { key: "recoupment_planner", label: "Recoupment Planner" },
+const STEPS: { key: string; label: string; icon: IconName; tileClass: string }[] = [
+  { key: "data_intake", label: "Data Intake", icon: "agent-data-intake", tileClass: "source-tile-imms" },
+  { key: "demand_profiler", label: "Demand Profiler", icon: "agent-demand-profiler", tileClass: "bg-violet-bg text-violet" },
+  { key: "forecaster", label: "Forecaster", icon: "agent-forecaster", tileClass: "bg-action-bg text-action" },
+  { key: "stock_policy", label: "Stock Policy", icon: "agent-stock-policy", tileClass: "bg-surface-2 text-ink" },
+  { key: "cover_monitor", label: "Cover Monitor", icon: "agent-cover-monitor", tileClass: "bg-violet-bg text-violet" },
+  { key: "recoupment_planner", label: "Recoupment Planner", icon: "agent-recoupment-planner", tileClass: "source-tile-udm" },
 ];
 
 const STATUS_TONE: Record<string, "pass" | "fail" | "amber" | "neutral"> = {
@@ -84,6 +85,9 @@ export function WeeklyRun({
           const waiting = !row && hasAnyRow && latestRun?.status === "paused";
           return (
             <div key={s.key} className="card p-3 flex flex-col gap-1">
+              <span className={`w-8 h-8 rounded-lg flex items-center justify-center mb-1 ${s.tileClass}`}>
+                <AppIcon name={s.icon} />
+              </span>
               <span className="font-semibold ts-body">{s.label}</span>
               {row ? (
                 <>
