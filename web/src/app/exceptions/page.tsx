@@ -5,7 +5,7 @@ import { getExceptions } from "@/lib/api";
 export default async function ExceptionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; depot?: string; state?: string }>;
+  searchParams: Promise<{ tab?: string; depot?: string; page?: string; state?: string }>;
 }) {
   const params = await searchParams;
   if (params.state === "s03") {
@@ -14,15 +14,17 @@ export default async function ExceptionsPage({
         <Exceptions
           data={{ total: 0, page: 1, page_size: 20, summary: { under_30_days: 0, safety: 0, transfer_possible: 0, waiting_on_order: 0, low_confidence: 0 }, rows: [] }}
           tab="all"
+          depot={undefined}
         />
       </AppShell>
     );
   }
   const tab = params.tab ?? "all";
-  const data = await getExceptions({ tab, depot: params.depot });
+  const page = Number(params.page ?? "1") || 1;
+  const data = await getExceptions({ tab, depot: params.depot, page });
   return (
     <AppShell>
-      <Exceptions data={data} tab={tab} />
+      <Exceptions data={data} tab={tab} depot={params.depot} />
     </AppShell>
   );
 }

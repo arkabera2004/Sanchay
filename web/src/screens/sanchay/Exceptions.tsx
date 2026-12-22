@@ -5,6 +5,7 @@ import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Banner } from "@/components/ui/Banner";
 import { depotName, formatShortDate } from "@/lib/format";
 import { TableKeyNav } from "@/components/ui/TableKeyNav";
+import { ExceptionsDepotFilter } from "@/components/sanchay/ExceptionsDepotFilter";
 
 function daysTone(days: number): "fail" | "amber" | undefined {
   if (days < 30) return "fail";
@@ -12,7 +13,7 @@ function daysTone(days: number): "fail" | "amber" | undefined {
   return undefined;
 }
 
-export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) {
+export function Exceptions({ data, tab, depot }: { data: ExceptionsOut; tab: string; depot?: string }) {
   if (data.total === 0) {
     return (
       <div className="flex flex-col gap-4">
@@ -47,7 +48,10 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
         <Chip tone="amber">{data.summary.low_confidence} low confidence</Chip>
       </div>
 
-      <SegmentedTabs tabs={tabs} active={tab} hrefFor={(key) => `/exceptions?tab=${key}`} />
+      <div className="flex items-center justify-between">
+        <SegmentedTabs tabs={tabs} active={tab} hrefFor={(key) => `/exceptions?tab=${key}${depot ? `&depot=${depot}` : ""}`} />
+        <ExceptionsDepotFilter />
+      </div>
 
       <TableKeyNav containerId="exceptions-table" />
       <div className="card overflow-hidden" id="exceptions-table">
@@ -115,9 +119,31 @@ export function Exceptions({ data, tab }: { data: ExceptionsOut; tab: string }) 
         </table>
       </div>
 
-      <p className="ts-small text-muted">
-        Showing {data.rows.length} of {data.total}
-      </p>
+      <div className="flex items-center justify-between ts-small text-muted">
+        <span>
+          Showing page {data.page} of {Math.max(1, Math.ceil(data.total / data.page_size))}
+        </span>
+        <div className="flex gap-2">
+          {data.page > 1 ? (
+            <Link className="btn-secondary" href={hrefForPage(tab, depot, data.page - 1)}>
+              Previous
+            </Link>
+          ) : null}
+          {data.page * data.page_size < data.total ? (
+            <Link className="btn-secondary" href={hrefForPage(tab, depot, data.page + 1)}>
+              Next
+            </Link>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
+}
+
+function hrefForPage(tab: string, depot: string | undefined, page: number): string {
+  const params = new URLSearchParams();
+  params.set("tab", tab);
+  if (depot) params.set("depot", depot);
+  params.set("page", String(page));
+  return `/exceptions?${params.toString()}`;
 }
