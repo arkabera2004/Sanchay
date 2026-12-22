@@ -1,0 +1,1224 @@
+I want you to define and implement the **Iconography System** for my existing **Next.js + TypeScript + Tailwind CSS** application.
+
+I have attached the icon-system reference.
+
+This is a separate design-system task.
+
+Do NOT:
+
+* redesign the application
+* change the existing layout
+* add dashboard content
+* modify typography
+* modify the color architecture unless required to consume existing semantic icon tokens
+
+The goal is to create a consistent, reusable icon system matching the visual language of the supplied reference.
+
+---
+
+# DESIGN INTENT
+
+The iconography should feel:
+
+* technical
+* automotive
+* precise
+* minimal
+* geometric
+* lightweight
+* consistent
+* monochromatic by default
+* highly legible at small UI sizes
+
+The reference uses a **thin outlined icon language**, not filled cartoon-style icons.
+
+Icons should visually belong to the same system as our:
+
+* Michroma display typography
+* Geist UI typography
+* monochromatic color system
+* dark telemetry dashboard
+
+---
+
+# ICON SOURCE
+
+The supplied reference specifies:
+
+```text
+Font Awesome
+```
+
+Use **Font Awesome** as the primary icon family where possible.
+
+Before adding anything:
+
+1. Inspect the project's existing dependencies.
+2. Check whether Font Awesome is already installed.
+3. Check which Font Awesome packages/styles are available.
+4. Reuse the existing setup if it is already correct.
+
+Do NOT install multiple competing icon libraries.
+
+If Font Awesome is not currently installed, use the appropriate official Font Awesome React integration.
+
+Do not mix Font Awesome and Lucide randomly throughout the application.
+
+We want ONE dominant icon language.
+
+---
+
+# VISUAL STYLE
+
+Prefer icons that visually resemble the reference:
+
+```text
+outline / regular
+thin visual weight
+simple geometry
+minimal internal detail
+consistent optical size
+```
+
+Avoid overly heavy icons unless the icon specifically requires stronger emphasis.
+
+Where Font Awesome offers multiple styles, prefer the style that visually matches the supplied reference.
+
+The UI should NOT look like it uses large filled Material icons.
+
+---
+
+# SYSTEM ARCHITECTURE
+
+I want the icon system to follow this architecture:
+
+```text
+ICON SOURCE
+   ↓
+ICON REGISTRY
+   ↓
+SEMANTIC ICON
+   ↓
+ICON PRIMITIVE
+   ↓
+COMPONENT
+```
+
+For example:
+
+```text
+FontAwesome car icon
+        ↓
+icons.vehicle
+        ↓
+<AppIcon name="vehicle" />
+        ↓
+<SidebarItem />
+```
+
+Components should NOT independently import arbitrary icons everywhere.
+
+---
+
+# 1. CENTRAL ICON REGISTRY
+
+Create a central icon registry.
+
+For example:
+
+```ts
+export const icons = {
+  dashboard: ...,
+  vehicle: ...,
+  calendar: ...,
+  maintenance: ...,
+  document: ...,
+  settings: ...,
+  home: ...,
+  search: ...,
+  notification: ...,
+  user: ...,
+  add: ...,
+  fullscreen: ...,
+  target: ...,
+  zoomIn: ...,
+  zoomOut: ...,
+  layers: ...,
+  archive: ...,
+  delete: ...,
+  moreVertical: ...,
+  mail: ...,
+  sort: ...,
+  link: ...,
+  download: ...,
+  externalLink: ...,
+  info: ...,
+  fuel: ...,
+  tools: ...,
+  road: ...,
+  arrowRight: ...,
+  arrowLeft: ...,
+  arrowDown: ...,
+  arrowUp: ...,
+  chevronDown: ...,
+  chevronUp: ...,
+  chevronLeft: ...,
+  chevronRight: ...,
+  refresh: ...,
+  check: ...,
+  close: ...,
+  warning: ...,
+  help: ...,
+  gauge: ...,
+  chart: ...,
+  map: ...,
+  play: ...,
+  palette: ...,
+  sparkle: ...,
+  minus: ...,
+  cloud: ...
+}
+```
+
+Choose the closest Font Awesome equivalents to the attached reference.
+
+Do not obsess over exact icon names.
+
+Prioritize **visual similarity and consistent weight**.
+
+---
+
+# WHY USE SEMANTIC NAMES
+
+Components should think in terms of meaning.
+
+Preferred:
+
+```tsx
+<AppIcon name="vehicle" />
+```
+
+Not:
+
+```tsx
+<FontAwesomeIcon icon={faCarSide} />
+```
+
+throughout dozens of different components.
+
+The underlying source icon should be replaceable from one central location.
+
+---
+
+# 2. APP ICON PRIMITIVE
+
+Create a reusable icon component such as:
+
+```tsx
+<AppIcon
+  name="vehicle"
+  size="md"
+/>
+```
+
+It should support at minimum:
+
+```ts
+name
+size
+className
+aria-hidden
+aria-label
+```
+
+Optional:
+
+```ts
+tone
+```
+
+only if it integrates cleanly with our existing semantic color system.
+
+Do not over-engineer the API.
+
+---
+
+# 3. ICON SIZE SYSTEM
+
+Do not use arbitrary icon sizes everywhere.
+
+Create an icon scale.
+
+Use approximately:
+
+```text
+xs    12px
+sm    14px
+md    16px
+lg    18px
+xl    20px
+2xl   24px
+3xl   28px
+```
+
+Semantic CSS tokens can be:
+
+```css
+--icon-size-xs: 12px;
+--icon-size-sm: 14px;
+--icon-size-md: 16px;
+--icon-size-lg: 18px;
+--icon-size-xl: 20px;
+--icon-size-2xl: 24px;
+--icon-size-3xl: 28px;
+```
+
+The majority of dashboard icons should fall between:
+
+```text
+14px → 20px
+```
+
+Do NOT make standard interface icons 24–32px unnecessarily.
+
+---
+
+# DEFAULT SIZE RULES
+
+Use approximately:
+
+```text
+Sidebar icon
+18px
+
+Button icon
+16px
+
+Small button icon
+14px
+
+Table action
+14px
+
+Breadcrumb icon
+12–14px
+
+Status icon
+12–14px
+
+Search
+16px
+
+Standalone utility control
+16–18px
+
+Large empty-state / feature icon
+24–28px
+```
+
+---
+
+# 4. ICON COLOR TOKENS
+
+Do NOT hardcode icon colors inside components.
+
+Use the semantic icon tokens already defined in our color system:
+
+```text
+icon.primary
+icon.secondary
+icon.tertiary
+icon.quaternary
+icon.on-color
+```
+
+Map them approximately as:
+
+```css
+--icon-primary: var(--ref-gray-50);
+--icon-secondary: var(--ref-gray-300);
+--icon-tertiary: var(--ref-gray-500);
+--icon-quaternary: var(--ref-gray-600);
+--icon-on-color: var(--ref-black);
+```
+
+---
+
+# ICON COLOR USAGE
+
+## Primary
+
+Use for important actions or selected interface elements.
+
+```text
+icon.primary
+```
+
+---
+
+## Secondary
+
+Use for normal interactive controls.
+
+```text
+icon.secondary
+```
+
+---
+
+## Tertiary
+
+Use for subdued navigation and supporting actions.
+
+```text
+icon.tertiary
+```
+
+---
+
+## Quaternary
+
+Use for disabled or highly de-emphasized icons.
+
+```text
+icon.quaternary
+```
+
+---
+
+## On Color
+
+Use when an icon sits on a high-contrast light surface.
+
+Example:
+
+```text
+active sidebar item
+light gray circle
++
+black icon
+```
+
+Use:
+
+```text
+icon.on-color
+```
+
+---
+
+# 5. FEEDBACK ICONS
+
+Status icons must consume the feedback color system.
+
+Examples:
+
+```text
+success icon
+→ feedback.success.icon
+
+information icon
+→ feedback.info.icon
+
+warning icon
+→ feedback.warning.icon
+
+critical/error icon
+→ feedback.error.icon
+```
+
+Do NOT write:
+
+```tsx
+text-red-500
+```
+
+inside an icon component.
+
+Use semantic feedback tokens.
+
+---
+
+# 6. ICON BUTTON SYSTEM
+
+The reference frequently places icons inside controlled square or circular containers.
+
+Create or update a reusable:
+
+```tsx
+<IconButton />
+```
+
+Example API:
+
+```tsx
+<IconButton
+  icon="search"
+  label="Search"
+  variant="ghost"
+  size="md"
+/>
+```
+
+Support only the variants we actually need.
+
+Recommended:
+
+```text
+ghost
+subtle
+inverse
+```
+
+---
+
+# ICON BUTTON SIZES
+
+Use approximately:
+
+```text
+sm
+32 × 32px
+
+md
+36 × 36px
+
+lg
+40 × 40px
+```
+
+Sidebar navigation should generally be:
+
+```text
+36–40px container
+18px icon
+```
+
+---
+
+# 7. GHOST ICON BUTTON
+
+Default:
+
+```text
+background:
+transparent or extremely subtle
+
+icon:
+icon.tertiary
+```
+
+Hover:
+
+```text
+background:
+action-tertiary-hover
+
+icon:
+icon.secondary
+```
+
+Active:
+
+```text
+background:
+action-tertiary-focused
+
+icon:
+icon.primary
+```
+
+---
+
+# 8. SUBTLE ICON BUTTON
+
+Default:
+
+```text
+background:
+surface.action
+
+icon:
+icon.secondary
+```
+
+Hover:
+
+```text
+background:
+surface.raised
+
+icon:
+icon.primary
+```
+
+This treatment works well for the circular controls visible in the dashboard sidebar.
+
+---
+
+# 9. INVERSE ICON BUTTON
+
+Use for selected navigation or strong active states.
+
+Default:
+
+```text
+background:
+action-surface.primary
+
+icon:
+icon.on-color
+```
+
+This produces:
+
+```text
+light gray surface
++
+near-black icon
+```
+
+which matches the reference dashboard.
+
+---
+
+# 10. ICON CONTAINER SHAPE
+
+Use controlled container radii.
+
+Standard toolbar/control:
+
+```text
+8–10px radius
+```
+
+Sidebar items:
+
+```text
+fully rounded / circular
+```
+
+Large design-system preview tiles may be rectangular like the supplied icon sheet, but those are presentation examples and should NOT force every application icon into a square tile.
+
+---
+
+# 11. OPTICAL ALIGNMENT
+
+Icons must look centered, not merely mathematically centered.
+
+Ensure:
+
+```text
+display: inline-flex
+align-items: center
+justify-content: center
+flex-shrink: 0
+```
+
+Avoid icon positioning through random margins.
+
+Do not manually offset individual icons unless a particular Font Awesome glyph has a genuine optical alignment problem.
+
+---
+
+# 12. STROKE / VISUAL WEIGHT
+
+A major requirement is visual consistency.
+
+Icons should appear to have approximately the same visual weight.
+
+Avoid combinations where:
+
+```text
+one icon looks extremely thin
++
+another looks extremely bold
+```
+
+Prefer a consistent Font Awesome style across the application.
+
+If an equivalent icon only exists in another weight, choose the closest visually compatible alternative.
+
+Do not mix styles just because one icon's literal name sounds more accurate.
+
+Visual consistency is more important.
+
+---
+
+# 13. COMMON ICON CATEGORIES
+
+Organize the icon registry conceptually.
+
+## Navigation
+
+```text
+dashboard
+vehicle
+calendar
+maintenance
+documents
+settings
+home
+```
+
+## Actions
+
+```text
+search
+add
+edit
+delete
+download
+external-link
+refresh
+close
+check
+more
+```
+
+## Direction
+
+```text
+arrow-left
+arrow-right
+arrow-up
+arrow-down
+
+chevron-left
+chevron-right
+chevron-up
+chevron-down
+```
+
+## System
+
+```text
+notification
+info
+warning
+help
+fullscreen
+target
+layers
+```
+
+## Automotive / Fleet
+
+```text
+vehicle
+gauge
+fuel
+road
+maintenance
+location/map
+```
+
+## Data
+
+```text
+chart
+sort
+filter
+trend
+```
+
+Do not create separate duplicate icons for every component.
+
+---
+
+# 14. SIDEBAR ICON MAPPING
+
+Update our existing Sidebar to use the icon registry.
+
+Suggested mapping:
+
+```text
+Dashboard
+→ dashboard
+
+Vehicles
+→ vehicle
+
+Alerts
+→ warning
+
+Calendar
+→ calendar
+
+Maintenance
+→ maintenance
+
+Documents
+→ document
+
+Settings
+→ settings
+```
+
+Use the closest Font Awesome icon that visually matches the reference.
+
+---
+
+# SIDEBAR ICON STATES
+
+## Inactive
+
+```text
+container:
+surface.action
+
+icon:
+icon.tertiary
+```
+
+## Hover
+
+```text
+container:
+surface.raised
+
+icon:
+icon.secondary
+```
+
+## Active
+
+```text
+container:
+action-surface.primary
+
+icon:
+icon.on-color
+```
+
+The active state should remain monochromatic.
+
+No blue active state.
+
+---
+
+# 15. ACCESSIBILITY
+
+Icons that are purely decorative should use:
+
+```tsx
+aria-hidden="true"
+```
+
+Interactive icon-only buttons MUST have an accessible label.
+
+Example:
+
+```tsx
+<IconButton
+  icon="search"
+  label="Search"
+/>
+```
+
+which should expose an appropriate:
+
+```text
+aria-label="Search"
+```
+
+Do not rely on tooltips as the only accessibility mechanism.
+
+---
+
+# 16. TOOLTIP BEHAVIOR
+
+Icon-only controls may display tooltips.
+
+Examples:
+
+```text
+Search
+Notifications
+Settings
+Maintenance
+Vehicles
+```
+
+Tooltips should use our existing:
+
+```text
+Geist typography
+surface semantic colors
+stroke semantic colors
+text semantic colors
+```
+
+Do not create a new visual language just for tooltips.
+
+---
+
+# 17. DO NOT MIX ICONS WITH EMOJI
+
+Do not use:
+
+```text
+🚗
+⚠️
+🔧
+📅
+```
+
+inside application UI.
+
+Use system icons.
+
+Emoji should never replace interface iconography.
+
+---
+
+# 18. DO NOT USE ICONS DECORATIVELY EVERYWHERE
+
+Icons should communicate:
+
+* navigation
+* action
+* status
+* direction
+* data type
+* system state
+
+Do not add icons beside every heading or label just because an icon exists.
+
+Keep the interface restrained.
+
+---
+
+# 19. CONSISTENCY RULE
+
+When an icon represents a semantic concept once, reuse that mapping everywhere.
+
+For example:
+
+```text
+"maintenance"
+```
+
+should always resolve to the same core icon.
+
+Do not use:
+
+```text
+wrench in sidebar
+gear in table
+hammer in card
+```
+
+for the same semantic concept.
+
+Centralize the mapping.
+
+---
+
+# 20. ROTATION / TRANSFORMATION
+
+Avoid manually rotating unrelated icons to create new meanings.
+
+Use proper directional glyphs when available.
+
+For example prefer:
+
+```text
+arrowUp
+arrowDown
+```
+
+rather than rotating `arrowRight`.
+
+This preserves optical consistency.
+
+---
+
+# 21. ICON + TEXT SPACING
+
+For controls containing both icon and label:
+
+```text
+12–14px text
+14–16px icon
+6–8px gap
+```
+
+Example:
+
+```text
+[icon]  View Profile
+```
+
+Do not use large gaps.
+
+---
+
+# 22. ICON + TYPOGRAPHY RELATIONSHIP
+
+Icons should normally align with the Geist-based UI text.
+
+Examples:
+
+```text
+14px Geist
++
+14px icon
+
+16px Geist
++
+16px icon
+```
+
+Michroma should generally NOT be used inside ordinary icon controls.
+
+---
+
+# 23. TAILWIND INTEGRATION
+
+Where useful, expose semantic icon sizing through Tailwind or reusable component variants.
+
+Desired usage:
+
+```tsx
+<AppIcon
+  name="vehicle"
+  size="md"
+  className="text-icon-secondary"
+/>
+```
+
+or preferably allow the component's semantic defaults to handle most cases.
+
+Avoid usage such as:
+
+```tsx
+<SomeIcon className="w-[17px] h-[17px] text-[#8a8a8a]" />
+```
+
+---
+
+# 24. ICON REGISTRY TYPING
+
+The icon registry should be strongly typed.
+
+For example:
+
+```ts
+export type IconName = keyof typeof icons;
+```
+
+Then:
+
+```tsx
+interface AppIconProps {
+  name: IconName;
+}
+```
+
+This should provide autocomplete and prevent invalid icon names.
+
+---
+
+# 25. TREE SHAKING / BUNDLE SIZE
+
+Do not import the entire Font Awesome icon collection.
+
+Import only icons that are used by the registry/application.
+
+Avoid:
+
+```ts
+import * as Icons from ...
+```
+
+if that causes unnecessary bundle growth.
+
+Keep the icon system production-friendly.
+
+---
+
+# 26. FILE STRUCTURE
+
+Choose the cleanest structure for the existing codebase.
+
+Something like:
+
+```text
+components/
+  ui/
+    app-icon.tsx
+    icon-button.tsx
+
+lib/
+  icons.ts
+```
+
+is sufficient.
+
+Do not create a complicated icon subsystem.
+
+---
+
+# 27. CURRENT APP MIGRATION
+
+After implementing the icon system, update only the currently existing UI:
+
+```text
+AppShell
+Sidebar
+SidebarItem
+existing utility buttons
+```
+
+Replace direct icon-library imports in those components with the new semantic icon system where appropriate.
+
+Do not change their layout.
+
+---
+
+# 28. ICONOGRAPHY DESIGN TOKENS
+
+The final design-system model should conceptually contain:
+
+```text
+ICONOGRAPHY
+
+Family
+→ Font Awesome
+
+Style
+→ outlined / lightweight
+
+Sizes
+→ xs
+→ sm
+→ md
+→ lg
+→ xl
+→ 2xl
+→ 3xl
+
+Color
+→ primary
+→ secondary
+→ tertiary
+→ quaternary
+→ on-color
+
+Feedback
+→ success
+→ info
+→ warning
+→ error
+
+Container
+→ ghost
+→ subtle
+→ inverse
+
+State
+→ default
+→ hover
+→ active
+→ focused
+→ disabled
+```
+
+---
+
+# 29. RELATION TO THE REST OF THE DESIGN SYSTEM
+
+The complete system should now work like:
+
+```text
+COLOR
+provides semantic icon colors
+
+TYPOGRAPHY
+provides supporting labels
+
+ICONOGRAPHY
+provides symbol language
+
+COMPONENTS
+compose all three
+```
+
+For example:
+
+```text
+SidebarItem
+
+surface.action
++
+icon.vehicle
++
+icon.tertiary
++
+36px container
++
+18px icon
+```
+
+Active:
+
+```text
+action-surface.primary
++
+icon.vehicle
++
+icon.on-color
+```
+
+---
+
+# 30. IMPORTANT VISUAL RULES
+
+Do NOT:
+
+* mix multiple icon families randomly
+* make icons overly thick
+* fill all icons
+* use colored icons for normal navigation
+* make icons excessively large
+* use arbitrary icon dimensions
+* import raw icons independently throughout the app
+* use emoji
+* create icon-specific hardcoded HEX colors
+* redesign existing components
+* add decorative icons everywhere
+* add glow effects
+* add shadows to icons
+* use different icons for the same semantic concept
+
+The system should feel **quiet, functional and precise**.
+
+---
+
+# FINAL AUDIT
+
+After implementation:
+
+1. Search the existing UI for direct icon-library imports.
+2. Migrate appropriate ones to the registry.
+3. Check that one semantic concept always resolves to one icon.
+4. Check consistent icon weight.
+5. Check icon sizing.
+6. Check optical alignment.
+7. Check active/inactive states.
+8. Check accessible labels on icon-only buttons.
+9. Check there are no emoji UI icons.
+10. Check icon colors come from semantic tokens.
+11. Check Font Awesome imports remain tree-shakeable.
+12. Do not alter application layout.
+
+At the end, report:
+
+1. icon library/style being used
+2. icon size tokens created
+3. semantic icons registered
+4. Icon component API
+5. IconButton variants
+6. Sidebar mappings
+7. direct icon imports that remain and why
