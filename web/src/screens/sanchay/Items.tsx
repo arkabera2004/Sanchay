@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { depotName } from "@/lib/format";
 import type { ItemsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Sparkline } from "@/components/ui/Sparkline";
@@ -66,7 +67,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                   </Link>
                   <div className="text-muted ts-small">PL {row.pl_number}</div>
                 </td>
-                <td className="px-4 py-2.5">{row.depot_code}</td>
+                <td className="px-4 py-2.5">{depotName(row.depot_code)}</td>
                 <td className="px-4 py-2.5">
                   <Chip>{row.pattern}</Chip>
                 </td>
