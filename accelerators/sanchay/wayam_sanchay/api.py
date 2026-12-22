@@ -718,17 +718,26 @@ def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state
             same_family=analog_item.get("family") == item.get("family"),
             same_vendor_group=analog_item.get("vendor_group") == item.get("vendor_group"),
             reason=(
-                f"No issue history yet - the forecast is borrowed from {analog_item.get('description', '')} "
-                f"(PL {analog_item['pl_number']}) at the same depot. It will switch to this item's own "
-                "history after six months of issues."
+                f"{analog_item.get('description', '')} (PL {analog_item['pl_number']}) at the same depot. "
+                "It will switch to this item's own history after six months of issues."
             ),
             history=[SeriesPoint(month=r["month"], actual=r["qty_cleaned"]) for r in reversed(analog_history_rows)],
         )
 
+    confidence_band = next_point["confidence_band"] if next_point else "High"
+    confidence_reasons: list[str] = []
+    if confidence_band == "Low":
+        nonzero = [h.actual for h in history if h.actual]
+        confidence_reasons.append(f"Only {len(nonzero)} issues in {len(history)} months")
+        if nonzero:
+            confidence_reasons.append(f"Lot sizes vary from {min(nonzero):.0f} to {max(nonzero):.0f}")
+        if item_depot.get("pattern") != "Seasonal":
+            confidence_reasons.append("No link to season or schedule found")
+
     return ItemDetailOut(
         pl_number=pl, description=item.get("description", ""), depot_code=depot,
         criticality=item.get("criticality", ""), pattern=item_depot.get("pattern", ""),
-        confidence_band=next_point["confidence_band"] if next_point else "High",
+        confidence_band=confidence_band, confidence_reasons=confidence_reasons,
         tags=[_TAG_LABELS.get(t, t) for t in (policy["exception_tags"] or "").split(",") if t],
         aac_on_record_monthly=(aac_on_record / 12) if aac_on_record else None,
         history=history, forecast=forecast,

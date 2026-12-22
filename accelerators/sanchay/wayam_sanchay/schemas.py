@@ -155,6 +155,7 @@ class ItemDetailOut(BaseModel):
     criticality: str
     pattern: str
     confidence_band: str
+    confidence_reasons: list[str] = []
     tags: list[str]
     aac_on_record_monthly: float | None
     history: list[SeriesPoint]
