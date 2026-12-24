@@ -203,6 +203,40 @@ CREATE TABLE IF NOT EXISTS sanchay_proposal_comment (
     created_at TEXT NOT NULL,
     FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
 );
+
+-- Analytics intake (docs/sanchay/analytics/DATA-AUDIT.md): raw history
+-- read by data_intake but never persisted anywhere before this.
+CREATE TABLE IF NOT EXISTS sanchay_an_month_end_stock (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    on_hand REAL NOT NULL,
+    days_at_zero INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (pl_number, depot_code, month)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_receipts (
+    po_no TEXT NOT NULL,
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    received_on TEXT NOT NULL,
+    qty REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_an_receipts_po ON sanchay_an_receipts (po_no);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_fleet_holdings (
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    wagons_based INTEGER NOT NULL,
+    PRIMARY KEY (depot_code, month)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_overhaul_schedule (
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    wagons_due INTEGER NOT NULL,
+    PRIMARY KEY (depot_code, month)
+);
 """
 
 
