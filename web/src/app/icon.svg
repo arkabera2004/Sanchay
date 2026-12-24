@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#c9480a"/>
-  <path d="M16 6 5 12v2h22v-2L16 6Zm-8 9v10h16V15H8Zm3 3h4v7h-4v-7Zm6 0h4v7h-4v-7Z" fill="#fff"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8680f"/>
+      <stop offset="1" stop-color="#b53e07"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="url(#g)"/>
+  <rect x="11" y="9" width="10" height="3" rx="1.5" fill="#fff"/>
+  <rect x="9" y="14" width="14" height="3" rx="1.5" fill="#fff"/>
+  <rect x="7" y="19" width="18" height="3" rx="1.5" fill="#fff"/>
 </svg>
