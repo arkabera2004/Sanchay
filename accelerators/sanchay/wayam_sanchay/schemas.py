@@ -621,3 +621,164 @@ class ConsumptionOut(BaseModel):
     issues_per_100_wagons: list[WagonsPoint]
     movers: MoversOut
     level_shifts: LevelShiftsOut
+
+
+class VendorScoreRow(BaseModel):
+    vendor_name: str
+    vendor_group: str
+    orders_count: int
+    value: float
+    on_time_pct: float
+    avg_delay_days: float
+    real_lt_vs_promised: float
+    band: str
+    trend_pct: float
+
+
+class ScorecardOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[VendorScoreRow]
+
+
+class PromisedVsActualPoint(BaseModel):
+    promised_days: float
+    actual_days: float
+
+
+class OnTimeQuarterPoint(BaseModel):
+    quarter: str
+    on_time_pct: float
+
+
+class SingleSourceRow(BaseModel):
+    pl_number: str
+    description: str
+    vendor_group: str
+    vendor_name: str
+
+
+class SingleSourceOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[SingleSourceRow]
+
+
+class VendorsOut(BaseModel):
+    on_time_pct: float
+    avg_delay_days: float
+    avg_real_lead_time_days: float
+    unreliable_share: float
+    scorecard: ScorecardOut
+    promised_vs_actual: list[PromisedVsActualPoint]
+    on_time_by_quarter: list[OnTimeQuarterPoint]
+    single_source: SingleSourceOut
+
+
+class CountValue(BaseModel):
+    count: int
+    value: float
+
+
+class AgeingBucket(BaseModel):
+    bucket: str
+    count: int
+    value: float
+
+
+class ValueDueMonthPoint(BaseModel):
+    month: str
+    value: float
+
+
+class AtRiskRow(BaseModel):
+    po_no: str
+    pl_number: str
+    description: str
+    depot_code: str
+    vendor_name: str
+    due_on: str
+    days_late: int
+    days_of_cover: float | None
+    gap_days: float | None
+    proposal_id: int | None
+
+
+class AtRiskOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[AtRiskRow]
+
+
+class OrdersFunnel(BaseModel):
+    drafted: int
+    approved: int
+    demand_raised: int
+
+
+class OrdersOut(BaseModel):
+    open_orders: CountValue
+    overdue: CountValue
+    lands_after_stockout_count: int
+    ageing: list[AgeingBucket]
+    value_due_by_month: list[ValueDueMonthPoint]
+    at_risk: AtRiskOut
+    funnel: OrdersFunnel
+
+
+class ByWeekPoint(BaseModel):
+    week: str
+    approved: int
+    changed: int
+    rejected: int
+
+
+class RejectReasonRow(BaseModel):
+    reason: str
+    count: int
+
+
+class ImpactAccuracyByPattern(BaseModel):
+    pattern: str
+    sanchay_accuracy_pct: float
+    aac_accuracy_pct: float
+
+
+class AacChangeValue(BaseModel):
+    buy_more: float
+    buy_less: float
+
+
+class ByDepotImpactRow(BaseModel):
+    depot_code: str
+    proposals: int
+    approval_pct: float
+    median_decide_hours: float | None
+    value_approved: float
+
+
+class ByDepotImpactOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[ByDepotImpactRow]
+
+
+class ImpactOut(BaseModel):
+    decided_count: int
+    approval_rate: float
+    median_decide_hours: float | None
+    moved_out_of_30d_count: int
+    by_week: list[ByWeekPoint]
+    reject_reasons: list[RejectReasonRow]
+    accuracy_by_pattern: list[ImpactAccuracyByPattern]
+    aac_change_value: AacChangeValue
+    by_depot: ByDepotImpactOut
+
+
+class AnalyticsRefreshOut(BaseModel):
+    refreshed_at: str
+    rows_by_table: dict[str, int]
