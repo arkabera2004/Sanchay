@@ -138,3 +138,98 @@ def rollup_abc_ved(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> in
     )
     conn.commit()
     return len(out_rows)
+
+
+def rollup_consumption(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> int:
+    """A3: monthly issues value by family (overall, depot_code NULL) and
+    by family x depot, over the full 36-month history."""
+    rows = conn.execute(
+        "SELECT d.month AS month, i.family AS family, d.depot_code AS depot_code, "
+        "SUM(d.qty_cleaned) AS qty, SUM(d.qty_cleaned * i.unit_rate_rs) AS value "
+        "FROM sanchay_demand_monthly d JOIN sanchay_items i ON i.pl_number = d.pl_number "
+        "GROUP BY d.month, i.family, d.depot_code"
+    ).fetchall()
+
+    by_family_month: dict[tuple[str, str], list[float]] = {}
+    out_rows = []
+    for r in rows:
+        out_rows.append((r["family"], r["depot_code"], r["month"], r["qty"], r["value"]))
+        agg_key = (r["family"], r["month"])
+        agg = by_family_month.setdefault(agg_key, [0.0, 0.0])
+        agg[0] += r["qty"]
+        agg[1] += r["value"]
+    for (family, month), (qty, value) in by_family_month.items():
+        out_rows.append((family, None, month, qty, value))
+
+    conn.execute("DELETE FROM sanchay_an_consumption")
+    conn.executemany(
+        "INSERT INTO sanchay_an_consumption (family, depot_code, month, qty, value) VALUES (?,?,?,?,?)",
+        out_rows,
+    )
+    conn.commit()
+    return len(out_rows)
+
+
+def rollup_vendors(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> int:
+    """A4: per-vendor scorecard - on-time %, average delay, real lead
+    time vs promised, reliability band and a 3-month trend."""
+    # Banding uses avg_delay_days, not on_time_pct: the generator always
+    # delivers 0-12 days after due_on (never early), and due_on is never
+    # before promised_on, so on_time_pct vs promised_on is near-zero for
+    # every vendor and can't tell them apart - avg_delay_days does
+    # (reliable vendors average ~11 days late, unreliable ~19) - found
+    # while building this rollup, logged in CONTRACT-GAPS.md.
+    good_max_days, poor_min_days = policy["analytics_thresholds"]["vendor_band_avg_delay_days"]["value"]
+
+    last_receipt_by_po: dict[str, tuple[str, float]] = {}
+    for r in conn.execute("SELECT po_no, MAX(received_on) AS last_received, SUM(qty) AS received_qty FROM sanchay_an_receipts GROUP BY po_no"):
+        last_receipt_by_po[r["po_no"]] = (r["last_received"], r["received_qty"])
+
+    items_by_pl = {r["pl_number"]: r["unit_rate_rs"] for r in conn.execute("SELECT pl_number, unit_rate_rs FROM sanchay_items")}
+    order_rows = [dict(r) for r in conn.execute("SELECT po_no, pl_number, vendor_name, qty, ordered_on, promised_on FROM sanchay_orders")]
+    vendor_groups = {r["name"]: r["vendor_group"] for r in conn.execute("SELECT name, vendor_group FROM sanchay_vendors")}
+
+    by_vendor: dict[str, dict] = {}
+    for o in order_rows:
+        v = by_vendor.setdefault(o["vendor_name"], {"orders": 0, "value": 0.0, "delays": [], "real_lts": [], "monthly": {}})
+        v["orders"] += 1
+        v["value"] += o["qty"] * items_by_pl.get(o["pl_number"], 0.0)
+        receipt = last_receipt_by_po.get(o["po_no"])
+        if receipt is None:
+            continue
+        last_received, _qty = receipt
+        delay_days = (dt.date.fromisoformat(last_received) - dt.date.fromisoformat(o["promised_on"])).days
+        real_lt = (dt.date.fromisoformat(last_received) - dt.date.fromisoformat(o["ordered_on"])).days
+        v["delays"].append(delay_days)
+        v["real_lts"].append(real_lt)
+        order_month = o["ordered_on"][:7]
+        v["monthly"].setdefault(order_month, []).append(delay_days <= 0)
+
+    out_rows = []
+    for vendor_name, v in by_vendor.items():
+        delivered = v["delays"]
+        on_time_pct = (sum(1 for d in delivered if d <= 0) / len(delivered)) if delivered else 0.0
+        avg_delay = (sum(delivered) / len(delivered)) if delivered else 0.0
+        avg_real_lt = (sum(v["real_lts"]) / len(v["real_lts"])) if v["real_lts"] else 0.0
+        band = "Good" if avg_delay <= good_max_days else ("Poor" if avg_delay > poor_min_days else "Watch")
+
+        months_sorted = sorted(v["monthly"])
+        recent3 = [on_time for m in months_sorted[-3:] for on_time in v["monthly"][m]]
+        prior3 = [on_time for m in months_sorted[-6:-3] for on_time in v["monthly"][m]]
+        recent_pct = (sum(recent3) / len(recent3)) if recent3 else 0.0
+        prior_pct = (sum(prior3) / len(prior3)) if prior3 else 0.0
+        trend_pct = recent_pct - prior_pct if (recent3 and prior3) else 0.0
+
+        out_rows.append((
+            vendor_name, vendor_groups.get(vendor_name, ""), v["orders"], v["value"],
+            on_time_pct, avg_delay, avg_real_lt, band, trend_pct,
+        ))
+
+    conn.execute("DELETE FROM sanchay_an_vendors")
+    conn.executemany(
+        "INSERT INTO sanchay_an_vendors (vendor_name, vendor_group, orders_count, value, on_time_pct, "
+        "avg_delay_days, avg_real_lead_time_days, band, trend_pct) VALUES (?,?,?,?,?,?,?,?,?)",
+        out_rows,
+    )
+    conn.commit()
+    return len(out_rows)

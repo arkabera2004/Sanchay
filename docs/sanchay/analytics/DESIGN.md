@@ -214,7 +214,17 @@ Empty/loading: shared pattern.
 | Avg delay (days) | `avg(last received_on − promised_on)` over late ones (0 floor not applied — true signed average) | same |
 | Avg real lead time | `avg(last received_on − ordered_on)` | same |
 | Unreliable vendor share | `count(orders from vendors.unreliable = 1) / count(all orders)` | `sanchay_orders` join `sanchay_vendors` |
-| Vendor scorecard | per `vendor_name`: `orders = count`, `value = Σ qty×unit_rate_rs`, `on_time_pct`/`avg_delay` as above, `real_lt_vs_promised = avg_real_lt − mean_lead_time_days`, `band` = Good (on_time≥85%), Watch (60–85%), Poor (<60%) (settable), `trend` = on-time % last 3 months vs prior 3 | `sanchay_an_vendors` |
+| Vendor scorecard | per `vendor_name`: `orders = count`, `value = Σ qty×unit_rate_rs`, `on_time_pct`/`avg_delay` as above, `real_lt_vs_promised = avg_real_lt − mean_lead_time_days`, `band` from `avg_delay_days` — Good (≤10d), Watch (10–15d), Poor (>15d) (settable; **not** banded on `on_time_pct` — see note below), `trend` = on-time % last 3 months vs prior 3 | `sanchay_an_vendors` |
+
+**Note on `on_time_pct` and banding**: the generator always delivers a PO
+0–12 days after `due_on` (never early), and `due_on` is never before
+`promised_on` — so `delivered_on ≤ promised_on` is true for ~0.5% of
+deliveries across every vendor in this dataset, reliable or not. `on_time_pct`
+is still computed and shown as specified (it's a real, if degenerate, figure
+on this data), but the reliability **band** is computed from `avg_delay_days`
+instead, which does differentiate vendors (reliable ≈11 days late on
+average, unreliable ≈19) — found while building B2, logged in
+CONTRACT-GAPS.md rather than silently kept broken.
 | Promised vs actual scatter | one point per delivered order: `(promised_on − ordered_on)` vs `(last received_on − ordered_on)` | `sanchay_an_receipts` join `sanchay_orders` |
 | On-time % by quarter | grouped by `quarter(ordered_on)` | same |
 | Single-source items | items whose `vendor_group` has exactly 1 distinct `vendor_name` ever ordering it in range | `sanchay_orders` join `sanchay_items` |

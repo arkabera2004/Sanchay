@@ -251,3 +251,21 @@ configured "Stores Officer / Wagon depot stores" regardless of which
 proposal's rights are being evaluated. Showing a different officer in
 the sidebar for the S12 preview would mean faking an identity the
 session doesn't actually have - logged rather than hardcoded.
+
+## Vendor on-time % vs promised_on is near-zero for every vendor (A4 analytics)
+
+`ireps_orders.csv`'s `due_on` is never before `promised_on` (the
+generator adds a 5-35 day overrun to get `due_on` from `promised_on`
+when a vendor "runs late", else 0), and `imms_receipts.csv`'s
+`received_on` is always `due_on` plus a further 0-12 random days,
+regardless of vendor reliability (`data/sanchay/genlib/stock.py`). So
+`delivered_on <= promised_on` is true for only ~0.5% of deliveries
+across every vendor, reliable or not - `on_time_pct` as literally
+specified ("delivered_on vs promised_on") can't tell vendors apart on
+this dataset. `avg_delay_days` does (reliable vendors average ~11 days
+late, unreliable ~19), so A4's reliability band (Good/Watch/Poor) is
+computed from `avg_delay_days` instead of `on_time_pct` - see
+`docs/sanchay/analytics/DESIGN.md`'s A4 note. `on_time_pct` is still
+computed and returned as specified; only the band's source changed.
+Not a generator bug to fix here (out of scope) - logged rather than
+shipping a band that reads "Poor" for all 139 vendors.

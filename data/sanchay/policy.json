@@ -89,6 +89,6 @@
     "slow_moving_max_months_with_issues": {"value": 3, "source": "assumed"},
     "abc_split": {"value": [0.70, 0.90], "source": "assumed"},
     "mover_change_pct": {"value": 0.20, "source": "assumed"},
-    "vendor_band_on_time_pct": {"value": [0.60, 0.85], "source": "assumed"}
+    "vendor_band_avg_delay_days": {"value": [10, 15], "source": "assumed"}
   }
 }
