@@ -446,3 +446,178 @@ class HomeOut(BaseModel):
     decide_first_more_count: int
     what_changed_this_week: WhatChangedThisWeek
     exceptions_by_depot: list[DepotCount]
+
+
+# --- Analytics (docs/sanchay/analytics/DESIGN.md) ---
+
+class InventoryBands(BaseModel):
+    healthy: int
+    at_risk: int
+    surplus: int
+    non_moving: int
+
+
+class InventoryMonthPoint(BaseModel):
+    month: str
+    value: float
+
+
+class InventoryDepotCritPoint(BaseModel):
+    depot_code: str
+    criticality: str
+    value: float
+
+
+class SurplusRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    surplus_qty: float
+    value: float
+    needy_depot: str | None
+
+
+class NonMovingRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    months_since_last_issue: int | None
+    value: float
+    action: str
+
+
+class TopSurplusOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[SurplusRow]
+
+
+class NonMovingOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[NonMovingRow]
+
+
+class InventoryOut(BaseModel):
+    stock_value: float
+    stock_turns: float
+    surplus_value: float
+    non_moving_value: float
+    stock_value_by_month: list[InventoryMonthPoint]
+    stock_value_by_depot: list[InventoryDepotCritPoint]
+    bands: InventoryBands
+    top_surplus: TopSurplusOut
+    non_moving: NonMovingOut
+
+
+class AbcVedCell(BaseModel):
+    abc: str
+    ved: str
+    count: int
+    value: float
+
+
+class AbcVedStatCard(BaseModel):
+    count: int
+    value: float
+
+
+class AbcVedStatCards(BaseModel):
+    a_items: AbcVedStatCard
+    v_items: AbcVedStatCard
+    av_items: AbcVedStatCard
+    cd_items: AbcVedStatCard
+
+
+class AbcVedRow(BaseModel):
+    pl_number: str
+    description: str
+    family: str
+    abc_class: str
+    ved_class: str
+    annual_value: float
+    service_level: float | None
+    review_period: str | None
+    stock_value: float
+
+
+class AbcVedTableOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[AbcVedRow]
+
+
+class AbcVedOut(BaseModel):
+    matrix: list[AbcVedCell]
+    stat_cards: AbcVedStatCards
+    control_guide: dict[str, str]
+    table: AbcVedTableOut
+
+
+class FamilyMonthPoint(BaseModel):
+    family: str
+    month: str
+    qty: float
+
+
+class SeasonalityPoint(BaseModel):
+    family: str
+    calendar_month: int
+    index: float
+
+
+class WagonsPoint(BaseModel):
+    depot_code: str
+    value: float
+
+
+class MoverRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    last_6mo: float
+    prior_6mo: float
+    change_pct: float
+
+
+class LevelShiftRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    shift_pct: float
+    note: str
+
+
+class MoversOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[MoverRow]
+
+
+class LevelShiftsOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[LevelShiftRow]
+
+
+class PatternCounts(BaseModel):
+    Seasonal: int = 0
+    Lumpy: int = 0
+    Steady: int = 0
+    New: int = 0
+
+
+class ConsumptionOut(BaseModel):
+    issues_value_12mo: float
+    growth_pct: float
+    pattern_counts: PatternCounts
+    by_family_month: list[FamilyMonthPoint]
+    seasonality: list[SeasonalityPoint]
+    issues_per_100_wagons: list[WagonsPoint]
+    movers: MoversOut
+    level_shifts: LevelShiftsOut
