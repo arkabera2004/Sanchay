@@ -1979,3 +1979,97 @@ def get_orders_analytics(
         open_orders=open_orders, overdue=overdue, lands_after_stockout_count=lands_after_stockout_count,
         ageing=ageing, value_due_by_month=value_due_by_month, at_risk=at_risk, funnel=funnel,
     )
+
+
+@router.get("/analytics/impact")
+def get_impact_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+) -> ImpactOut:
+    """A6 - decided/approval-rate/median-time/moved-out-of-30d stat
+    cards, approve/change/reject by week, reject reasons, Sanchay vs
+    AAC accuracy by pattern (reuses get_accuracy(), not re-derived), AAC
+    change value, and a by-depot table. `moved_out_of_30d_count` is an
+    approximation (DESIGN.md's open question #3): no history table
+    records a pair's exception tags at proposal-creation time, so it
+    counts approved proposals whose pair is not an exception *today*."""
+    depot = _effective_depot(identity, depot)
+    cutoff = (dt.date.today() - dt.timedelta(days=31 * months)).isoformat()
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        impact_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT ai.*, p.decided_at AS decided_at, p.pl_number AS pl_number FROM sanchay_an_impact ai "
+                "JOIN sanchay_proposal p ON p.id = ai.proposal_id WHERE p.decided_at >= ?",
+                (cutoff,),
+            )
+        ]
+        impact_rows = [r for r in impact_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+
+        reject_rows = conn.execute(
+            "SELECT p.decision_reason AS reason, COUNT(*) AS n FROM sanchay_proposal p "
+            "JOIN sanchay_items i ON i.pl_number = p.pl_number "
+            "WHERE p.status = 'reject' AND (? IS NULL OR p.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?) "
+            "GROUP BY p.decision_reason", (depot, depot, family, family, criticality, criticality),
+        )
+        reject_reasons = [RejectReasonRow(reason=r["reason"] or "", count=r["n"]) for r in reject_rows]
+
+        exception_by_pair = {(r["pl_number"], r["depot_code"]): bool(r["is_exception"]) for r in conn.execute("SELECT pl_number, depot_code, is_exception FROM sanchay_stock_policy")}
+        aac_rows = conn.execute(
+            "SELECT sp.pl_number AS pl_number, sp.depot_code AS depot_code, sp.aac_proposed AS aac_proposed, "
+            "id.aac_on_record AS aac_on_record, i.unit_rate_rs AS unit_rate_rs "
+            "FROM sanchay_stock_policy sp JOIN sanchay_item_depot id ON id.pl_number = sp.pl_number AND id.depot_code = sp.depot_code "
+            "JOIN sanchay_items i ON i.pl_number = sp.pl_number",
+        )
+        aac_rows = [dict(r) for r in aac_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+    finally:
+        conn.close()
+
+    decided_count = len(impact_rows)
+    approved = [r for r in impact_rows if r["status"] == "approve"]
+    approval_rate = (len(approved) / decided_count) if decided_count else 0.0
+    decide_hours = sorted(r["decide_seconds"] / 3600 for r in impact_rows if r["decide_seconds"] is not None)
+    median_decide_hours = statistics.median(decide_hours) if decide_hours else None
+    moved_out_of_30d_count = sum(1 for r in approved if exception_by_pair.get((r["pl_number"], r["depot_code"])) is False)
+
+    by_week_counts: dict[str, dict[str, int]] = {}
+    for r in impact_rows:
+        week = r["decided_week"] or ""
+        wk = by_week_counts.setdefault(week, {"approve": 0, "change": 0, "reject": 0})
+        if r["status"] in wk:
+            wk[r["status"]] += 1
+    by_week = [ByWeekPoint(week=w, approved=c["approve"], changed=c["change"], rejected=c["reject"]) for w, c in sorted(by_week_counts.items())]
+
+    buy_more = sum((r["aac_proposed"] - (r["aac_on_record"] or 0)) * r["unit_rate_rs"] for r in aac_rows if r["aac_on_record"] is not None and r["aac_proposed"] > r["aac_on_record"])
+    buy_less = sum((r["aac_proposed"] - (r["aac_on_record"] or 0)) * r["unit_rate_rs"] for r in aac_rows if r["aac_on_record"] is not None and r["aac_proposed"] < r["aac_on_record"])
+
+    by_depot_agg: dict[str, dict] = {}
+    for r in impact_rows:
+        agg = by_depot_agg.setdefault(r["depot_code"], {"n": 0, "approved": 0, "hours": [], "value": 0.0})
+        agg["n"] += 1
+        if r["status"] == "approve":
+            agg["approved"] += 1
+            agg["value"] += r["value"]
+        if r["decide_seconds"] is not None:
+            agg["hours"].append(r["decide_seconds"] / 3600)
+    start = (page - 1) * page_size
+    by_depot_rows = [
+        ByDepotImpactRow(
+            depot_code=d, proposals=agg["n"], approval_pct=(agg["approved"] / agg["n"]) if agg["n"] else 0.0,
+            median_decide_hours=statistics.median(agg["hours"]) if agg["hours"] else None, value_approved=agg["value"],
+        )
+        for d, agg in sorted(by_depot_agg.items())
+    ]
+
+    accuracy = get_accuracy(weeks=months)
+
+    return ImpactOut(
+        decided_count=decided_count, approval_rate=approval_rate, median_decide_hours=median_decide_hours,
+        moved_out_of_30d_count=moved_out_of_30d_count, by_week=by_week, reject_reasons=reject_reasons,
+        accuracy_by_pattern=[ImpactAccuracyByPattern(pattern=p.pattern, sanchay_accuracy_pct=p.accuracy_pct, aac_accuracy_pct=p.aac_accuracy_pct) for p in accuracy.by_pattern],
+        aac_change_value=AacChangeValue(buy_more=buy_more, buy_less=buy_less),
+        by_depot=ByDepotImpactOut(total=len(by_depot_rows), page=page, page_size=page_size, rows=by_depot_rows[start:start + page_size]),
+    )
