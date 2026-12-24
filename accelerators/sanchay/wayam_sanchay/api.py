@@ -1573,3 +1573,91 @@ def get_inventory_analytics(
 
 def policy_analytics_thresholds(data_dir: str = DEFAULT_DATA_DIR) -> dict:
     return json.loads((Path(data_dir) / "policy.json").read_text())["analytics_thresholds"]
+
+
+_CONTROL_GUIDE = {
+    "AV": "weekly, tight", "AE": "weekly, tight", "AD": "every two weeks, tight",
+    "BV": "weekly, tight", "BE": "every two weeks, moderate", "BD": "monthly, moderate",
+    "CV": "every two weeks, moderate", "CE": "monthly, loose", "CD": "monthly, loose",
+}
+
+
+@router.get("/analytics/abc-ved")
+def get_abc_ved_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: Literal[12, 24, 36] = 12, cell: str | None = None, page: int = 1, page_size: int = 20,
+    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+) -> AbcVedOut:
+    """A2 - the ABC x VED matrix, stat cards and the item table. ABC/VED
+    classes are item-level (sanchay_an_abc_ved, DESIGN.md's open question
+    #1); `depot` narrows to items actually stocked there and narrows the
+    stock-value column, not the classification itself."""
+    depot = _effective_depot(identity, depot)
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        abc_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_an_abc_ved")]
+        depots_by_pl: dict[str, set[str]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code FROM sanchay_item_depot"):
+            depots_by_pl.setdefault(r["pl_number"], set()).add(r["depot_code"])
+        stock_value_by_pair = {(r["pl_number"], r["depot_code"]): r["on_hand"] for r in conn.execute("SELECT pl_number, depot_code, on_hand FROM sanchay_stock_policy")}
+        policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    finally:
+        conn.close()
+
+    def matches(r):
+        item = items_by_pl.get(r["pl_number"], {})
+        if family and item.get("family") != family:
+            return False
+        if criticality and item.get("criticality") != criticality:
+            return False
+        if depot and depot not in depots_by_pl.get(r["pl_number"], set()):
+            return False
+        return True
+
+    abc_rows = [r for r in abc_rows if matches(r)]
+
+    matrix_counts: dict[tuple[str, str], list] = {}
+    for r in abc_rows:
+        key = (r["abc_class"], r["ved_class"])
+        agg = matrix_counts.setdefault(key, [0, 0.0])
+        agg[0] += 1
+        agg[1] += r["annual_value"]
+    matrix = [AbcVedCell(abc=a, ved=v, count=c, value=val) for (a, v), (c, val) in sorted(matrix_counts.items())]
+
+    def stat_card(predicate) -> AbcVedStatCard:
+        matching = [r for r in abc_rows if predicate(r)]
+        return AbcVedStatCard(count=len(matching), value=sum(r["annual_value"] for r in matching))
+
+    stat_cards = AbcVedStatCards(
+        a_items=stat_card(lambda r: r["abc_class"] == "A"),
+        v_items=stat_card(lambda r: r["ved_class"] == "V"),
+        av_items=stat_card(lambda r: r["abc_class"] == "A" and r["ved_class"] == "V"),
+        cd_items=stat_card(lambda r: r["abc_class"] == "C" and r["ved_class"] == "D"),
+    )
+
+    if cell:
+        abc_rows = [r for r in abc_rows if f"{r['abc_class']}{r['ved_class']}" == cell]
+
+    def row_stock_value(pl_number: str) -> float:
+        unit_rate = items_by_pl.get(pl_number, {}).get("unit_rate_rs", 0.0)
+        pairs = [(pl_number, depot)] if depot else [(pl_number, d) for d in depots_by_pl.get(pl_number, set())]
+        return sum(stock_value_by_pair.get(p, 0.0) for p in pairs) * unit_rate
+
+    total = len(abc_rows)
+    start = (page - 1) * page_size
+    table_rows = []
+    for r in sorted(abc_rows, key=lambda r: -r["annual_value"])[start:start + page_size]:
+        item = items_by_pl.get(r["pl_number"], {})
+        table_rows.append(AbcVedRow(
+            pl_number=r["pl_number"], description=item.get("description", ""), family=item.get("family", ""),
+            abc_class=r["abc_class"], ved_class=r["ved_class"], annual_value=r["annual_value"],
+            service_level=policy["service_level_by_criticality"].get(item.get("criticality", ""), {}).get("value"),
+            review_period=policy["review_period_by_criticality"].get(item.get("criticality", ""), {}).get("value"),
+            stock_value=row_stock_value(r["pl_number"]),
+        ))
+
+    return AbcVedOut(
+        matrix=matrix, stat_cards=stat_cards, control_guide=_CONTROL_GUIDE,
+        table=AbcVedTableOut(total=total, page=page, page_size=page_size, rows=table_rows),
+    )
