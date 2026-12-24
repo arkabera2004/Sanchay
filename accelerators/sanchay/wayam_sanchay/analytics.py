@@ -233,3 +233,88 @@ def rollup_vendors(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> in
     )
     conn.commit()
     return len(out_rows)
+
+
+_AGEING_BUCKETS = ((30, "0-30"), (60, "31-60"), (90, "61-90"))
+
+
+def _ageing_bucket(days_late: int) -> str:
+    if days_late <= 0:
+        return "current"
+    for edge, label in _AGEING_BUCKETS:
+        if days_late <= edge:
+            return label
+    return "90+"
+
+
+def rollup_orders(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> int:
+    """A5: every open order with its ageing bucket and the gap against
+    that pair's days of cover."""
+    items_by_pl = {r["pl_number"]: r["unit_rate_rs"] for r in conn.execute("SELECT pl_number, unit_rate_rs FROM sanchay_items")}
+    cover_by_pair = {
+        (r["pl_number"], r["depot_code"]): r["days_of_cover"]
+        for r in conn.execute("SELECT pl_number, depot_code, days_of_cover FROM sanchay_stock_policy")
+    }
+
+    out_rows = []
+    for o in conn.execute("SELECT po_no, pl_number, depot_code, vendor_name, qty, due_on FROM sanchay_orders WHERE status = 'open'"):
+        due_on = dt.date.fromisoformat(o["due_on"])
+        days_late = max(0, (as_of - due_on).days)
+        bucket = _ageing_bucket(days_late)
+        value = o["qty"] * items_by_pl.get(o["pl_number"], 0.0)
+        cover = cover_by_pair.get((o["pl_number"], o["depot_code"]))
+        gap_days = ((due_on - as_of).days - cover) if cover is not None else None
+        out_rows.append((o["po_no"], o["pl_number"], o["depot_code"], o["vendor_name"], o["due_on"], days_late, bucket, value, gap_days))
+
+    conn.execute("DELETE FROM sanchay_an_orders")
+    conn.executemany(
+        "INSERT INTO sanchay_an_orders (po_no, pl_number, depot_code, vendor_name, due_on, days_late, bucket, value, gap_days) "
+        "VALUES (?,?,?,?,?,?,?,?,?)",
+        out_rows,
+    )
+    conn.commit()
+    return len(out_rows)
+
+
+def rollup_impact(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> int:
+    """A6: every decided proposal with its decide time, value and week,
+    for the funnel/reasons/by-depot sections."""
+    items_by_pl = {r["pl_number"]: r["unit_rate_rs"] for r in conn.execute("SELECT pl_number, unit_rate_rs FROM sanchay_items")}
+    pattern_by_pair = {(r["pl_number"], r["depot_code"]): r["pattern"] for r in conn.execute("SELECT pl_number, depot_code, pattern FROM sanchay_item_depot")}
+
+    out_rows = []
+    for p in conn.execute("SELECT id, pl_number, depot_code, demand_qty, status, created_at, decided_at FROM sanchay_proposal WHERE status != 'pending'"):
+        created = dt.datetime.fromisoformat(p["created_at"]) if "T" in p["created_at"] else dt.datetime.combine(dt.date.fromisoformat(p["created_at"]), dt.time.min)
+        decided = dt.datetime.fromisoformat(p["decided_at"])
+        if decided.tzinfo is not None and created.tzinfo is None:
+            created = created.replace(tzinfo=decided.tzinfo)
+        decide_seconds = (decided - created).total_seconds()
+        value = p["demand_qty"] * items_by_pl.get(p["pl_number"], 0.0)
+        decided_week = decided.strftime("%G-W%V")
+        out_rows.append((
+            p["id"], p["depot_code"], pattern_by_pair.get((p["pl_number"], p["depot_code"])),
+            p["status"], decide_seconds, value, decided_week,
+        ))
+
+    conn.execute("DELETE FROM sanchay_an_impact")
+    conn.executemany(
+        "INSERT INTO sanchay_an_impact (proposal_id, depot_code, pattern, status, decide_seconds, value, decided_week) "
+        "VALUES (?,?,?,?,?,?,?)",
+        out_rows,
+    )
+    conn.commit()
+    return len(out_rows)
+
+
+def run_analytics_rollup(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> dict[str, int]:
+    """Calls every page's rollup in order. Called after every weekly run
+    (not a new @step - a plain post-run function call) and by
+    POST /sanchay/analytics/refresh."""
+    return {
+        "inventory": rollup_inventory(conn, as_of, policy),
+        "abc_ved": rollup_abc_ved(conn, as_of, policy),
+        "consumption": rollup_consumption(conn, as_of, policy),
+        "vendors": rollup_vendors(conn, as_of, policy),
+        "orders": rollup_orders(conn, as_of, policy),
+        "impact": rollup_impact(conn, as_of, policy),
+    }
