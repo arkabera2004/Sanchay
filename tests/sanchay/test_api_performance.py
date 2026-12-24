@@ -73,6 +73,12 @@ def test_every_view_endpoint_answers_under_300ms(full_run):
         "/sanchay/accuracy": _timed_get("/sanchay/accuracy"),
         "/sanchay/policy": _timed_get("/sanchay/policy", params={"data_dir": DATA_DIR}),
         "/sanchay/sources": _timed_get("/sanchay/sources", params={"data_dir": DATA_DIR}),
+        "/sanchay/analytics/inventory": _timed_get("/sanchay/analytics/inventory", params={"data_dir": DATA_DIR}),
+        "/sanchay/analytics/abc-ved": _timed_get("/sanchay/analytics/abc-ved", params={"data_dir": DATA_DIR}),
+        "/sanchay/analytics/consumption": _timed_get("/sanchay/analytics/consumption", params={"data_dir": DATA_DIR}),
+        "/sanchay/analytics/vendors": _timed_get("/sanchay/analytics/vendors", params={"data_dir": DATA_DIR}),
+        "/sanchay/analytics/orders": _timed_get("/sanchay/analytics/orders", params={"data_dir": DATA_DIR}),
+        "/sanchay/analytics/impact": _timed_get("/sanchay/analytics/impact", params={"data_dir": DATA_DIR}),
     }
 
     for path, ms in timings.items():
