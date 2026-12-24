@@ -34,7 +34,6 @@ from wayam_sanchay.schemas import (
     AccuracyOut,
     AccuracyWeekPoint,
     AgeingBucket,
-    AnalyticsRefreshOut,
     AskOut,
     AskRequest,
     AskSource,
@@ -44,9 +43,9 @@ from wayam_sanchay.schemas import (
     ByDepotImpactRow,
     ByWeekPoint,
     ClosestToReorderRow,
+    CommentRequest,
     ConsumptionOut,
     CountValue,
-    CommentRequest,
     DecideFirstItem,
     DecideRequest,
     DepotCard,
@@ -1441,9 +1440,7 @@ def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str
     item = items_by_pl.get(pl_number, {})
     if family and item.get("family") != family:
         return False
-    if criticality and item.get("criticality") != criticality:
-        return False
-    return True
+    return not (criticality and item.get("criticality") != criticality)
 
 
 @router.get("/analytics/inventory")
@@ -1612,9 +1609,7 @@ def get_abc_ved_analytics(
             return False
         if criticality and item.get("criticality") != criticality:
             return False
-        if depot and depot not in depots_by_pl.get(r["pl_number"], set()):
-            return False
-        return True
+        return not (depot and depot not in depots_by_pl.get(r["pl_number"], set()))
 
     abc_rows = [r for r in abc_rows if matches(r)]
 
@@ -1811,6 +1806,7 @@ def get_vendors_analytics(
     try:
         items_by_pl = _items_lookup(conn)
         vendor_groups = {r["name"]: r["vendor_group"] for r in conn.execute("SELECT name, vendor_group FROM sanchay_vendors")}
+        mean_lead_time_by_vendor = {r["name"]: r["mean_lead_time_days"] for r in conn.execute("SELECT name, mean_lead_time_days FROM sanchay_vendors")}
         unreliable_vendors = {r["name"] for r in conn.execute("SELECT name FROM sanchay_vendors WHERE unreliable = 1")}
         last_receipt_by_po = {r["po_no"]: r["last_received"] for r in conn.execute("SELECT po_no, MAX(received_on) AS last_received FROM sanchay_an_receipts GROUP BY po_no")}
         order_rows = [
@@ -1856,6 +1852,7 @@ def get_vendors_analytics(
         v_on_time = (sum(1 for d in delays if d <= 0) / len(delays)) if delays else 0.0
         v_avg_delay = (sum(delays) / len(delays)) if delays else 0.0
         v_avg_lt = (sum(v["real_lts"]) / len(v["real_lts"])) if v["real_lts"] else 0.0
+        real_lt_vs_promised = v_avg_lt - mean_lead_time_by_vendor.get(vendor_name, v_avg_lt)
         band = "Good" if v_avg_delay <= good_max_days else ("Poor" if v_avg_delay > poor_min_days else "Watch")
         months_sorted = sorted(v["monthly"])
         recent3 = [x for m in months_sorted[-3:] for x in v["monthly"][m]]
@@ -1863,7 +1860,7 @@ def get_vendors_analytics(
         trend_pct = ((sum(recent3) / len(recent3)) - (sum(prior3) / len(prior3))) if (recent3 and prior3) else 0.0
         scorecard_rows.append(VendorScoreRow(
             vendor_name=vendor_name, vendor_group=vendor_groups.get(vendor_name, ""), orders_count=v["orders"], value=v["value"],
-            on_time_pct=v_on_time, avg_delay_days=v_avg_delay, real_lt_vs_promised=v_avg_delay, band=band, trend_pct=trend_pct,
+            on_time_pct=v_on_time, avg_delay_days=v_avg_delay, real_lt_vs_promised=real_lt_vs_promised, band=band, trend_pct=trend_pct,
         ))
         for m, flags in v["monthly"].items():
             quarter = f"{m[:4]}-Q{(int(m[5:7]) - 1) // 3 + 1}"
@@ -2090,7 +2087,10 @@ def export_analytics_csv(
     text/csv. Calls straight into that page's own GET endpoint with a
     page_size covering every matching row, so a mismatch between the
     export and the screen can't happen by construction."""
-    kwargs = dict(depot=depot, family=family, criticality=criticality, months=months, page=1, page_size=_EXPORT_ROWS_LIMIT, data_dir=data_dir, identity=identity)
+    kwargs = {
+        "depot": depot, "family": family, "criticality": criticality, "months": months,
+        "page": 1, "page_size": _EXPORT_ROWS_LIMIT, "data_dir": data_dir, "identity": identity,
+    }
     rows: list | None = None
     if page == "inventory":
         data = get_inventory_analytics(**kwargs)
