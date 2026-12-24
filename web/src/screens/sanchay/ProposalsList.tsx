@@ -62,9 +62,25 @@ export function ProposalsList({
           </tbody>
         </table>
       </div>
-      <p className="ts-small text-muted">
-        Showing {data.rows.length} of {data.total}
-      </p>
+      <div className="flex items-center justify-between ts-small text-muted">
+        <span>
+          Showing page {data.page} of {Math.max(1, Math.ceil(data.total / data.page_size))}
+        </span>
+        {status === "pending" || status === "rejected" ? (
+          <div className="flex gap-2">
+            {data.page > 1 ? (
+              <Link className="btn-secondary" href={`/proposals?status=${status}&page=${data.page - 1}`}>
+                Previous
+              </Link>
+            ) : null}
+            {data.page * data.page_size < data.total ? (
+              <Link className="btn-secondary" href={`/proposals?status=${status}&page=${data.page + 1}`}>
+                Next
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

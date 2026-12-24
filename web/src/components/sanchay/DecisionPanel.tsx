@@ -7,15 +7,26 @@ import { commentOnProposal, decideProposal, saveProposalDraft, undoProposal } fr
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { Banner } from "@/components/ui/Banner";
+import { depotName, formatMoneyIndian } from "@/lib/format";
 
-export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: ProposalDetailOut; withinUndoWindow: boolean }) {
+export function DecisionPanel({
+  proposal,
+  withinUndoWindow,
+  previewState,
+}: {
+  proposal: ProposalDetailOut;
+  withinUndoWindow: boolean;
+  previewState?: string;
+}) {
   const router = useRouter();
   const [transferQty, setTransferQty] = useState(proposal.transfer_qty);
   const [demandQty, setDemandQty] = useState(proposal.demand_qty);
   const [note, setNote] = useState("");
-  const [showApprove, setShowApprove] = useState(false);
-  const [showReject, setShowReject] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [showApprove, setShowApprove] = useState(previewState === "s09");
+  const [showReject, setShowReject] = useState(previewState === "s11");
+  const [toast, setToast] = useState<string | null>(
+    previewState === "s10" ? `Proposal PR-${String(proposal.id).padStart(4, "0")} approved` : null,
+  );
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [lastSaved, setLastSaved] = useState({ transferQty: proposal.transfer_qty, demandQty: proposal.demand_qty });
@@ -45,9 +56,34 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
   if (!proposal.rights.can_decide) {
     return (
       <div className="flex flex-col gap-3">
-        <Banner tone="neutral" title="View only">
-          {proposal.rights.reason}
+        <Banner tone="neutral" title="You can view this proposal">
+          {proposal.rights.reason.charAt(0).toUpperCase() + proposal.rights.reason.slice(1)}.
         </Banner>
+        <div className="card p-5 flex flex-col gap-3">
+          <h2 className="ts-section font-semibold">Decision</h2>
+          <label className="ts-small text-muted">
+            Transfer quantity
+            <input
+              type="number"
+              disabled
+              value={proposal.transfer_qty}
+              className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body bg-surface-2 text-muted"
+            />
+          </label>
+          <label className="ts-small text-muted">
+            Demand quantity
+            <input
+              type="number"
+              disabled
+              value={proposal.demand_qty}
+              className="mt-1 w-full h-8 px-2 rounded-md border border-line ts-body bg-surface-2 text-muted"
+            />
+          </label>
+          <button className="btn-primary opacity-40 cursor-not-allowed" disabled>
+            Approve
+          </button>
+          <p className="ts-small text-muted">Ask the stores officer for {depotName(proposal.depot_code)}, or request access from the controlling officer.</p>
+        </div>
         <CommentBox proposalId={proposal.id} onSent={refresh} />
       </div>
     );
@@ -67,6 +103,12 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
             <span className="text-muted">Demand quantity</span>
             <span className="font-semibold">{proposal.demand_qty.toLocaleString("en-IN")}</span>
           </div>
+          {proposal.status !== "reject" && proposal.decision_reason ? (
+            <div className="mt-2">
+              <div className="text-muted ts-small">Note</div>
+              <div className="ts-body">{proposal.decision_reason}</div>
+            </div>
+          ) : null}
         </div>
         {withinUndo ? (
           <button
@@ -80,7 +122,8 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
             Undo within 30 minutes
           </button>
         ) : null}
-        {toast ? <div className="card px-3 py-2 ts-body text-pass">{toast}</div> : null}
+        <p className="ts-small text-muted">Recorded in the audit log with your name and time.</p>
+        {toast ? <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-ink text-white px-4 py-2.5 ts-body shadow-lg">{toast}</div> : null}
         <CommentBox proposalId={proposal.id} onSent={refresh} />
       </div>
     );
@@ -124,35 +167,38 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
         <button className="btn-primary" onClick={() => setShowApprove(true)}>
           Approve
         </button>
-        <button
-          className="btn-secondary"
-          onClick={async () => {
-            await decideProposal(proposal.id, "change", { transferQty, demandQty, note, checked: true });
-            flash("Saved with your changes");
-            await refresh();
-          }}
-        >
-          Change and approve
-        </button>
-        <button className="text-fail ts-body text-left" onClick={() => setShowReject(true)}>
-          Reject
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            className="btn-secondary"
+            onClick={async () => {
+              await decideProposal(proposal.id, "change", { transferQty, demandQty, note, checked: true });
+              flash("Saved with your changes");
+              await refresh();
+            }}
+          >
+            Change and approve
+          </button>
+          <button className="text-fail ts-body" onClick={() => setShowReject(true)}>
+            Reject
+          </button>
+        </div>
       </div>
       <p className="ts-small text-muted">
         Approval is recorded here. In phase 1 you raise the demand in iMMS yourself.
       </p>
 
-      {toast ? <div className="card px-3 py-2 ts-body text-pass">{toast}</div> : null}
+      {toast ? <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-ink text-white px-4 py-2.5 ts-body shadow-lg">{toast}</div> : null}
 
       {showApprove ? (
         <ConfirmDialog
-          title="Approve this proposal?"
+          title={`Approve proposal PR-${String(proposal.id).padStart(4, "0")}?`}
           figures={[
-            { label: "Transfer quantity", value: transferQty.toLocaleString("en-IN") },
-            { label: "Demand quantity", value: demandQty.toLocaleString("en-IN") },
-            { label: "Depot", value: proposal.depot_code },
+            { label: "Transfer", value: transferQty.toLocaleString("en-IN") },
+            { label: "Demand", value: demandQty.toLocaleString("en-IN") },
+            { label: "Cost now", value: formatMoneyIndian(proposal.options.find((o) => o.recommended)?.cost_now ?? proposal.options[0]?.cost_now ?? 0) },
           ]}
           confirmLabel="Approve"
+          checkboxLabel={`I have checked stock at ${depotName(proposal.depot_code)}`}
           onClose={() => setShowApprove(false)}
           onConfirm={async () => {
             await decideProposal(proposal.id, "approve", { transferQty, demandQty, note, checked: true });
@@ -165,7 +211,8 @@ export function DecisionPanel({ proposal, withinUndoWindow }: { proposal: Propos
 
       {showReject ? (
         <ReasonDialog
-          title="Reject this proposal"
+          title={`Reject proposal PR-${String(proposal.id).padStart(4, "0")}`}
+          confirmLabel="Reject proposal"
           onClose={() => setShowReject(false)}
           onConfirm={async (reason, rejectNote) => {
             await decideProposal(proposal.id, "reject", { rejectReason: reason, note: rejectNote, checked: true });

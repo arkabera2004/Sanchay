@@ -26,6 +26,7 @@ import {
   faChartColumn,
   faHourglassHalf,
   faCalendarDays,
+  faArrowUp,
 } from "@fortawesome/free-solid-svg-icons";
 
 /**
@@ -57,6 +58,7 @@ export const ICONS = {
   "chevron-down": faChevronDown,
   "chevron-right": faChevronRight,
   undo: faArrowRotateLeft,
+  send: faArrowUp,
   "agent-data-intake": faBoxArchive,
   "agent-demand-profiler": faChartColumn,
   "agent-forecaster": faChartLine,

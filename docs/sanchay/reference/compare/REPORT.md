@@ -38,7 +38,7 @@ Remaining known gaps (not this phase, logged in REQUIREMENTS.md):
 | Element | Ref | Ours (before) | Fix |
 |---|---|---|---|
 | Depot column | "Wagon depot A" | "WD-A" | `90aedd9` - `depotName()` |
-| AAC columns | Plain numbers (no currency prefix) | "Rs 986" etc | Not changed - `formatMoney()` was a deliberate earlier-session choice (AAC is a rupee value in Indian Railways stores terminology); ref's mockup likely omits the prefix for brevity. Logged as reviewed, not a bug. |
+| AAC columns | Plain numbers (no currency prefix) | "Rs 986" etc | Re-checked against ref/03 and ref/04 directly - AAC (annual average consumption, a quantity, not a rupee figure) never carries "Rs" anywhere in the mockups, and the proposed-AAC cell's own `±%`/"New" suffix was also silently dropped. Fixed in Stage 09 P9 (`formatQtyIndian`); the earlier "deliberate choice" note above was wrong. |
 
 ## 06 - Depots
 
@@ -61,7 +61,10 @@ Remaining known gaps (not this phase, logged in REQUIREMENTS.md):
 |---|---|---|---|
 | Depot in "Largest misses" | "Wagon depot G" | "WD-G" | `90aedd9` - `depotName()` (already in file by the time this screen was screenshotted) |
 | Accuracy % (86% vs our 77%), largest-miss magnitudes (ref's worst is -40%, ours include +9301%) | - | - | Not a UI issue - this is the model-quality gap Phase P7 exists to reconcile; not touched in P4 |
-| "Last 12 weeks" control | Dropdown | Plain text | Deferred to Phase P8 (custom Select) |
+| "Last 12 weeks" control | Dropdown | Plain text | Already fixed by the time this pass re-checked it - real custom select, working |
+| Chart axis labels | Y (%) and X (W1...W12) ticks | None - chart was two bare polylines | Fixed in Stage 09 P9 |
+| "By demand pattern" Difference column | "+N" / "-N", green/red by sign | Always a hardcoded green "+N" - for Steady (0 diff) this rendered the literal string "+-0" | Fixed in Stage 09 P9 |
+| Lumpy row's Sanchay/AAC accuracy | A 0-100% figure | "-31%" / "-41%" - negative "accuracy" is nonsensical | Not fixed - real backend computation issue (the accuracy formula goes negative for near-zero actuals under Croston/TSB), same class of problem as the +9301% largest-miss figures above; Phase P7's territory, not a P9 UI bug |
 
 ## Proposals list
 
@@ -109,8 +112,12 @@ so P7 has a second data point beyond the hero PR-0412.
 | Element | Ref | Ours | Fix |
 |---|---|---|---|
 | Tab bar (Forecast/Stock policy/History/Sources) | present | missing entirely | Fixed - see P5.6 commit, full tabs with real data (Stock policy fields, GET /audit history, source attribution list) |
-| Chart legend ("Actual"/"Forecast"/"Likely range"/"AAC on record") | present above chart | not shown (chart itself still renders actual/forecast/band) | Logged as missing, not fixed this pass - cosmetic legend only, chart semantics are correct |
+| Chart legend ("Issues"/"Forecast"/"Likely range"/"AAC on record, N a month") | present above chart | legend existed but said "Actual" (ref says "Issues") and dropped the AAC figure | Fixed in Stage 09 P9 |
 | Open order | "4,000 - 18 Dec" short date | now matches after date-format fix | Fixed in 5247ae1 |
+| Top-bar breadcrumb | "Items / <description> / <depot>" | just "Items" | Fixed in Stage 09 P9 - `AppShell` gained an optional `breadcrumb` override |
+| Title-row chips | Criticality, pattern, confidence | `tags` field (duplicating the confidence chip) + pattern + confidence, criticality missing | Fixed in Stage 09 P9 |
+| "Mark as reviewed" | Header, beside "Ask Bodham about this item" | Inside the low-confidence banner | Fixed in Stage 09 P9 |
+| Sidebar nav counts | Real counts on every page | Only present on Home - every other page (incl. this one) passed no `counts` to `AppShell` | Fixed in Stage 09 P9 - `AppShell` now fetches them itself |
 
 ## 09-policy
 
@@ -129,3 +136,65 @@ so P7 has a second data point beyond the hero PR-0412.
 ## audit-log
 
 No structural differences found against the shell/table conventions used elsewhere (ref/ has no dedicated Audit log mockup - reuses shell + table pattern per the brief). Screenshot taken before any audit-generating actions in that session; revisit with populated rows during P9 end-to-end pass.
+
+## S01 - First use (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Entire screen | Dedicated "Set up Sanchay" onboarding view: illustration card, 3 numbered step cards, CRIS requirements note | Home rendered the normal zeroed-out "Monday brief" dashboard - the dedicated onboarding screen didn't exist at all | Built `FirstUse()` in `Home.tsx`, triggered when `items_checked === 0 && depots_checked === 0` (commit `b701c1b`) |
+| Illustration icon | Paper's original colourful crate/shelf art | Font Awesome `faBoxArchive`, tinted orange | Not fixed - known limit, Paper MCP unreachable (logged earlier in DECISIONS.md) |
+| Sidebar "Data is current" card | "No data yet / Last extract Never" | Still shows real current snapshot data ("Data is current" / real date) | Not fixed - `getSnapshot`'s state-fixture set only includes `s05`, and the `s01` fixture has no `snapshot`-endpoint override to key off; fixing honestly needs a new backend fixture, logged as a real but minor gap |
+
+Everything else (title, subtitle, card copy, button order/labels, 3-step cards' numbers/badges/body text/status, CRIS note) matches.
+
+## S02 - Items loading (Stage 09 P9 visual-completeness pass)
+
+Not a `?state=` fixture - it's Next.js's route-level Suspense fallback
+(`app/items/loading.tsx`), shown only for the instant real data is
+loading, not capturable as a stable URL screenshot. Verified by
+reading the source directly against ref/S02: title "Items", spinner +
+"Reading 2,840 item and depot pairs", 4 filter-bar skeleton pills
+(180/90/90/100px), 8-row table skeleton with per-column skeleton bars
+- matches exactly. No fix needed.
+
+## S03 - Exceptions all clear (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Entire screen | Rich all-clear card: checkmark circle, "All 2,840 items have enough cover", subtext, "See items closest to reorder"/"Past exceptions" buttons, "Checked today HH:MM" chip, a real "Closest to reorder point" list of 3 items | A single plain `Banner` with generic text | Built the full layout in `Exceptions.tsx`; backend `GET /sanchay/exceptions` gained `items_checked`, `checked_at` (from the matching run's `ended_at`) and `closest_to_reorder` (top-3 non-exception pairs by days_of_cover, with a real `days_until_reorder = (on_hand - reorder_point) / daily_rate` calculation) so none of it is a hardcoded figure |
+
+Matches ref exactly: headline, subtext, button labels/order, "Checked today HH:MM" chip, and all 3 closest-to-reorder rows (days/name/depot/reorder-in-N-days/Open item link).
+
+## S04 - Items no results (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Empty-state icon | Search icon in a tinted circle | None | Added |
+| Headline | Names the actual search term and depot ("No item matches PL 9914 0032 at Wagon depot A") | Generic "No item matches these filters" regardless of what was searched | Personalized using `query.q`/`query.depot`, falls back to the generic line when no search term is set |
+| Actions | "Search all depots" / "Clear filters" / "Ask to add this item" | None | Added - "Search all depots" drops only the depot filter (keeps the search term), "Clear filters" resets everything, "Ask to add this item" links to Data sources (no real "request a new item" workflow exists to wire it to, logged as an honest scope boundary rather than a fake action) |
+
+Verified with the exact ref filters (`q=PL 9914 0032`, `depot=WD-A`, `pattern=Lumpy`) - now matches closely.
+
+## S05 - Home stale (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Stale banner actions | "Retry extract" + "See details" | No actions | Fixed - `ExtractNowButton` + link to `/sources` |
+| Stat card captions | "as of <weekday>" appended while stale | No "as of" caption | Fixed |
+| Banner source name | "The iMMS extract failed" | "The imms extract failed" (raw lowercase key) | Fixed - `get_snapshot()` now uses `SOURCE_METADATA`'s display name |
+
+## S06 - Item, low confidence (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| "Why confidence is low" card | 3 real bullets (issue count, lot-size spread, season link) | Missing - `confidence_reasons` didn't exist on the API | Fixed - new computed field on `ItemDetailOut` |
+| Everything else (title, chips, banner, chart, Cover/AAC cards) | - | Matched once the shared header/AAC/sidebar-count fixes above landed | - |
+
+## S07 - Item, new item (Stage 09 P9 visual-completeness pass)
+
+| Element | Ref | Ours (before) | Fix |
+|---|---|---|---|
+| Violet banner body | Specific analog detail only ("Air brake hose, older pattern (PL ...)...") | Repeated the title's "No issue history yet - the forecast is borrowed from..." prefix verbatim, in both title and body | Fixed at the source (`get_item_detail`'s `similar_item.reason` + the `s07.json` fixture) - affects every analog-sourced item, not just this fixture |
+| Chart x-axis labels, "Today" marker, "This item" dot | Present | Chart renders only the similar-item/forecast lines with no axis ticks, time marker, or current-item dot, because this item's own `history` is genuinely empty (it's new) | Not fixed this pass - needs a `ForecastChart` change to handle an empty primary series, logged for a follow-up pass |
+| "Why this similar item" rows | Per-factor horizontal bar + percentage (90%/85%/70%) | Match/Different chips | Not changed - no per-factor percentage exists in the data (only the overall 82% match), so a prior session used chips instead of inventing numbers; kept that call |
+| "Pick another similar item" button | Present in header | Missing | Not implemented - no backend support for switching analogs; logged as a deferred feature, not stubbed |

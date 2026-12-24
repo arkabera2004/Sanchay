@@ -87,12 +87,23 @@ class ExceptionsSummary(BaseModel):
     low_confidence: int
 
 
+class ClosestToReorderRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    days_of_cover: float
+    days_until_reorder: float
+
+
 class ExceptionsOut(BaseModel):
     total: int
     summary: ExceptionsSummary
     page: int
     page_size: int
     rows: list[ExceptionRow]
+    items_checked: int = 0
+    checked_at: str | None = None
+    closest_to_reorder: list[ClosestToReorderRow] = []
 
 
 class ItemRow(BaseModel):
@@ -144,6 +155,7 @@ class ItemDetailOut(BaseModel):
     criticality: str
     pattern: str
     confidence_band: str
+    confidence_reasons: list[str] = []
     tags: list[str]
     aac_on_record_monthly: float | None
     history: list[SeriesPoint]

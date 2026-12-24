@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { depotName, formatMoneyIndian } from "@/lib/format";
+import { depotName, formatQtyIndian } from "@/lib/format";
 import type { ItemsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { CoverBar } from "@/components/ui/CoverBar";
 import { ItemsFilterBar } from "@/components/sanchay/ItemsFilterBar";
 import { TableKeyNav } from "@/components/ui/TableKeyNav";
+import { AppIcon } from "@/components/ui/icons";
 
 function confidenceTone(band: string): "pass" | "amber" | "fail" {
   if (band === "High") return "pass";
@@ -30,8 +31,26 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
 
       {data.total === 0 ? (
         <div className="card p-10 flex flex-col items-center gap-2 text-center">
-          <p className="font-semibold">No item matches these filters</p>
+          <span className="w-12 h-12 rounded-full bg-surface-2 flex items-center justify-center mb-1">
+            <AppIcon name="search" className="w-5 h-5 text-muted" />
+          </span>
+          <p className="font-semibold">
+            {query.q ? `No item matches ${query.q}${query.depot ? ` at ${depotName(query.depot)}` : ""}` : "No item matches these filters"}
+          </p>
           <p className="text-muted ts-body">The PL number may be held at another depot, or isn&apos;t in the item families brought in yet.</p>
+          <div className="flex gap-2 mt-2">
+            {query.depot ? (
+              <Link href={hrefForPage({ ...query, depot: undefined }, 1)} className="btn-secondary">
+                Search all depots
+              </Link>
+            ) : null}
+            <Link href="/items" className="btn-secondary">
+              Clear filters
+            </Link>
+            <Link href="/sources" className="text-action ts-body font-medium flex items-center px-2">
+              Ask to add this item
+            </Link>
+          </div>
         </div>
       ) : (
         <>
@@ -40,12 +59,13 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
         <table className="w-full ts-body">
           <thead>
             <tr className="bg-surface ts-table-header text-muted text-left">
-              <th className="px-4 h-9 font-semibold">Item</th>
+              <th className="px-4 h-9 font-semibold">Item and PL number</th>
               <th className="px-4 h-9 font-semibold">Depot</th>
               <th className="px-4 h-9 font-semibold">Pattern</th>
-              <th className="px-4 h-9 font-semibold">12 months</th>
+              <th className="px-4 h-9 font-semibold text-right">Forecast a month</th>
               <th className="px-4 h-9 font-semibold text-right">AAC on record</th>
               <th className="px-4 h-9 font-semibold text-right">Proposed AAC</th>
+              <th className="px-4 h-9 font-semibold text-right">Safety stock</th>
               <th className="px-4 h-9 font-semibold">Cover</th>
               <th className="px-4 h-9 font-semibold">Confidence</th>
             </tr>
@@ -67,23 +87,32 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                 <td className="px-4 py-2.5">
                   <Chip>{row.pattern}</Chip>
                 </td>
-                <td className="px-4 py-2.5">
-                  <Sparkline values={row.sparkline} />
-                </td>
-                <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatMoneyIndian(row.aac_on_record) : "Not set"}</td>
                 <td className="px-4 py-2.5 text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    <Sparkline values={row.sparkline} />
+                    {formatQtyIndian(row.forecast_next_month)}
+                  </div>
+                </td>
+                <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatQtyIndian(row.aac_on_record) : "n/a"}</td>
+                <td className="px-4 py-2.5 text-right">
+                  {formatQtyIndian(row.proposed_aac)}{" "}
                   <span
                     className={
-                      row.aac_change_pct && row.aac_change_pct > 0.1
-                        ? "text-fail"
-                        : row.aac_change_pct && row.aac_change_pct < -0.1
-                          ? "text-pass"
-                          : "text-ink"
+                      row.aac_on_record == null
+                        ? "text-pass"
+                        : row.aac_change_pct != null && Math.abs(row.aac_change_pct) >= 0.1
+                          ? "text-amber"
+                          : "text-muted"
                     }
                   >
-                    {formatMoneyIndian(row.proposed_aac)}
+                    {row.aac_on_record == null
+                      ? "New"
+                      : row.aac_change_pct != null
+                        ? `${row.aac_change_pct > 0 ? "+" : ""}${(row.aac_change_pct * 100).toFixed(0)}%`
+                        : null}
                   </span>
                 </td>
+                <td className="px-4 py-2.5 text-right">{row.safety_stock.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</td>
                 <td className="px-4 py-2.5">
                   <CoverBar days={row.days_of_cover} />
                 </td>
@@ -98,7 +127,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
 
       <div className="flex items-center justify-between ts-small text-muted">
         <span>
-          Showing page {data.page} of {totalPages}
+          {(data.page - 1) * data.page_size + 1} to {Math.min(data.page * data.page_size, data.total)} of {data.total.toLocaleString("en-IN")}
         </span>
         <div className="flex gap-2">
           {query.page > 1 ? (

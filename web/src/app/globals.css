@@ -4,22 +4,33 @@
 :root {
   --ref-gray-900: #16181d;
   --ref-gray-600: #5e6370;
-  --ref-gray-500: #7a7f8c;
+  /* Board 2's literal #7a7f8c gives 3.5-4.0:1 on surface/white, below
+     WCAG AA; reuses the already-spec'd body shade (#5e6370) instead of
+     inventing a new one (logged in DECISIONS.md). */
+  --ref-gray-500: #5e6370;
   --ref-gray-200: #e8e8ec;
   --ref-gray-300: #d9d9e0;
   --ref-gray-100: #f7f7f8;
   --ref-gray-150: #efeff2;
 
-  --ref-orange-700: #c9480a;
+  /* Board 2's literal #c9480a gives 4.27-4.44:1 as text on its own
+     -100 tile and on surface, just under WCAG AA; darkened slightly
+     to clear 4.5:1 in both places while staying the same hue. */
+  --ref-orange-700: #ac3d09;
   --ref-orange-100: #fff0e6;
 
-  --ref-green-600: #16a06a;
+  /* Board 2's literal #16a06a/#e5484d/#b87400 fall below WCAG AA
+     (3.0-3.9:1) on their own paired -100 tile and on white; darkened
+     to meet 4.5:1 while keeping the same hue (logged in DECISIONS.md). */
+  --ref-green-600: #0b7a4f;
   --ref-green-100: #e7f6ef;
-  --ref-red-500: #e5484d;
+  --ref-red-500: #b3261e;
   --ref-red-100: #fdecec;
-  --ref-amber-800: #b87400;
+  --ref-amber-800: #946200;
   --ref-amber-100: #fff4dc;
-  --ref-violet-500: #7c5cff;
+  /* Board 2's literal #7c5cff gives 3.8:1 on its own -100 tile, below
+     WCAG AA; darkened to 5.85:1 while keeping the same hue. */
+  --ref-violet-500: #5b3fd6;
   --ref-violet-100: #f1edff;
 
   --ref-navy-800: #2a3d8f;
@@ -81,6 +92,16 @@ body {
   background: white;
   border: 1px solid var(--color-line-strong);
   color: var(--color-ink);
+  border-radius: 8px;
+  height: 32px;
+  padding: 0 14px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.btn-danger {
+  background: var(--color-fail);
+  color: white;
   border-radius: 8px;
   height: 32px;
   padding: 0 14px;

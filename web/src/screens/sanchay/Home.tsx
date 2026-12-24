@@ -4,6 +4,85 @@ import type { HomeOut, SnapshotOut } from "@/lib/api";
 import { StatCard } from "@/components/ui/StatCard";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
+import { AppIcon } from "@/components/ui/icons";
+import { ExtractNowButton } from "@/components/sanchay/ExtractNowButton";
+
+const SETUP_STEPS = [
+  {
+    n: 1,
+    title: "Connect sources",
+    badge: "Start here",
+    body: "iMMS for stock, AAC and issues. UDM for issues at the depot counter. IREPS for orders and delivery dates.",
+    status: "0 of 3 connected",
+  },
+  {
+    n: 2,
+    title: "Pick items and depots",
+    body: "Start with one item family at a few depots. More can be added any week.",
+    status: "Needs step 1",
+  },
+  {
+    n: 3,
+    title: "Run the first forecast",
+    body: "About an hour for three years of history. The brief is ready when it ends.",
+    status: "Needs step 2",
+  },
+];
+
+function FirstUse() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="ts-title">Set up Sanchay</h1>
+        <p className="text-body mt-1">Nothing is connected yet. Three steps bring in the first forecast.</p>
+      </div>
+
+      <div className="card p-5 flex items-center gap-5">
+        <span className="w-16 h-16 shrink-0 rounded-xl bg-action-bg flex items-center justify-center">
+          <AppIcon name="source-imms" className="w-7 h-7 text-action" />
+        </span>
+        <div className="flex-1">
+          <h2 className="ts-section font-semibold">Connect the stores systems to begin</h2>
+          <p className="text-body mt-1">
+            Sanchay reads nightly extracts from iMMS, UDM and IREPS. It never touches the live tables and writes
+            nothing back in phase 1.
+          </p>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          <Link href="/sources" className="btn-primary">
+            Connect a source
+          </Link>
+          <Link href="/sources" className="btn-secondary">
+            Read the setup note
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        {SETUP_STEPS.map((step) => (
+          <div key={step.n} className={`card p-4 flex flex-col gap-2 ${step.n === 1 ? "border-action" : ""}`}>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 font-semibold">
+                <span className="w-5 h-5 rounded-full bg-action text-white flex items-center justify-center ts-small">
+                  {step.n}
+                </span>
+                {step.title}
+              </span>
+              {step.badge ? <Chip tone="amber">{step.badge}</Chip> : null}
+            </div>
+            <p className="text-body ts-small">{step.body}</p>
+            <span className="ts-small text-muted">{step.status}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="card p-4">
+        <span className="font-semibold">What is needed from CRIS</span>{" "}
+        <span className="text-body">A read only view or a nightly file for each system, and three years of issue history for the items chosen.</span>
+      </div>
+    </div>
+  );
+}
 
 function daysTone(days: number): "fail" | "amber" | undefined {
   if (days < 30) return "fail";
@@ -17,13 +96,28 @@ function primaryTag(tags: string[]): string | undefined {
 }
 
 export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut }) {
+  if (data.items_checked === 0 && data.depots_checked === 0) return <FirstUse />;
+
   const weekOf = data.week_of ? new Date(data.week_of).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
   const staleSource = snapshot.sources.find((s) => s.stale);
+  const asOf = staleSource && snapshot.as_of ? `as of ${new Date(snapshot.as_of).toLocaleDateString("en-GB", { weekday: "long" })}` : null;
+  const withAsOf = (subtext: string | undefined) => (asOf ? [subtext, asOf].filter(Boolean).join(" · ") : subtext);
 
   return (
     <div className="flex flex-col gap-6">
       {staleSource ? (
-        <Banner tone="amber" title={`The ${staleSource.name} extract failed`}>
+        <Banner
+          tone="amber"
+          title={`The ${staleSource.name} extract failed`}
+          actions={
+            <>
+              <ExtractNowButton />
+              <Link href="/sources" className="text-action ts-body font-medium flex items-center px-2">
+                See details
+              </Link>
+            </>
+          }
+        >
           Everything below is from the last successful extract. Figures may be out of date until it&apos;s retried.
         </Banner>
       ) : null}
@@ -47,23 +141,23 @@ export function Home({ data, snapshot }: { data: HomeOut; snapshot: SnapshotOut 
         <StatCard
           label="Items at risk"
           value={String(data.items_at_risk)}
-          subtext={data.under_30_days_count > 0 ? `${data.under_30_days_count} under 30 days` : undefined}
+          subtext={withAsOf(data.under_30_days_count > 0 ? `${data.under_30_days_count} under 30 days` : undefined)}
           tone={data.items_at_risk > 0 ? "fail" : "pass"}
         />
         <StatCard
           label="Median days of cover"
           value={data.median_days_of_cover.toFixed(0)}
-          subtext={`Safety items: ${data.median_days_of_cover_safety.toFixed(0)}`}
+          subtext={withAsOf(`Safety items: ${data.median_days_of_cover_safety.toFixed(0)}`)}
         />
         <StatCard
           label="Proposals waiting"
           value={String(data.proposals_waiting)}
-          subtext={`${data.proposals_waiting_demands} demands, ${data.proposals_waiting_transfers} transfers`}
+          subtext={withAsOf(`${data.proposals_waiting_demands} demands, ${data.proposals_waiting_transfers} transfers`)}
         />
         <StatCard
           label="Forecast accuracy, 12 weeks"
           value={`${data.sanchay_accuracy_pct_12w.toFixed(0)}%`}
-          subtext={`AAC method on the same items: ${data.aac_accuracy_pct_12w.toFixed(0)}%`}
+          subtext={withAsOf(`AAC method on the same items: ${data.aac_accuracy_pct_12w.toFixed(0)}%`)}
         />
       </div>
 

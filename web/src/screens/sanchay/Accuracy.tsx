@@ -4,6 +4,7 @@ import type { AccuracyOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { StatCard } from "@/components/ui/StatCard";
 import { AccuracyBar } from "@/components/ui/AccuracyBar";
+import { WeeksFilter } from "@/components/sanchay/WeeksFilter";
 
 const WIDTH = 760;
 const HEIGHT = 200;
@@ -19,19 +20,32 @@ const MODEL_BY_PATTERN: Record<string, string> = {
 function AccuracySeriesChart({ series }: { series: AccuracyOut["series"] }) {
   if (series.length === 0) return null;
   const values = series.flatMap((p) => [p.sanchay_accuracy_pct, p.aac_accuracy_pct]);
-  const min = Math.min(...values) - 5;
-  const max = Math.max(...values) + 5;
-  const xFor = (i: number) => PAD + (i / Math.max(series.length - 1, 1)) * (WIDTH - PAD * 2);
+  const min = Math.floor((Math.min(...values) - 5) / 10) * 10;
+  const max = Math.ceil((Math.max(...values) + 5) / 10) * 10;
+  const xFor = (i: number) => PAD + 24 + (i / Math.max(series.length - 1, 1)) * (WIDTH - PAD * 2 - 24);
   const yFor = (v: number) => HEIGHT - PAD - ((v - min) / (max - min)) * (HEIGHT - PAD * 2);
 
   const sanchayPts = series.map((p, i) => `${xFor(i)},${yFor(p.sanchay_accuracy_pct)}`).join(" ");
   const aacPts = series.map((p, i) => `${xFor(i)},${yFor(p.aac_accuracy_pct)}`).join(" ");
 
+  const yTicks = [min, min + (max - min) / 2, max];
+  const xTickIndices = [...new Set([0, Math.round((series.length - 1) / 3), Math.round(((series.length - 1) * 2) / 3), series.length - 1])];
+
   return (
-    <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+    <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT + 20}`}>
+      {yTicks.map((v) => (
+        <text key={v} x={PAD + 20} y={yFor(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">
+          {v.toFixed(0)}%
+        </text>
+      ))}
       <polyline points={sanchayPts} fill="none" stroke="var(--color-action)" strokeWidth={2} />
       <polyline points={aacPts} fill="none" stroke="var(--color-muted)" strokeWidth={2} />
-      <line x1={PAD} x2={WIDTH - PAD} y1={HEIGHT - PAD} y2={HEIGHT - PAD} stroke="var(--color-line)" />
+      <line x1={PAD + 24} x2={WIDTH - PAD} y1={HEIGHT - PAD} y2={HEIGHT - PAD} stroke="var(--color-line)" />
+      {xTickIndices.map((i) => (
+        <text key={i} x={xFor(i)} y={HEIGHT - PAD + 16} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
+          W{i + 1}
+        </text>
+      ))}
     </svg>
   );
 }
@@ -44,7 +58,7 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
           <h1 className="ts-title">Forecast accuracy</h1>
           <p className="text-body mt-1">How close the forecasts were to real issues, measured against the AAC method on the same items.</p>
         </div>
-        <span className="ts-body text-muted">Last {data.weeks} weeks</span>
+        <WeeksFilter weeks={data.weeks} />
       </div>
 
       <div className="grid grid-cols-4 gap-4">
@@ -85,7 +99,7 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
                 <div>
                   <div className="font-medium">{m.description}</div>
                   <div className="text-muted ts-small">
-                    {depotName(m.depot_code)} - Forecast {m.forecast.toFixed(0)}, actual {m.actual.toFixed(0)}
+                    {depotName(m.depot_code)} · Forecast {m.forecast.toFixed(0)}, actual {m.actual.toFixed(0)}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -130,8 +144,22 @@ export function Accuracy({ data }: { data: AccuracyOut }) {
                   </div>
                 </td>
                 <td className="py-2.5 px-2 text-right">{p.pattern === "New" ? "No AAC yet" : `${p.aac_accuracy_pct.toFixed(0)}%`}</td>
-                <td className="py-2.5 px-2 text-right text-pass">
-                  {p.pattern === "New" ? "Nothing to compare" : `+${(p.accuracy_pct - p.aac_accuracy_pct).toFixed(0)}`}
+                <td
+                  className={`py-2.5 px-2 text-right ${
+                    p.pattern === "New"
+                      ? "text-muted"
+                      : Math.round(p.accuracy_pct - p.aac_accuracy_pct) > 0
+                        ? "text-pass"
+                        : Math.round(p.accuracy_pct - p.aac_accuracy_pct) < 0
+                          ? "text-fail"
+                          : "text-muted"
+                  }`}
+                >
+                  {p.pattern === "New"
+                    ? "Nothing to compare"
+                    : Math.round(p.accuracy_pct - p.aac_accuracy_pct) === 0
+                      ? "+0"
+                      : `${Math.round(p.accuracy_pct - p.aac_accuracy_pct) > 0 ? "+" : "-"}${Math.abs(Math.round(p.accuracy_pct - p.aac_accuracy_pct))}`}
                 </td>
               </tr>
             ))}

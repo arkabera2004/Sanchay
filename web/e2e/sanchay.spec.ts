@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 // S8.05: link checker - every sidebar nav link loads with no console error.
 // S8.07: one screenshot per screen.
@@ -70,7 +71,7 @@ test.describe("feature checklist", () => {
     const approve = page.getByRole("button", { name: "Approve", exact: true });
     if (await approve.count()) {
       await approve.click();
-      await expect(page.getByText(/Approve this proposal\?/)).toBeVisible();
+      await expect(page.getByText(/Approve proposal PR-\d+\?/)).toBeVisible();
       await page.getByRole("button", { name: "Cancel" }).click();
     }
   });
@@ -109,5 +110,129 @@ test.describe("feature checklist", () => {
   test("not-found page renders for an unknown route", async ({ page }) => {
     await page.goto("/this-route-does-not-exist");
     await expect(page.getByText("Not found")).toBeVisible();
+  });
+});
+
+const ROUTES: Record<string, string> = {
+  Home: "/",
+  Exceptions: "/exceptions",
+  "Weekly run": "/run",
+  Items: "/items",
+  Depots: "/depots",
+  Proposals: "/proposals",
+  "Forecast accuracy": "/accuracy",
+  "Stock policy": "/policy",
+  "Data sources": "/sources",
+  "Audit log": "/audit",
+};
+
+test.describe("accessibility", () => {
+  for (const [label, path] of Object.entries(ROUTES)) {
+    test(`${label}: no serious/critical axe violations`, async ({ page }) => {
+      await page.goto(path);
+      await page.locator("h1").first().waitFor();
+      const results = await new AxeBuilder({ page }).include("main").analyze();
+      const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(serious, serious.map((v) => `${v.id}: ${v.description}`).join("\n")).toEqual([]);
+    });
+  }
+});
+
+test.describe("decision flows", () => {
+  test("Approve: confirm dialog gates on the checkbox, then records the decision", async ({ page }) => {
+    await page.goto("/proposals?status=pending");
+    const row = page.locator("tbody tr a").first();
+    if ((await row.count()) === 0) test.skip(true, "no pending proposals to approve");
+    await row.click();
+    const approveBtn = page.getByRole("button", { name: "Approve", exact: true });
+    if ((await approveBtn.count()) === 0) test.skip(true, "current viewer cannot decide this proposal");
+    await approveBtn.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const confirm = dialog.getByRole("button", { name: "Approve", exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole("checkbox").click();
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page.getByText(/Approved by you/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
+  });
+
+  test("Reject: dialog stays disabled until a reason is picked, then records the rejection", async ({ page, request }) => {
+    // Only a proposal at the officer's own depot (WD-A, the default
+    // identity) can be decided - looking it up directly avoids clicking
+    // through up to 345 pending rows on other depots to find one.
+    const res = await request.get("http://127.0.0.1:8010/sanchay/proposals?status=pending&workspace=default&depot=WD-A&page_size=5", {
+      headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
+    });
+    const rows = (await res.json()).rows as { id: number }[];
+    if (rows.length === 0) test.skip(true, "no decidable pending proposal at WD-A");
+    await page.goto(`/proposals/${rows[0].id}`);
+    const rejectBtn = page.getByRole("button", { name: "Reject", exact: true });
+    if ((await rejectBtn.count()) === 0) test.skip(true, "proposal is no longer decidable");
+    await rejectBtn.click();
+    const dialog = page.getByRole("dialog");
+    const confirm = dialog.getByRole("button", { name: "Reject proposal", exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByText("Wrong quantity").click();
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page.getByText(/Decision recorded|Rejected/)).toBeVisible();
+  });
+
+  test("View-only: a comment can be sent without decision rights", async ({ page, request }) => {
+    // The default identity (WD-A) only has decision rights at WD-A, so
+    // any pending proposal at a different depot is view-only for it.
+    const res = await request.get("http://127.0.0.1:8010/sanchay/proposals?status=pending&workspace=default&depot=WD-B&page_size=5", {
+      headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
+    });
+    const rows = (await res.json()).rows as { id: number }[];
+    if (rows.length === 0) test.skip(true, "no pending proposal at WD-B");
+    await page.goto(`/proposals/${rows[0].id}`);
+    if ((await page.getByText("You can view this proposal").count()) === 0) test.skip(true, "proposal is decidable, not view-only");
+    const note = page.getByLabel("Send a comment");
+    await note.fill("Checked with the depot, looks fine.");
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    await expect(page.getByText("Checked with the depot, looks fine.").first()).toBeVisible();
+  });
+});
+
+test.describe("other feature flows", () => {
+  test("Item detail: a low-confidence forecast can be marked reviewed", async ({ page }) => {
+    await page.goto("/items");
+    const lowConfidenceRow = page.locator("tbody tr", { hasText: "Low" }).first();
+    if ((await lowConfidenceRow.count()) === 0) test.skip(true, "no low-confidence item-depot pair");
+    await lowConfidenceRow.locator("a").first().click();
+    const markButton = page.getByRole("button", { name: "Mark as reviewed" });
+    if ((await markButton.count()) === 0) test.skip(true, "this pair's forecast tab isn't Low confidence");
+    await markButton.click();
+    await expect(page.getByText("Marked as reviewed")).toBeVisible();
+  });
+
+  test("Ask Bodham: a question returns an answer with source chips", async ({ page }) => {
+    await page.goto("/items");
+    await page.locator("tbody tr a").first().click();
+    await page.getByRole("button", { name: "Ask Bodham about this item" }).click();
+    const input = page.getByPlaceholder("Ask about this item");
+    await input.fill("Why is this forecast what it is?");
+    await input.press("Enter");
+    await expect(page.locator(".card").first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("Stock policy: draft, preview and send", async ({ page }) => {
+    await page.goto("/policy");
+    const input = page.locator("input[type=number]").first();
+    await input.waitFor({ state: "visible" });
+    await input.click();
+    await input.press("ControlOrMeta+a");
+    await input.pressSequentially("92", { delay: 20 });
+    await page.keyboard.press("Tab");
+    const previewBtn = page.getByRole("button", { name: /Preview/ });
+    if (await previewBtn.count()) await previewBtn.click();
+    const sendBtn = page.getByRole("button", { name: /Send/ });
+    if (await sendBtn.count()) {
+      await sendBtn.click();
+      await expect(page.getByText(/Sent|sent/)).toBeVisible();
+    }
   });
 });

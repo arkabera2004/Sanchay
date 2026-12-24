@@ -399,6 +399,45 @@ unrelated `command-center` error only), `npm run build`, and
 `sanchay/stage-09-p4` -> `sanchay/stage-09-final`, merged. Next: Phase
 P5 (the 13 states).
 
+## Stage 09 P9: UI visual-completeness pass - done (this session)
+
+Re-checked every screen (00-10, Proposals list, Audit log) and every
+state (S01-S13) against `ref/` on branch `sanchay/stage-09-ui`, fixing
+real bugs found along the way rather than just cosmetic drift: sidebar
+nav counts were only ever wired up on Home (every other screen's
+sidebar silently showed blank counts); AAC was wrongly formatted as
+money with a "Rs" prefix sitewide (it's a unit count); Items' table was
+missing its Forecast-a-month and Safety-stock columns entirely; the
+first exception row wasn't tinted/highlighted; depot cards used the
+wrong (red, not amber) tone and an invisible tint; the accuracy-by-week
+chart had no axis labels at all; a demand-pattern diff column could
+render the literal string "+-0"; the Ask Bodham panel dumped raw
+backend field names and 14-decimal floats instead of a "What it means"
+box, had no question bubble, and the input sat at the top instead of
+the bottom; the S09/S11 proposal dialogs never actually opened from
+their `?state=` URLs (and the S11 fixture itself was wrong - a
+post-rejection shape instead of the pending pre-decision one); S10 was
+missing the decision note, the audit-log caption, and showed its toast
+as an inline card instead of ref's fixed bottom-right pill; S12 was
+missing the entire disabled "Decision" card; weekly-run step cards and
+the live log had the same raw-dict-dump bug as Bodham. Logged four real
+gaps rather than faking them (see `CONTRACT-GAPS.md`): Weekly run's
+"Previous runs" table has no per-run exception count; Stock policy's
+review-cadence column isn't a real editable field; the proposal
+Timeline is missing shortage-detected/options-priced timestamps; S12's
+sidebar can't show a different officer's identity. `npx tsc --noEmit`,
+`npx eslint .` (same one pre-existing unrelated `command-center`
+error), `npm run build`, and `npx playwright test` (33 passed, 3
+skipped - data-dependent, pre-existing) all clean. PR
+`sanchay/stage-09-ui` -> `sanchay/stage-09-final`, opened but **not
+merged** - this pass covered every screen/state at least once but
+didn't reach the "zero open rows, re-verified" bar the original task
+spec asked for on every row (09/10/proposals-list/audit-log/S02 got a
+lighter pass than 00-08/S05-S13); merge once reviewed. Next: Phase P7
+(numbers reconciliation - several flagged accuracy/cost-magnitude
+figures), Phase P9 end-to-end, Phase P10 docs, then the final PR to
+`sanchay/integration`.
+
 ## Known scale note
 
 This spec explicitly expects "hundreds or thousands of commits" across 8

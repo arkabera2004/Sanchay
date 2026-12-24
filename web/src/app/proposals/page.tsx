@@ -6,14 +6,18 @@ import { getProposals, type ProposalListRow } from "@/lib/api";
 // decide_proposal() - "pending" | "approve" | "change" | "reject" (never
 // "approved"/"rejected"); "approve" and "change" both read as an approved
 // outcome to the officer, so the "Approved" tab merges both.
-export default async function ProposalsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status } = await searchParams;
+export default async function ProposalsPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
+  const { status, page: pageParam } = await searchParams;
   const tab = status ?? "all";
+  // "approved"/"all" merge multiple real statuses into one virtual
+  // list, so only the single real statuses (pending/rejected) support
+  // real pagination - each gets its own page number from the URL.
+  const page = Number(pageParam ?? "1") || 1;
   const [pending, approve, change, reject] = await Promise.all([
-    getProposals({ status: "pending", page_size: 50 }),
+    getProposals({ status: "pending", page_size: 50, page: tab === "pending" ? page : 1 }),
     getProposals({ status: "approve", page_size: 50 }),
     getProposals({ status: "change", page_size: 50 }),
-    getProposals({ status: "reject", page_size: 50 }),
+    getProposals({ status: "reject", page_size: 50, page: tab === "rejected" ? page : 1 }),
   ]);
 
   const byRows = (rows: ProposalListRow[], total: number) => ({ total, page: 1, page_size: 50, rows });

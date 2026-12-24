@@ -1,20 +1,26 @@
 import { Sidebar } from "./Sidebar";
 import { Breadcrumb } from "./Breadcrumb";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
-import { getSnapshot } from "@/lib/api";
+import { getSnapshot, getHome } from "@/lib/api";
 import { AppIcon } from "@/components/ui/icons";
 import { IconButton } from "@/components/ui/IconButton";
 
 export async function AppShell({
   children,
-  counts,
   title,
+  breadcrumb,
 }: {
   children: React.ReactNode;
-  counts?: Partial<Record<string, number>>;
   title?: string;
+  breadcrumb?: React.ReactNode;
 }) {
-  const snapshot = await getSnapshot();
+  const [snapshot, home] = await Promise.all([getSnapshot(), getHome()]);
+  const counts = {
+    items_at_risk: home.items_at_risk,
+    items_checked: home.items_checked,
+    depots_checked: home.depots_checked,
+    proposals_waiting: home.proposals_waiting,
+  };
   return (
     <div className="flex h-screen w-screen overflow-hidden">
       <Sidebar counts={counts} asOf={snapshot.as_of} />
@@ -24,7 +30,7 @@ export async function AppShell({
           style={{ height: "var(--topbar-height)" }}
         >
           <div className="flex items-center gap-2 ts-body">
-            <Breadcrumb />
+            {breadcrumb ?? <Breadcrumb />}
           </div>
           <div className="flex items-center gap-2">
             <IconButton icon="bell" label="Notifications" />

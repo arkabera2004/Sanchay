@@ -606,3 +606,39 @@ replay (~7 min) to restore real data. Until tests use an isolated data
 dir/tmp path (a P6/P9 candidate improvement), avoid running the
 backend test suite against the same `var/` the dev server is using for
 a live check - or expect to re-run the weekly run afterward.
+
+## Stage 09 P7: re-verified against a fresh clean run - no fudging needed
+
+A fresh `rm -rf var/`, regenerate, and full weekly run (run_id
+`ebbd259f-070d-4742-8de1-8c166f9fa1a8`, paused at `recoupment_planner`
+as expected) reproduces the same numbers S5R/S5S already diagnosed:
+
+- `GET /sanchay/home`: `items_at_risk: 345` on the full 2,840-pair
+  dataset - the same figure and the same real cause already written up
+  in STAGE-06.md (every depot genuinely has *some* surplus at this
+  scale; 14 is the generator's own small self-check subset, not a
+  comparable denominator).
+- Hero proposal (id 4, PL 3010 2217, WD-A): `transfer_qty: 300`,
+  `transfer_from_depot: "WD-G"`, `demand_qty: 0` - matches STAGE-05.md
+  S5R.03's diagnosis exactly (WD-G beats the board-planted WD-D under
+  the real `surplus_at_donor` formula; demand is 0 because the open PO
+  already covers the gap).
+
+No code changed in this entry - this is a re-verification that the
+real-cause explanations already on record still hold on current data,
+per the brief's "never hardcode or fudge" rule for Phase P7.
+
+## Stage 09 P9: e2e runs against `next start`, not the dev server - rebuild before testing
+
+`playwright.config.ts` runs the suite against `npm run start -- --port
+3010` (a production build) with `reuseExistingServer: true`, not the
+`npm run dev` server on :3000 used for manual browsing (comment in the
+config explains why: Turbopack dev crashes mid-suite under load).
+`reuseExistingServer` means Playwright happily reuses an already-
+running :3010 server built *before* your latest edit - so an e2e run
+can silently test stale CSS/JS until you `npm run build` first. This
+cost real time this session chasing "axe violations that don't match
+the current token values" that were actually the previous build.
+Rule going forward: always `npm run build` in `web/` immediately
+before `npx playwright test` whenever `src/` changed since the last
+build.

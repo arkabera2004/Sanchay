@@ -8,13 +8,17 @@ function riskTone(risk: string): "pass" | "amber" | "fail" {
   return "fail";
 }
 
+function sentenceCase(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 export function OptionTiles({ options }: { options: ProposalOptionOut[] }) {
   return (
     <div className="grid grid-cols-3 gap-3">
       {options.map((opt) => (
         <div key={opt.label} className={`card p-4 flex flex-col gap-2 ${opt.recommended ? "border-action border-2" : ""}`}>
           <div className="flex items-center justify-between">
-            <span className="font-semibold ts-body capitalize">{opt.label}</span>
+            <span className="font-semibold ts-body">{sentenceCase(opt.label)}</span>
             {opt.recommended ? <Chip tone="action">Recommended</Chip> : null}
           </div>
           <dl className="flex flex-col gap-1 ts-body">
@@ -35,7 +39,7 @@ export function OptionTiles({ options }: { options: ProposalOptionOut[] }) {
             <div className="flex justify-between items-center">
               <dt className="text-muted">Risk</dt>
               <dd>
-                <Chip tone={riskTone(opt.risk)}>{opt.risk}</Chip>
+                <Chip tone={riskTone(opt.risk)}>{sentenceCase(opt.risk)}</Chip>
               </dd>
             </div>
           </dl>

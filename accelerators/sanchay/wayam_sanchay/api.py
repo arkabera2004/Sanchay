@@ -27,6 +27,7 @@ from wayam_sanchay.schemas import (
     AskOut,
     AskRequest,
     AskSource,
+    ClosestToReorderRow,
     CommentRequest,
     DecideFirstItem,
     DecideRequest,
@@ -242,7 +243,8 @@ def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, sta
         for name, info in status.items():
             last_extract = dt.date.fromisoformat(info["last_extract"])
             age_hours = (as_of_date - last_extract).days * 24
-            sources.append(SourceFreshness(name=name, last_extract=info["last_extract"], rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS))
+            display_name = SOURCE_METADATA.get(name, {}).get("name", name)
+            sources.append(SourceFreshness(name=display_name, last_extract=info["last_extract"], rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS))
 
     return SnapshotOut(as_of=resolved_as_of, sources=sources)
 
@@ -451,6 +453,10 @@ def get_exceptions(
         reasons_by_proposal: dict[int, str] = {}
         for r in conn.execute("SELECT proposal_id, MIN(rowid) AS rid, text FROM sanchay_proposal_reason GROUP BY proposal_id"):
             reasons_by_proposal[r["proposal_id"]] = r["text"]
+        non_exceptions = [dict(r) for r in conn.execute(
+            "SELECT * FROM sanchay_stock_policy WHERE is_exception = 0 ORDER BY days_of_cover ASC LIMIT 3"
+        )]
+        items_checked = conn.execute("SELECT COUNT(*) AS n FROM sanchay_stock_policy").fetchone()["n"]
     finally:
         conn.close()
 
@@ -499,7 +505,27 @@ def get_exceptions(
     rows.sort(key=lambda r: r.days_left)
     total = len(rows)
     start = (page - 1) * page_size
-    return ExceptionsOut(total=total, summary=summary, page=page, page_size=page_size, rows=rows[start:start + page_size])
+
+    checked_at = None
+    for run in list_runs(limit=20):
+        if run["params"].get("data_dir") == data_dir and run.get("ended_at"):
+            checked_at = run["ended_at"]
+            break
+
+    closest_to_reorder: list[ClosestToReorderRow] = []
+    if total == 0:
+        for r in non_exceptions:
+            item = items_by_pl.get(r["pl_number"], {})
+            days_until_reorder = (r["on_hand"] - r["reorder_point"]) / r["daily_rate"] if r["daily_rate"] else r["days_of_cover"]
+            closest_to_reorder.append(ClosestToReorderRow(
+                pl_number=r["pl_number"], description=item.get("description", ""), depot_code=r["depot_code"],
+                days_of_cover=r["days_of_cover"], days_until_reorder=max(0.0, days_until_reorder),
+            ))
+
+    return ExceptionsOut(
+        total=total, summary=summary, page=page, page_size=page_size, rows=rows[start:start + page_size],
+        items_checked=items_checked, checked_at=checked_at, closest_to_reorder=closest_to_reorder,
+    )
 
 
 @router.get("/items")
@@ -692,17 +718,26 @@ def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state
             same_family=analog_item.get("family") == item.get("family"),
             same_vendor_group=analog_item.get("vendor_group") == item.get("vendor_group"),
             reason=(
-                f"No issue history yet - the forecast is borrowed from {analog_item.get('description', '')} "
-                f"(PL {analog_item['pl_number']}) at the same depot. It will switch to this item's own "
-                "history after six months of issues."
+                f"{analog_item.get('description', '')} (PL {analog_item['pl_number']}) at the same depot. "
+                "It will switch to this item's own history after six months of issues."
             ),
             history=[SeriesPoint(month=r["month"], actual=r["qty_cleaned"]) for r in reversed(analog_history_rows)],
         )
 
+    confidence_band = next_point["confidence_band"] if next_point else "High"
+    confidence_reasons: list[str] = []
+    if confidence_band == "Low":
+        nonzero = [h.actual for h in history if h.actual]
+        confidence_reasons.append(f"Only {len(nonzero)} issues in {len(history)} months")
+        if nonzero:
+            confidence_reasons.append(f"Lot sizes vary from {min(nonzero):.0f} to {max(nonzero):.0f}")
+        if item_depot.get("pattern") != "Seasonal":
+            confidence_reasons.append("No link to season or schedule found")
+
     return ItemDetailOut(
         pl_number=pl, description=item.get("description", ""), depot_code=depot,
         criticality=item.get("criticality", ""), pattern=item_depot.get("pattern", ""),
-        confidence_band=next_point["confidence_band"] if next_point else "High",
+        confidence_band=confidence_band, confidence_reasons=confidence_reasons,
         tags=[_TAG_LABELS.get(t, t) for t in (policy["exception_tags"] or "").split(",") if t],
         aac_on_record_monthly=(aac_on_record / 12) if aac_on_record else None,
         history=history, forecast=forecast,
@@ -736,6 +771,10 @@ def mark_reviewed(pl: str, depot: str, body: ReviewedRequest) -> dict:
     return write_audit(body.actor, "forecast_reviewed", "forecast", f"{pl}/{depot}", {})
 
 
+def _depot_name(code: str) -> str:
+    return f"Wagon depot {code[3:]}" if code.startswith("WD-") else code
+
+
 def _proposal_rights(identity: Identity, proposal_depot: str) -> ProposalRightsOut:
     """Only the stores officer for the proposal's own depot may decide
     on it; anyone else (another depot's officer, admin, controlling
@@ -743,7 +782,9 @@ def _proposal_rights(identity: Identity, proposal_depot: str) -> ProposalRightsO
     S6.17 · state S12)."""
     if identity.role == "stores_officer" and identity.depot == proposal_depot:
         return ProposalRightsOut(can_decide=True, can_comment=True, reason="you are the stores officer for this depot")
-    return ProposalRightsOut(can_decide=False, can_comment=True, reason=f"only the stores officer for {proposal_depot} can decide on this")
+    return ProposalRightsOut(
+        can_decide=False, can_comment=True, reason=f"only the stores officer for {_depot_name(proposal_depot)} can decide on this"
+    )
 
 
 def _proposal_row(conn, proposal_id: int) -> dict:

@@ -8,12 +8,14 @@ export function ConfirmDialog({
   title,
   figures,
   confirmLabel,
+  checkboxLabel = "I have checked these figures",
   onConfirm,
   onClose,
 }: {
   title: string;
   figures: { label: string; value: string }[];
   confirmLabel: string;
+  checkboxLabel?: string;
   onConfirm: () => Promise<void> | void;
   onClose: () => void;
 }) {
@@ -31,7 +33,7 @@ export function ConfirmDialog({
           </div>
         ))}
       </dl>
-      <Checkbox checked={checked} onChange={setChecked} label="I have checked these figures" />
+      <Checkbox checked={checked} onChange={setChecked} label={checkboxLabel} />
       <div className="flex justify-end gap-2">
         <button className="btn-secondary" onClick={onClose}>
           Cancel
