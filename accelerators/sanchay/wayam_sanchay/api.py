@@ -44,6 +44,7 @@ from wayam_sanchay.schemas import (
     ByDepotImpactRow,
     ByWeekPoint,
     ClosestToReorderRow,
+    ConsumptionOut,
     CountValue,
     CommentRequest,
     DecideFirstItem,
@@ -1660,4 +1661,131 @@ def get_abc_ved_analytics(
     return AbcVedOut(
         matrix=matrix, stat_cards=stat_cards, control_guide=_CONTROL_GUIDE,
         table=AbcVedTableOut(total=total, page=page, page_size=page_size, rows=table_rows),
+    )
+
+
+@router.get("/analytics/consumption")
+def get_consumption_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+) -> ConsumptionOut:
+    """A3 - monthly issues by family, seasonality, fleet-normalised
+    issues by depot, biggest movers and level shifts. The line/heatmap
+    sections read the family-level rollup (sanchay_an_consumption);
+    movers/level-shifts read sanchay_demand_monthly/sanchay_profile
+    directly, per DESIGN.md (cheap enough at this scale)."""
+    depot = _effective_depot(identity, depot)
+    mover_cut = policy_analytics_thresholds(data_dir)["mover_change_pct"]["value"]
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        depot_key = depot or None
+        rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM sanchay_an_consumption WHERE depot_code IS ? AND (? IS NULL OR family = ?)",
+                (depot_key, family, family),
+            )
+        ]
+        if criticality:
+            fam_with_crit = {r["family"] for r in items_by_pl.values() if r["criticality"] == criticality}
+            rows = [r for r in rows if r["family"] in fam_with_crit]
+
+        months_sorted = sorted({r["month"] for r in rows})
+        recent_12, prior_12 = months_sorted[-12:], months_sorted[-24:-12]
+        issues_value_12mo = sum(r["value"] for r in rows if r["month"] in recent_12)
+        prior_value_12mo = sum(r["value"] for r in rows if r["month"] in prior_12)
+        growth_pct = ((issues_value_12mo - prior_value_12mo) / prior_value_12mo) if prior_value_12mo else 0.0
+
+        window_months = months_sorted[-months:]
+        by_family_month = [FamilyMonthPoint(family=r["family"], month=r["month"], qty=r["qty"]) for r in rows if r["month"] in window_months]
+
+        by_family_overall: dict[str, list[float]] = {}
+        for r in rows:
+            by_family_overall.setdefault(r["family"], []).append(r["qty"])
+        seasonality = []
+        for family_name, qtys in by_family_overall.items():
+            overall_avg = sum(qtys) / len(qtys) if qtys else 0.0
+            by_cal_month: dict[int, list[float]] = {}
+            for r in rows:
+                if r["family"] == family_name:
+                    by_cal_month.setdefault(int(r["month"][5:7]), []).append(r["qty"])
+            for cal_month, vals in sorted(by_cal_month.items()):
+                avg_val = sum(vals) / len(vals)
+                seasonality.append(SeasonalityPoint(family=family_name, calendar_month=cal_month, index=(avg_val / overall_avg) if overall_avg else 0.0))
+
+        pattern_rows = conn.execute(
+            "SELECT p.pattern_label AS pattern, COUNT(*) AS n FROM sanchay_profile p "
+            "JOIN sanchay_items i ON i.pl_number = p.pl_number "
+            "WHERE (? IS NULL OR p.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?) "
+            "GROUP BY p.pattern_label",
+            (depot, depot, family, family, criticality, criticality),
+        )
+        pattern_counts = PatternCounts(**{r["pattern"]: r["n"] for r in pattern_rows if r["pattern"] in ("Seasonal", "Lumpy", "Steady", "New")})
+
+        depot_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM sanchay_an_consumption WHERE depot_code IS NOT NULL AND (? IS NULL OR depot_code = ?) AND (? IS NULL OR family = ?)",
+                (depot, depot, family, family),
+            )
+        ]
+        latest_month = max((r["month"] for r in depot_rows), default=None)
+        wagons_by_depot_month = {(r["depot_code"], r["month"]): r["wagons_based"] for r in conn.execute("SELECT depot_code, month, wagons_based FROM sanchay_an_fleet_holdings")}
+        qty_by_depot: dict[str, float] = {}
+        for r in depot_rows:
+            if r["month"] == latest_month:
+                qty_by_depot[r["depot_code"]] = qty_by_depot.get(r["depot_code"], 0.0) + r["qty"]
+        issues_per_100_wagons = []
+        for depot_code, qty in sorted(qty_by_depot.items()):
+            wagons = wagons_by_depot_month.get((depot_code, latest_month), 0)
+            issues_per_100_wagons.append(WagonsPoint(depot_code=depot_code, value=(qty / wagons * 100) if wagons else 0.0))
+
+        pair_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT d.pl_number AS pl_number, d.depot_code AS depot_code, d.month AS month, d.qty_cleaned AS qty "
+                "FROM sanchay_demand_monthly d JOIN sanchay_items i ON i.pl_number = d.pl_number "
+                "WHERE (? IS NULL OR d.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?)",
+                (depot, depot, family, family, criticality, criticality),
+            )
+        ]
+        level_shift_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT p.pl_number AS pl_number, p.depot_code AS depot_code, p.level_shift_pct AS shift_pct, p.level_shift_note AS note "
+                "FROM sanchay_profile p JOIN sanchay_items i ON i.pl_number = p.pl_number "
+                "WHERE p.level_shift_detected = 1 AND (? IS NULL OR p.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?)",
+                (depot, depot, family, family, criticality, criticality),
+            )
+        ]
+    finally:
+        conn.close()
+
+    by_pair: dict[tuple[str, str], list] = {}
+    for r in pair_rows:
+        by_pair.setdefault((r["pl_number"], r["depot_code"]), []).append(r)
+    movers = []
+    for (pl_number, depot_code), pair in by_pair.items():
+        pair_months = sorted({r["month"] for r in pair})
+        last6 = sum(r["qty"] for r in pair if r["month"] in pair_months[-6:])
+        prior6 = sum(r["qty"] for r in pair if r["month"] in pair_months[-12:-6])
+        change_pct = ((last6 - prior6) / prior6) if prior6 else (1.0 if last6 > 0 else 0.0)
+        if abs(change_pct) >= mover_cut:
+            movers.append((pl_number, depot_code, last6, prior6, change_pct))
+    movers.sort(key=lambda m: -abs(m[4]))
+    start = (page - 1) * page_size
+    movers_rows = [
+        MoverRow(pl_number=pl, description=items_by_pl.get(pl, {}).get("description", ""), depot_code=dep, last_6mo=l6, prior_6mo=p6, change_pct=chg)
+        for pl, dep, l6, p6, chg in movers[start:start + page_size]
+    ]
+
+    level_shift_table = [
+        LevelShiftRow(pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""), depot_code=r["depot_code"], shift_pct=r["shift_pct"] or 0.0, note=r["note"] or "")
+        for r in level_shift_rows[start:start + page_size]
+    ]
+
+    return ConsumptionOut(
+        issues_value_12mo=issues_value_12mo, growth_pct=growth_pct, pattern_counts=pattern_counts,
+        by_family_month=by_family_month, seasonality=seasonality, issues_per_100_wagons=issues_per_100_wagons,
+        movers=MoversOut(total=len(movers), page=page, page_size=page_size, rows=movers_rows),
+        level_shifts=LevelShiftsOut(total=len(level_shift_rows), page=page, page_size=page_size, rows=level_shift_table),
     )
