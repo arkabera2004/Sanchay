@@ -3,6 +3,7 @@
 import csv
 import datetime as dt
 import functools
+import io
 import json
 import statistics
 import time
@@ -10,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 
 from core.api import list_runs
 from core.audit import list_audit, write_audit
@@ -22,13 +23,28 @@ from wayam_sanchay.planner import days_without_stock
 from wayam_sanchay.policy import Z_BY_SERVICE_LEVEL, max_cover_days_for_criticality, reorder_point, safety_stock, z_for_criticality
 from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
+    AacChangeValue,
+    AbcVedCell,
+    AbcVedOut,
+    AbcVedRow,
+    AbcVedStatCard,
+    AbcVedStatCards,
+    AbcVedTableOut,
     AccuracyMiss,
     AccuracyOut,
     AccuracyWeekPoint,
+    AgeingBucket,
+    AnalyticsRefreshOut,
     AskOut,
     AskRequest,
     AskSource,
+    AtRiskOut,
+    AtRiskRow,
+    ByDepotImpactOut,
+    ByDepotImpactRow,
+    ByWeekPoint,
     ClosestToReorderRow,
+    CountValue,
     CommentRequest,
     DecideFirstItem,
     DecideRequest,
@@ -41,16 +57,34 @@ from wayam_sanchay.schemas import (
     ExceptionsSummary,
     ExtractHistoryRow,
     ExtractNowRequest,
+    FamilyMonthPoint,
     HomeOut,
+    ImpactAccuracyByPattern,
+    ImpactOut,
+    InventoryBands,
+    InventoryDepotCritPoint,
+    InventoryMonthPoint,
+    InventoryOut,
     ItemDetailOut,
     ItemRow,
     ItemsOut,
+    LevelShiftRow,
+    LevelShiftsOut,
     LinkedTool,
+    MoverRow,
+    MoversOut,
+    NonMovingOut,
+    NonMovingRow,
+    OnTimeQuarterPoint,
+    OrdersFunnel,
+    OrdersOut,
     PatternAccuracy,
+    PatternCounts,
     PolicyDraftOut,
     PolicyDraftRequest,
     PolicyOut,
     PolicyPreviewOut,
+    PromisedVsActualPoint,
     ProposalCommentOut,
     ProposalDetailOut,
     ProposalListRow,
@@ -58,18 +92,29 @@ from wayam_sanchay.schemas import (
     ProposalReasonOut,
     ProposalRightsOut,
     ProposalsOut,
+    RejectReasonRow,
     ReviewedRequest,
     RunCreateRequest,
     RunOut,
+    ScorecardOut,
+    SeasonalityPoint,
     SeriesPoint,
     SimilarItemOut,
+    SingleSourceOut,
+    SingleSourceRow,
     SnapshotOut,
     SourceCard,
     SourceFreshness,
     SourcesOut,
+    SurplusRow,
     TestConnectionOut,
+    TopSurplusOut,
     TransferOpportunity,
     UndoRequest,
+    ValueDueMonthPoint,
+    VendorScoreRow,
+    VendorsOut,
+    WagonsPoint,
     WhatChangedThisWeek,
 )
 from wayam_sanchay.store import get_connection
@@ -1369,3 +1414,162 @@ def ask_bodham(body: AskRequest, state: str | None = None) -> AskOut:
         answer=answer, used_llm=used_llm, figures=figures, sources=sources,
         follow_ups=FOLLOW_UP_QUESTIONS, proposal_id=proposal["id"] if proposal else None,
     )
+
+
+# --- Analytics (docs/sanchay/analytics/DESIGN.md) ---
+
+def _effective_depot(identity: Identity, depot: str | None) -> str | None:
+    """B6 rights: a stores_officer with an X-Depot header is pinned to
+    their own depot regardless of what `depot` they pass (matches the
+    existing stores_officer + X-Depot pattern in _proposal_rights - no
+    separate depot_officer role exists). controlling_officer/admin/
+    view_only are unrestricted, same as every other analytics-adjacent
+    read endpoint in this build."""
+    if identity.role == "stores_officer" and identity.depot:
+        return identity.depot
+    return depot
+
+
+def _items_lookup(conn) -> dict[str, dict]:
+    return {r["pl_number"]: dict(r) for r in conn.execute("SELECT pl_number, description, family, criticality, unit_rate_rs FROM sanchay_items")}
+
+
+def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str | None, family: str | None, criticality: str | None) -> bool:
+    if depot and depot_code != depot:
+        return False
+    item = items_by_pl.get(pl_number, {})
+    if family and item.get("family") != family:
+        return False
+    if criticality and item.get("criticality") != criticality:
+        return False
+    return True
+
+
+@router.get("/analytics/inventory")
+def get_inventory_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+) -> InventoryOut:
+    """A1 - stock value, surplus/non-moving bands, top surplus and
+    non-moving/slow-moving tables. Reads only sanchay_an_inventory and
+    sanchay_an_month_end_stock (the rollup), never re-derives from CSVs."""
+    depot = _effective_depot(identity, depot)
+    where, params = ["1=1"], []
+    if depot:
+        where.append("m.depot_code = ?")
+        params.append(depot)
+    if family:
+        where.append("i.family = ?")
+        params.append(family)
+    if criticality:
+        where.append("i.criticality = ?")
+        params.append(criticality)
+    where_sql = " AND ".join(where)
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        inv_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_an_inventory")]
+        inv_rows = [r for r in inv_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+
+        by_month = {
+            r["month"]: r["value"] for r in conn.execute(
+                f"SELECT m.month AS month, SUM(m.on_hand * i.unit_rate_rs) AS value FROM sanchay_an_month_end_stock m "
+                f"JOIN sanchay_items i ON i.pl_number = m.pl_number WHERE {where_sql} GROUP BY m.month", params,
+            )
+        }
+        months_sorted = sorted(by_month)
+        recent_12 = months_sorted[-12:]
+        avg_stock_12mo = (sum(by_month[m] for m in recent_12) / len(recent_12)) if recent_12 else 0.0
+
+        consumption_12mo = 0.0
+        if recent_12:
+            where_d, params_d = ["1=1"], []
+            if depot:
+                where_d.append("d.depot_code = ?")
+                params_d.append(depot)
+            if family:
+                where_d.append("i.family = ?")
+                params_d.append(family)
+            if criticality:
+                where_d.append("i.criticality = ?")
+                params_d.append(criticality)
+            month_in = ",".join("?" * len(recent_12))
+            row = conn.execute(
+                f"SELECT SUM(d.qty_cleaned * i.unit_rate_rs) AS value FROM sanchay_demand_monthly d "
+                f"JOIN sanchay_items i ON i.pl_number = d.pl_number WHERE d.month IN ({month_in}) AND {' AND '.join(where_d)}",
+                recent_12 + params_d,
+            ).fetchone()
+            consumption_12mo = row["value"] or 0.0
+        stock_turns = (consumption_12mo / avg_stock_12mo) if avg_stock_12mo else 0.0
+
+        window_months = months_sorted[-months:]
+        stock_value_by_month = [InventoryMonthPoint(month=m, value=by_month[m]) for m in window_months]
+
+        latest_month = months_sorted[-1] if months_sorted else None
+        stock_value_by_depot = []
+        if latest_month:
+            rows = conn.execute(
+                f"SELECT m.depot_code AS depot_code, i.criticality AS criticality, SUM(m.on_hand * i.unit_rate_rs) AS value "
+                f"FROM sanchay_an_month_end_stock m JOIN sanchay_items i ON i.pl_number = m.pl_number "
+                f"WHERE m.month = ? AND {where_sql} GROUP BY m.depot_code, i.criticality", [latest_month] + params,
+            )
+            stock_value_by_depot = [InventoryDepotCritPoint(depot_code=r["depot_code"], criticality=r["criticality"], value=r["value"]) for r in rows]
+    finally:
+        conn.close()
+
+    stock_value = sum(r["stock_value"] for r in inv_rows)
+    surplus_value = sum(r["surplus_value"] for r in inv_rows)
+    non_moving_value = sum(r["non_moving_value"] for r in inv_rows)
+
+    bands = InventoryBands(
+        healthy=sum(1 for r in inv_rows if r["band"] == "healthy"),
+        at_risk=sum(1 for r in inv_rows if r["band"] == "at_risk"),
+        surplus=sum(1 for r in inv_rows if r["band"] == "surplus"),
+        non_moving=sum(1 for r in inv_rows if r["band"] == "non_moving"),
+    )
+
+    surplus_rows = sorted((r for r in inv_rows if r["surplus_value"] > 0), key=lambda r: -r["surplus_value"])
+    surplus_total = len(surplus_rows)
+    start = (page - 1) * page_size
+    top_surplus = TopSurplusOut(
+        total=surplus_total, page=page, page_size=page_size,
+        rows=[
+            SurplusRow(
+                pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+                depot_code=r["depot_code"],
+                surplus_qty=(r["surplus_value"] / items_by_pl[r["pl_number"]]["unit_rate_rs"]) if items_by_pl.get(r["pl_number"], {}).get("unit_rate_rs") else 0.0,
+                value=r["surplus_value"], needy_depot=r["needy_depot"],
+            )
+            for r in surplus_rows[start:start + page_size]
+        ],
+    )
+
+    slow_max = policy_analytics_thresholds()["slow_moving_max_months_with_issues"]["value"]
+    non_moving_candidates = sorted(
+        (r for r in inv_rows if r["band"] == "non_moving" or (0 < r["issue_months_12mo"] <= slow_max)),
+        key=lambda r: -(r["months_since_last_issue"] or 0),
+    )
+    non_moving_total = len(non_moving_candidates)
+    non_moving = NonMovingOut(
+        total=non_moving_total, page=page, page_size=page_size,
+        rows=[
+            NonMovingRow(
+                pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+                depot_code=r["depot_code"], months_since_last_issue=r["months_since_last_issue"], value=r["non_moving_value"] or 0.0,
+                action="Transfer" if r["needy_depot"] else "Review for disposal",
+            )
+            for r in non_moving_candidates[start:start + page_size]
+        ],
+    )
+
+    return InventoryOut(
+        stock_value=stock_value, stock_turns=stock_turns, surplus_value=surplus_value, non_moving_value=non_moving_value,
+        stock_value_by_month=stock_value_by_month, stock_value_by_depot=stock_value_by_depot, bands=bands,
+        top_surplus=top_surplus, non_moving=non_moving,
+    )
+
+
+def policy_analytics_thresholds(data_dir: str = DEFAULT_DATA_DIR) -> dict:
+    return json.loads((Path(data_dir) / "policy.json").read_text())["analytics_thresholds"]
