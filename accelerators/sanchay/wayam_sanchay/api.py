@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from core.api import list_runs
 from core.audit import list_audit, write_audit
 from core.llm import call_llm
+from wayam_sanchay.analytics import run_analytics_rollup
 from wayam_sanchay.backtest import accuracy as backtest_accuracy
 from wayam_sanchay.decisions import add_comment, decide_proposal, save_proposal_draft, undo_decision
 from wayam_sanchay.planner import days_without_stock
@@ -189,7 +190,35 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
     if body.auto_approve and result["status"] == "paused":
         _auto_approve_pending_proposals()
         result = workflow.run(params=params, run_id=result["run_id"], start_from=result["step"])
+    if kind == "weekly" and result["status"] in ("done", "paused"):
+        _refresh_analytics(params["data_dir"], params["as_of"])
     return RunOut(**result)
+
+
+def _refresh_analytics(data_dir: str, as_of: str) -> dict[str, int]:
+    """Post-run job (DESIGN.md's rollup section) - a plain function call
+    after weekly_run, not a new @step. Shared by create_run and
+    POST /sanchay/analytics/refresh."""
+    policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    conn = get_connection()
+    try:
+        counts = run_analytics_rollup(conn, dt.date.fromisoformat(as_of), policy)
+    finally:
+        conn.close()
+    return counts
+
+
+def require_stores_or_controlling(identity: Identity = Depends(current_identity)) -> Identity:
+    if identity.role not in ("stores_officer", "controlling_officer"):
+        raise HTTPException(status_code=403, detail="only a stores or controlling officer may do this")
+    return identity
+
+
+@router.post("/analytics/refresh")
+def refresh_analytics(data_dir: str = DEFAULT_DATA_DIR, _: Identity = Depends(require_stores_or_controlling)) -> dict:
+    as_of = _latest_run_as_of(data_dir) or dt.date.today().isoformat()
+    counts = _refresh_analytics(data_dir, as_of)
+    return {"refreshed_at": dt.datetime.now(dt.UTC).isoformat(), "rows_by_table": counts}
 
 
 def _last_node_ended_at(run_id: str) -> str | None:
