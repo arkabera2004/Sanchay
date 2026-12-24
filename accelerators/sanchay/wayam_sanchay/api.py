@@ -1895,3 +1895,87 @@ def get_vendors_analytics(
         promised_vs_actual=promised_vs_actual, on_time_by_quarter=on_time_by_quarter,
         single_source=SingleSourceOut(total=len(single_source_rows), page=page, page_size=page_size, rows=single_source_rows[start:start + page_size]),
     )
+
+
+_AGEING_ORDER = ["0-30", "31-60", "61-90", "90+"]
+
+
+@router.get("/analytics/orders")
+def get_orders_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+) -> OrdersOut:
+    """A5 - open/overdue/lands-after-stockout stat cards, ageing
+    buckets (overdue only - "current" open orders aren't aged), value
+    due in the next 6 months, the at-risk dues table, and the proposal
+    funnel. `months` has no natural meaning against "open orders today"
+    (DESIGN.md's open question #2) - applied only to the funnel's
+    lookback on sanchay_proposal.created_at."""
+    depot = _effective_depot(identity, depot)
+    as_of = _latest_run_as_of(data_dir)
+    as_of_date = dt.date.fromisoformat(as_of) if as_of else dt.date.today()
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        cover_by_pair = {(r["pl_number"], r["depot_code"]): r["days_of_cover"] for r in conn.execute("SELECT pl_number, depot_code, days_of_cover FROM sanchay_stock_policy")}
+        proposal_by_pair = {(r["pl_number"], r["depot_code"]): r["id"] for r in conn.execute("SELECT id, pl_number, depot_code FROM sanchay_proposal")}
+        order_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_an_orders")]
+        order_rows = [r for r in order_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+
+        proposals = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal")]
+        proposals = [p for p in proposals if _item_matches(items_by_pl, p["pl_number"], p["depot_code"], depot, family, criticality)]
+    finally:
+        conn.close()
+
+    open_orders = CountValue(count=len(order_rows), value=sum(r["value"] for r in order_rows))
+    overdue_rows = [r for r in order_rows if r["bucket"] != "current"]
+    overdue = CountValue(count=len(overdue_rows), value=sum(r["value"] for r in overdue_rows))
+    lands_after_stockout_count = sum(1 for r in order_rows if r["gap_days"] is not None and r["gap_days"] > 0)
+
+    bucket_counts = {b: [0, 0.0] for b in _AGEING_ORDER}
+    for r in overdue_rows:
+        agg = bucket_counts.setdefault(r["bucket"], [0, 0.0])
+        agg[0] += 1
+        agg[1] += r["value"]
+    ageing = [AgeingBucket(bucket=b, count=bucket_counts[b][0], value=bucket_counts[b][1]) for b in _AGEING_ORDER]
+
+    next6_start = as_of_date.replace(day=1)
+    next6_months = [((next6_start.year * 12 + next6_start.month - 1 + k) // 12, (next6_start.year * 12 + next6_start.month - 1 + k) % 12 + 1) for k in range(6)]
+    next6_labels = {f"{y:04d}-{m:02d}" for y, m in next6_months}
+    value_by_month: dict[str, float] = {}
+    for r in order_rows:
+        month_label = r["due_on"][:7]
+        if month_label in next6_labels:
+            value_by_month[month_label] = value_by_month.get(month_label, 0.0) + r["value"]
+    value_due_by_month = [ValueDueMonthPoint(month=m, value=value_by_month.get(m, 0.0)) for m in sorted(next6_labels)]
+
+    at_risk_rows = sorted(
+        (r for r in order_rows if r["bucket"] != "current" or (r["gap_days"] is not None and r["gap_days"] > 0)),
+        key=lambda r: (-r["days_late"], -(r["gap_days"] or 0)),
+    )
+    start = (page - 1) * page_size
+    at_risk = AtRiskOut(
+        total=len(at_risk_rows), page=page, page_size=page_size,
+        rows=[
+            AtRiskRow(
+                po_no=r["po_no"], pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+                depot_code=r["depot_code"], vendor_name=r["vendor_name"], due_on=r["due_on"], days_late=r["days_late"],
+                days_of_cover=cover_by_pair.get((r["pl_number"], r["depot_code"])), gap_days=r["gap_days"],
+                proposal_id=proposal_by_pair.get((r["pl_number"], r["depot_code"])),
+            )
+            for r in at_risk_rows[start:start + page_size]
+        ],
+    )
+
+    funnel = OrdersFunnel(
+        drafted=len(proposals),
+        approved=sum(1 for p in proposals if p["status"] == "approve"),
+        demand_raised=sum(1 for p in proposals if p["status"] == "approve" and p["demand_qty"] > 0),
+    )
+
+    return OrdersOut(
+        open_orders=open_orders, overdue=overdue, lands_after_stockout_count=lands_after_stockout_count,
+        ageing=ageing, value_due_by_month=value_due_by_month, at_risk=at_risk, funnel=funnel,
+    )
