@@ -103,21 +103,9 @@ def test_abc_ved_cell_filter_narrows_the_table(seeded_run):
     ("orders", "at_risk"), ("impact", "by_depot"),
 ])
 def test_export_row_count_matches_the_api_table_row_count(seeded_run, page, table):
-    endpoint_page = {"inventory": "inventory", "abc-ved": "abc-ved", "consumption": "consumption", "vendors": "vendors", "orders": "orders", "impact": "impact"}[page]
-    res = client.get(f"/sanchay/analytics/{endpoint_page}", params={"data_dir": DATA_DIR})
+    res = client.get(f"/sanchay/analytics/{page}", params={"data_dir": DATA_DIR})
     body = res.json()
-    table_key_map = {
-        ("inventory", "top_surplus"): body["top_surplus"]["total"],
-        ("inventory", "non_moving"): body["non_moving"]["total"],
-        ("abc-ved", "table"): body["table"]["total"],
-        ("consumption", "movers"): body["movers"]["total"],
-        ("consumption", "level_shifts"): body["level_shifts"]["total"],
-        ("vendors", "scorecard"): body["scorecard"]["total"],
-        ("vendors", "single_source"): body["single_source"]["total"],
-        ("orders", "at_risk"): body["at_risk"]["total"],
-        ("impact", "by_depot"): body["by_depot"]["total"],
-    }
-    api_total = table_key_map[(page, table)]
+    api_total = body[table]["total"]
 
     export_res = client.get(f"/sanchay/analytics/{page}/export", params={"data_dir": DATA_DIR, "table": table})
     assert export_res.status_code == 200

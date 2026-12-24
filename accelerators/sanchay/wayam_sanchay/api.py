@@ -1446,7 +1446,7 @@ def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str
 @router.get("/analytics/inventory")
 def get_inventory_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20,
     data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
 ) -> InventoryOut:
     """A1 - stock value, surplus/non-moving bands, top surplus and
@@ -1583,7 +1583,7 @@ _CONTROL_GUIDE = {
 @router.get("/analytics/abc-ved")
 def get_abc_ved_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: Literal[12, 24, 36] = 12, cell: str | None = None, page: int = 1, page_size: int = 20,
+    months: int = 12, cell: str | None = None, page: int = 1, page_size: int = 20,
     data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
 ) -> AbcVedOut:
     """A2 - the ABC x VED matrix, stat cards and the item table. ABC/VED
@@ -1662,7 +1662,7 @@ def get_abc_ved_analytics(
 @router.get("/analytics/consumption")
 def get_consumption_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20,
     data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
 ) -> ConsumptionOut:
     """A3 - monthly issues by family, seasonality, fleet-normalised
@@ -1789,7 +1789,7 @@ def get_consumption_analytics(
 @router.get("/analytics/vendors")
 def get_vendors_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20,
     data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
 ) -> VendorsOut:
     """A4 - on-time/delay/real-lead-time stat cards, the vendor
@@ -1900,7 +1900,7 @@ _AGEING_ORDER = ["0-30", "31-60", "61-90", "90+"]
 @router.get("/analytics/orders")
 def get_orders_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20,
     data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
 ) -> OrdersOut:
     """A5 - open/overdue/lands-after-stockout stat cards, ageing
@@ -1981,7 +1981,7 @@ def get_orders_analytics(
 @router.get("/analytics/impact")
 def get_impact_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20,
     data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
 ) -> ImpactOut:
     """A6 - decided/approval-rate/median-time/moved-out-of-30d stat
@@ -2080,7 +2080,7 @@ def export_analytics_csv(
     page: Literal["inventory", "abc-ved", "consumption", "vendors", "orders", "impact"],
     table: str,
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: Literal[12, 24, 36] = 12,
+    months: int = 12,
     data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
 ) -> Response:
     """B5 - same filters, same rows as the page's own table section, as
