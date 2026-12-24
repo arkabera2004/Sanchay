@@ -771,6 +771,10 @@ def mark_reviewed(pl: str, depot: str, body: ReviewedRequest) -> dict:
     return write_audit(body.actor, "forecast_reviewed", "forecast", f"{pl}/{depot}", {})
 
 
+def _depot_name(code: str) -> str:
+    return f"Wagon depot {code[3:]}" if code.startswith("WD-") else code
+
+
 def _proposal_rights(identity: Identity, proposal_depot: str) -> ProposalRightsOut:
     """Only the stores officer for the proposal's own depot may decide
     on it; anyone else (another depot's officer, admin, controlling
@@ -778,7 +782,9 @@ def _proposal_rights(identity: Identity, proposal_depot: str) -> ProposalRightsO
     S6.17 · state S12)."""
     if identity.role == "stores_officer" and identity.depot == proposal_depot:
         return ProposalRightsOut(can_decide=True, can_comment=True, reason="you are the stores officer for this depot")
-    return ProposalRightsOut(can_decide=False, can_comment=True, reason=f"only the stores officer for {proposal_depot} can decide on this")
+    return ProposalRightsOut(
+        can_decide=False, can_comment=True, reason=f"only the stores officer for {_depot_name(proposal_depot)} can decide on this"
+    )
 
 
 def _proposal_row(conn, proposal_id: int) -> dict:

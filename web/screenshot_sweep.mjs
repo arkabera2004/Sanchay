@@ -52,8 +52,8 @@ for (const [slug, path] of STATES) {
 // S08 (Ask Bodham) is interactive, not a page state.
 await page.goto(`${BASE}/items/3010%202217/WD-A`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: "Ask Bodham about this item" }).click();
-await page.getByPlaceholder("Why is this forecast what it is?").fill("Why is this forecast what it is?");
-await page.getByPlaceholder("Why is this forecast what it is?").press("Enter");
+await page.getByPlaceholder("Ask about this item").fill("Why is this forecast what it is?");
+await page.getByPlaceholder("Ask about this item").press("Enter");
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${OUT}/state-s08-ours.png`, fullPage: true });
 console.log("state-s08 captured");

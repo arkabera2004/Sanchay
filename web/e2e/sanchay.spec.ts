@@ -71,7 +71,7 @@ test.describe("feature checklist", () => {
     const approve = page.getByRole("button", { name: "Approve", exact: true });
     if (await approve.count()) {
       await approve.click();
-      await expect(page.getByText(/Approve this proposal\?/)).toBeVisible();
+      await expect(page.getByText(/Approve proposal PR-\d+\?/)).toBeVisible();
       await page.getByRole("button", { name: "Cancel" }).click();
     }
   });
@@ -151,10 +151,10 @@ test.describe("decision flows", () => {
     await expect(dialog).toBeVisible();
     const confirm = dialog.getByRole("button", { name: "Approve", exact: true });
     await expect(confirm).toBeDisabled();
-    await dialog.getByText("I have checked these figures").click();
+    await dialog.getByRole("checkbox").click();
     await expect(confirm).toBeEnabled();
     await confirm.click();
-    await expect(page.getByText(/Approved by you at/)).toBeVisible();
+    await expect(page.getByText(/Approved by you/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
   });
 
@@ -172,7 +172,7 @@ test.describe("decision flows", () => {
     if ((await rejectBtn.count()) === 0) test.skip(true, "proposal is no longer decidable");
     await rejectBtn.click();
     const dialog = page.getByRole("dialog");
-    const confirm = dialog.getByRole("button", { name: "Reject", exact: true });
+    const confirm = dialog.getByRole("button", { name: "Reject proposal", exact: true });
     await expect(confirm).toBeDisabled();
     await dialog.getByText("Wrong quantity").click();
     await expect(confirm).toBeEnabled();
@@ -189,7 +189,7 @@ test.describe("decision flows", () => {
     const rows = (await res.json()).rows as { id: number }[];
     if (rows.length === 0) test.skip(true, "no pending proposal at WD-B");
     await page.goto(`/proposals/${rows[0].id}`);
-    if ((await page.getByText("View only").count()) === 0) test.skip(true, "proposal is decidable, not view-only");
+    if ((await page.getByText("You can view this proposal").count()) === 0) test.skip(true, "proposal is decidable, not view-only");
     const note = page.getByLabel("Send a comment");
     await note.fill("Checked with the depot, looks fine.");
     await page.getByRole("button", { name: "Comment", exact: true }).click();
@@ -213,7 +213,7 @@ test.describe("other feature flows", () => {
     await page.goto("/items");
     await page.locator("tbody tr a").first().click();
     await page.getByRole("button", { name: "Ask Bodham about this item" }).click();
-    const input = page.getByPlaceholder("Why is this forecast what it is?");
+    const input = page.getByPlaceholder("Ask about this item");
     await input.fill("Why is this forecast what it is?");
     await input.press("Enter");
     await expect(page.locator(".card").first()).toBeVisible({ timeout: 10_000 });

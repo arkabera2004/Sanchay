@@ -11,21 +11,26 @@ import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 const UNDO_WINDOW_MS = 30 * 60 * 1000;
 
-export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
+export function ProposalReview({ proposal, previewState }: { proposal: ProposalDetailOut; previewState?: string }) {
   const withinUndoWindow = proposal.decided_at ? isWithinWindowOf(proposal.decided_at, UNDO_WINDOW_MS) : false;
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <Link href="/proposals" className="ts-small text-muted hover:underline">
-          Proposals
-        </Link>
-        <div className="flex items-center gap-2">
-          <h1 className="ts-title">Proposal PR-{String(proposal.id).padStart(4, "0")}</h1>
-          <Chip tone={proposalStatusTone(proposal.status)}>{proposalStatusLabel(proposal.status)}</Chip>
+      <div className="flex items-start justify-between">
+        <div>
+          <Link href="/proposals" className="ts-small text-muted hover:underline">
+            Proposals
+          </Link>
+          <div className="flex items-center gap-2">
+            <h1 className="ts-title">Proposal PR-{String(proposal.id).padStart(4, "0")}</h1>
+            <Chip tone={proposalStatusTone(proposal.status)}>{proposalStatusLabel(proposal.status)}</Chip>
+          </div>
+          <p className="text-body mt-1">
+            {proposal.description} · PL {proposal.pl_number} · {depotName(proposal.depot_code)} · drafted {formatShortDate(proposal.created_at)}
+          </p>
         </div>
-        <p className="text-body mt-1">
-          {proposal.description} - PL {proposal.pl_number} - {depotName(proposal.depot_code)} - drafted {formatShortDate(proposal.created_at)}
-        </p>
+        <Link href={`/items/${encodeURIComponent(proposal.pl_number)}/${proposal.depot_code}`} className="btn-secondary">
+          Open item
+        </Link>
       </div>
 
       {proposal.decided_at ? (
@@ -46,7 +51,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
               {proposal.transfer_qty > 0 ? (
                 <p>
                   <span className="font-semibold">A:</span> Transfer {proposal.transfer_qty.toLocaleString("en-IN")} from{" "}
-                  {proposal.transfer_from_depot}
+                  {depotName(proposal.transfer_from_depot)}
                 </p>
               ) : null}
               {proposal.demand_qty > 0 ? (
@@ -74,7 +79,12 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
                     <Chip>{r.source}</Chip>
                     <span className="ts-body">{r.text}</span>
                   </div>
-                  <span className="ts-small text-action shrink-0">{r.record_ref}</span>
+                  <Link
+                    href={`/items/${encodeURIComponent(proposal.pl_number)}/${proposal.depot_code}?tab=sources`}
+                    className="ts-small text-action shrink-0 hover:underline"
+                  >
+                    Open record
+                  </Link>
                 </div>
               ))}
             </div>
@@ -97,7 +107,7 @@ export function ProposalReview({ proposal }: { proposal: ProposalDetailOut }) {
         </div>
 
         <div className="flex flex-col gap-4">
-          <DecisionPanel proposal={proposal} withinUndoWindow={withinUndoWindow} />
+          <DecisionPanel proposal={proposal} withinUndoWindow={withinUndoWindow} previewState={previewState} />
 
           <div className="card p-5">
             <h2 className="ts-section font-semibold mb-3">Timeline</h2>

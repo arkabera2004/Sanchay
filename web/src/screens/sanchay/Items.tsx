@@ -59,12 +59,13 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
         <table className="w-full ts-body">
           <thead>
             <tr className="bg-surface ts-table-header text-muted text-left">
-              <th className="px-4 h-9 font-semibold">Item</th>
+              <th className="px-4 h-9 font-semibold">Item and PL number</th>
               <th className="px-4 h-9 font-semibold">Depot</th>
               <th className="px-4 h-9 font-semibold">Pattern</th>
-              <th className="px-4 h-9 font-semibold">12 months</th>
+              <th className="px-4 h-9 font-semibold text-right">Forecast a month</th>
               <th className="px-4 h-9 font-semibold text-right">AAC on record</th>
               <th className="px-4 h-9 font-semibold text-right">Proposed AAC</th>
+              <th className="px-4 h-9 font-semibold text-right">Safety stock</th>
               <th className="px-4 h-9 font-semibold">Cover</th>
               <th className="px-4 h-9 font-semibold">Confidence</th>
             </tr>
@@ -86,8 +87,11 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                 <td className="px-4 py-2.5">
                   <Chip>{row.pattern}</Chip>
                 </td>
-                <td className="px-4 py-2.5">
-                  <Sparkline values={row.sparkline} />
+                <td className="px-4 py-2.5 text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    <Sparkline values={row.sparkline} />
+                    {formatQtyIndian(row.forecast_next_month)}
+                  </div>
                 </td>
                 <td className="px-4 py-2.5 text-right">{row.aac_on_record ? formatQtyIndian(row.aac_on_record) : "n/a"}</td>
                 <td className="px-4 py-2.5 text-right">
@@ -108,6 +112,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
                         : null}
                   </span>
                 </td>
+                <td className="px-4 py-2.5 text-right">{row.safety_stock.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</td>
                 <td className="px-4 py-2.5">
                   <CoverBar days={row.days_of_cover} />
                 </td>
@@ -122,7 +127,7 @@ export function Items({ data, query }: { data: ItemsOut; query: ItemsQuery }) {
 
       <div className="flex items-center justify-between ts-small text-muted">
         <span>
-          Showing page {data.page} of {totalPages}
+          {(data.page - 1) * data.page_size + 1} to {Math.min(data.page * data.page_size, data.total)} of {data.total.toLocaleString("en-IN")}
         </span>
         <div className="flex gap-2">
           {query.page > 1 ? (

@@ -44,7 +44,7 @@ export function ItemDetail({ data, history, tab }: { data: ItemDetailOut; histor
           </div>
         </div>
         <div className="flex gap-2">
-          <BodhamPanel pl={data.pl_number} depot={data.depot_code} />
+          <BodhamPanel pl={data.pl_number} depot={data.depot_code} itemDescription={data.description} />
           {tab === "forecast" && data.confidence_band === "Low" ? (
             <MarkReviewedButton pl={data.pl_number} depot={data.depot_code} />
           ) : null}

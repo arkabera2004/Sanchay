@@ -29,12 +29,12 @@ export function Depots({ data }: { data: DepotsOut }) {
           return (
             <div
               key={card.depot_code}
-              className={`card p-4 flex flex-col gap-2 ${card.below_reorder_count > 0 ? "bg-amber-bg/40 border-amber/30" : ""}`}
+              className={`card p-4 flex flex-col gap-2 ${card.below_reorder_count > 0 ? "bg-amber-bg border-amber/30" : ""}`}
             >
               <div className="flex items-center justify-between">
                 <span className="font-semibold ts-body">{card.name}</span>
                 {card.below_reorder_count > 0 ? (
-                  <Chip tone="fail">{card.below_reorder_count} below reorder</Chip>
+                  <Chip tone="amber">{card.below_reorder_count} below reorder</Chip>
                 ) : card.surplus_count > 0 ? (
                   <Chip tone="pass">Surplus on {card.surplus_count} items</Chip>
                 ) : null}

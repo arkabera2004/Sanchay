@@ -1,4 +1,6 @@
 import type { CoreRun, NodeRun } from "@/lib/api";
+import { formatShortDate } from "@/lib/format";
+import { formatDecisionTime } from "@/lib/time";
 import { Chip } from "@/components/ui/Chip";
 import { Banner } from "@/components/ui/Banner";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
@@ -26,6 +28,18 @@ function duration(start: string | null, end: string | null) {
   if (!start || !end) return null;
   const mins = (new Date(end).getTime() - new Date(start).getTime()) / 60000;
   return mins < 1 ? "<1 min" : `${mins.toFixed(0)} min`;
+}
+
+function humanizeKey(key: string): string {
+  return key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, " ");
+}
+
+function formatCountValue(v: unknown): string {
+  return typeof v === "number" ? v.toLocaleString("en-IN") : String(v);
+}
+
+function sentenceCase(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function WeeklyRun({
@@ -79,7 +93,11 @@ export function WeeklyRun({
           </div>
           <p className="text-body mt-1">
             {latestRun
-              ? `Started ${new Date(latestRun.started_at).toLocaleString()}${latestRun.ended_at ? ` - finished ${new Date(latestRun.ended_at).toLocaleTimeString()}` : ""}`
+              ? failedStep && latestRun.ended_at
+                ? `Started ${formatDecisionTime(latestRun.started_at)}. Stopped at step ${
+                    STEPS.findIndex((s) => s.key === failedStep.step) + 1
+                  } of ${STEPS.length} after ${duration(latestRun.started_at, latestRun.ended_at)}.`
+                : `Started ${formatDecisionTime(latestRun.started_at)}${latestRun.ended_at ? `, finished ${formatDecisionTime(latestRun.ended_at)}` : ""}`
               : "No run yet."}
           </p>
         </div>
@@ -99,12 +117,12 @@ export function WeeklyRun({
               <span className="font-semibold ts-body">{s.label}</span>
               {row ? (
                 <>
-                  <Chip tone={STATUS_TONE[row.status] ?? "neutral"}>{row.status}</Chip>
+                  <Chip tone={STATUS_TONE[row.status] ?? "neutral"}>{sentenceCase(row.status)}</Chip>
                   <span className="ts-table-header text-muted">{duration(row.started_at, row.ended_at) ?? ""}</span>
                   <span className="ts-table-header text-muted">
                     {Object.entries(row.counts)
                       .slice(0, 1)
-                      .map(([k, v]) => `${v} ${k}`)
+                      .map(([k, v]) => `${formatCountValue(v)} ${humanizeKey(k).toLowerCase()}`)
                       .join(", ")}
                   </span>
                 </>
@@ -131,7 +149,8 @@ export function WeeklyRun({
                   }`}
                 />
                 <span>
-                  {STEPS.find((st) => st.key === s.step)?.label ?? s.step}: {s.notes || Object.entries(s.counts).map(([k, v]) => `${k}=${v}`).join(", ")}
+                  {STEPS.find((st) => st.key === s.step)?.label ?? s.step}:{" "}
+                  {s.notes || Object.entries(s.counts).map(([k, v]) => `${formatCountValue(v)} ${humanizeKey(k).toLowerCase()}`).join(", ")}
                 </span>
               </div>
             ))}
@@ -145,8 +164,8 @@ export function WeeklyRun({
             <dl className="flex flex-col gap-2 ts-body">
               {totals.map(([k, v], i) => (
                 <div key={i} className="flex justify-between">
-                  <dt className="text-muted">{k}</dt>
-                  <dd className="font-semibold">{String(v)}</dd>
+                  <dt className="text-muted">{humanizeKey(k)}</dt>
+                  <dd className="font-semibold">{formatCountValue(v)}</dd>
                 </div>
               ))}
             </dl>
@@ -165,7 +184,7 @@ export function WeeklyRun({
               <tbody>
                 {previousRuns.map((r) => (
                   <tr key={r.id} className="border-t border-line">
-                    <td className="py-2">{new Date(r.started_at).toLocaleDateString()}</td>
+                    <td className="py-2">{formatShortDate(r.started_at)}</td>
                     <td className="py-2">{duration(r.started_at, r.ended_at) ?? "-"}</td>
                     <td className="py-2">
                       <Chip tone={STATUS_TONE[r.status] ?? "neutral"}>{r.status}</Chip>

@@ -201,3 +201,53 @@ add /tmp/sanchay-verify ...`), never in the main repo while screenshots
 or e2e runs are in progress - if backend code needs a live retest,
 restart the dev server and hit it with `curl`/Playwright instead of
 `pytest`.
+
+## "Previous runs" table has no exceptions count (ref/07)
+
+`ref/07`'s "Previous runs" table has a DATE / DURATION / EXCEPTIONS /
+STATUS column set; `CoreRun` (core/, `GET /runs`) only carries
+`id, kind, status, started_at, ended_at, params` - no exception count
+per historical run. Computing one retroactively means re-running
+exception detection against that run's `as_of` snapshot, which core/
+doesn't store a pointer to per run today. Logged rather than faked;
+the frontend table (Stage 09 P9) keeps DATE / DURATION / STATUS only
+until core/ gains a real per-run exception count.
+
+## Stock policy "Review" cadence isn't a real editable field (ref/09)
+
+`ref/09`'s Service level table has a custom-select dropdown per row for
+review cadence (Weekly/Every two weeks/Monthly), implying it's part of
+the draft a stores officer edits. Today `CRITICALITY_META.review` is a
+hardcoded display string per criticality class in `Policy.tsx` - not
+backed by any policy field, not editable, and `savePolicyDraft`/
+`sendPolicyDraft` have nowhere to send a changed value. Making it a
+real editable field needs a new column on the policy schema plus
+draft/approve plumbing - real feature work, not a frontend-only P9
+visual fix. Logged rather than faking a dropdown that doesn't save
+anything.
+
+## Proposal Timeline is missing "Shortage detected" / "Options priced" rows (ref/05, ref/S10)
+
+`ref/05` and `ref/S10`'s Timeline card has 4-5 rows: shortage
+detected, proposal drafted, options priced, the decision, and (for
+approved transfers) a pending "Demand raised in iMMS" row. `GET
+/sanchay/proposals/{id}` only returns `created_at` and
+`decided_at/decided_by` - there's no stored timestamp for when the
+shortage was first detected or when Sankalp finished pricing options,
+so the frontend (`DecisionPanel.tsx`'s Timeline card) can only ever
+show 2 of the 4-5 ref rows. Adding the other timestamps means the
+weekly-run pipeline recording them against the proposal row at
+creation time - real pipeline work, not a frontend display fix.
+Logged rather than fabricating timestamps.
+
+## Sidebar identity doesn't reflect the viewing officer (ref/S12)
+
+`ref/S12`'s sidebar footer shows "Depot Officer / Wagon depot D
+stores" - a different depot's officer, viewing someone else's
+proposal read-only. The app has no real multi-identity/login system
+(`X-Role`/`X-Depot` headers are hardcoded in `sanchayProduct.identity`
+and sent in every `apiGet` call), so the sidebar always shows the one
+configured "Stores Officer / Wagon depot stores" regardless of which
+proposal's rights are being evaluated. Showing a different officer in
+the sidebar for the S12 preview would mean faking an identity the
+session doesn't actually have - logged rather than hardcoded.
