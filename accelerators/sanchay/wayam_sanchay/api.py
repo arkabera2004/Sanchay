@@ -2073,3 +2073,51 @@ def get_impact_analytics(
         aac_change_value=AacChangeValue(buy_more=buy_more, buy_less=buy_less),
         by_depot=ByDepotImpactOut(total=len(by_depot_rows), page=page, page_size=page_size, rows=by_depot_rows[start:start + page_size]),
     )
+
+
+_EXPORT_ROWS_LIMIT = 1_000_000  # effectively "all rows" at this dataset's scale
+
+
+@router.get("/analytics/{page}/export")
+def export_analytics_csv(
+    page: Literal["inventory", "abc-ved", "consumption", "vendors", "orders", "impact"],
+    table: str,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: Literal[12, 24, 36] = 12,
+    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+) -> Response:
+    """B5 - same filters, same rows as the page's own table section, as
+    text/csv. Calls straight into that page's own GET endpoint with a
+    page_size covering every matching row, so a mismatch between the
+    export and the screen can't happen by construction."""
+    kwargs = dict(depot=depot, family=family, criticality=criticality, months=months, page=1, page_size=_EXPORT_ROWS_LIMIT, data_dir=data_dir, identity=identity)
+    rows: list | None = None
+    if page == "inventory":
+        data = get_inventory_analytics(**kwargs)
+        rows = {"top_surplus": data.top_surplus.rows, "non_moving": data.non_moving.rows}.get(table)
+    elif page == "abc-ved":
+        data = get_abc_ved_analytics(**kwargs)
+        rows = {"table": data.table.rows}.get(table)
+    elif page == "consumption":
+        data = get_consumption_analytics(**kwargs)
+        rows = {"movers": data.movers.rows, "level_shifts": data.level_shifts.rows}.get(table)
+    elif page == "vendors":
+        data = get_vendors_analytics(**kwargs)
+        rows = {"scorecard": data.scorecard.rows, "single_source": data.single_source.rows}.get(table)
+    elif page == "orders":
+        data = get_orders_analytics(**kwargs)
+        rows = {"at_risk": data.at_risk.rows}.get(table)
+    elif page == "impact":
+        data = get_impact_analytics(**kwargs)
+        rows = {"by_depot": data.by_depot.rows}.get(table)
+
+    if rows is None:
+        raise HTTPException(status_code=404, detail=f"no exportable table {table!r} on page {page!r}")
+
+    buf = io.StringIO()
+    if rows:
+        fieldnames = list(rows[0].model_dump().keys())
+        writer = csv.DictWriter(buf, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(r.model_dump() for r in rows)
+    return Response(content=buf.getvalue(), media_type="text/csv")
