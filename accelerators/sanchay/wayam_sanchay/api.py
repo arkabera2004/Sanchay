@@ -1789,3 +1789,109 @@ def get_consumption_analytics(
         movers=MoversOut(total=len(movers), page=page, page_size=page_size, rows=movers_rows),
         level_shifts=LevelShiftsOut(total=len(level_shift_rows), page=page, page_size=page_size, rows=level_shift_table),
     )
+
+
+@router.get("/analytics/vendors")
+def get_vendors_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: Literal[12, 24, 36] = 12, page: int = 1, page_size: int = 20,
+    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+) -> VendorsOut:
+    """A4 - on-time/delay/real-lead-time stat cards, the vendor
+    scorecard, promised-vs-actual scatter, on-time-by-quarter and
+    single-source items. Reads sanchay_orders/sanchay_an_receipts
+    directly (order-level, ~9.6K rows - DESIGN.md's own note that this
+    is cheap enough per request without a further rollup), not the
+    vendor rollup table, so depot/family/criticality can filter which
+    orders count."""
+    depot = _effective_depot(identity, depot)
+    good_max_days, poor_min_days = policy_analytics_thresholds(data_dir)["vendor_band_avg_delay_days"]["value"]
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        vendor_groups = {r["name"]: r["vendor_group"] for r in conn.execute("SELECT name, vendor_group FROM sanchay_vendors")}
+        unreliable_vendors = {r["name"] for r in conn.execute("SELECT name FROM sanchay_vendors WHERE unreliable = 1")}
+        last_receipt_by_po = {r["po_no"]: r["last_received"] for r in conn.execute("SELECT po_no, MAX(received_on) AS last_received FROM sanchay_an_receipts GROUP BY po_no")}
+        order_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT o.po_no, o.pl_number, o.depot_code, o.vendor_name, o.qty, o.ordered_on, o.promised_on "
+                "FROM sanchay_orders o JOIN sanchay_items i ON i.pl_number = o.pl_number "
+                "WHERE (? IS NULL OR o.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?)",
+                (depot, depot, family, family, criticality, criticality),
+            )
+        ]
+    finally:
+        conn.close()
+
+    by_vendor: dict[str, dict] = {}
+    all_delays, all_real_lts = [], []
+    unreliable_order_count = 0
+    for o in order_rows:
+        v = by_vendor.setdefault(o["vendor_name"], {"orders": 0, "value": 0.0, "delays": [], "real_lts": [], "monthly": {}})
+        v["orders"] += 1
+        v["value"] += o["qty"] * items_by_pl.get(o["pl_number"], {}).get("unit_rate_rs", 0.0)
+        if o["vendor_name"] in unreliable_vendors:
+            unreliable_order_count += 1
+        last_received = last_receipt_by_po.get(o["po_no"])
+        if last_received is None:
+            continue
+        delay_days = (dt.date.fromisoformat(last_received) - dt.date.fromisoformat(o["promised_on"])).days
+        real_lt = (dt.date.fromisoformat(last_received) - dt.date.fromisoformat(o["ordered_on"])).days
+        v["delays"].append(delay_days)
+        v["real_lts"].append(real_lt)
+        all_delays.append(delay_days)
+        all_real_lts.append(real_lt)
+        v["monthly"].setdefault(o["ordered_on"][:7], []).append(delay_days <= 0)
+
+    on_time_pct = (sum(1 for d in all_delays if d <= 0) / len(all_delays)) if all_delays else 0.0
+    avg_delay_days = (sum(all_delays) / len(all_delays)) if all_delays else 0.0
+    avg_real_lt = (sum(all_real_lts) / len(all_real_lts)) if all_real_lts else 0.0
+    unreliable_share = (unreliable_order_count / len(order_rows)) if order_rows else 0.0
+
+    scorecard_rows = []
+    quarter_buckets: dict[str, list[bool]] = {}
+    for vendor_name, v in by_vendor.items():
+        delays = v["delays"]
+        v_on_time = (sum(1 for d in delays if d <= 0) / len(delays)) if delays else 0.0
+        v_avg_delay = (sum(delays) / len(delays)) if delays else 0.0
+        v_avg_lt = (sum(v["real_lts"]) / len(v["real_lts"])) if v["real_lts"] else 0.0
+        band = "Good" if v_avg_delay <= good_max_days else ("Poor" if v_avg_delay > poor_min_days else "Watch")
+        months_sorted = sorted(v["monthly"])
+        recent3 = [x for m in months_sorted[-3:] for x in v["monthly"][m]]
+        prior3 = [x for m in months_sorted[-6:-3] for x in v["monthly"][m]]
+        trend_pct = ((sum(recent3) / len(recent3)) - (sum(prior3) / len(prior3))) if (recent3 and prior3) else 0.0
+        scorecard_rows.append(VendorScoreRow(
+            vendor_name=vendor_name, vendor_group=vendor_groups.get(vendor_name, ""), orders_count=v["orders"], value=v["value"],
+            on_time_pct=v_on_time, avg_delay_days=v_avg_delay, real_lt_vs_promised=v_avg_delay, band=band, trend_pct=trend_pct,
+        ))
+        for m, flags in v["monthly"].items():
+            quarter = f"{m[:4]}-Q{(int(m[5:7]) - 1) // 3 + 1}"
+            quarter_buckets.setdefault(quarter, []).extend(flags)
+    scorecard_rows.sort(key=lambda r: -r.orders_count)
+
+    start = (page - 1) * page_size
+    on_time_by_quarter = [OnTimeQuarterPoint(quarter=q, on_time_pct=(sum(f) / len(f)) if f else 0.0) for q, f in sorted(quarter_buckets.items())]
+    promised_vs_actual = [
+        PromisedVsActualPoint(
+            promised_days=(dt.date.fromisoformat(o["promised_on"]) - dt.date.fromisoformat(o["ordered_on"])).days,
+            actual_days=(dt.date.fromisoformat(last_receipt_by_po[o["po_no"]]) - dt.date.fromisoformat(o["ordered_on"])).days,
+        )
+        for o in order_rows if o["po_no"] in last_receipt_by_po
+    ]
+
+    single_source_candidates: dict[tuple[str, str], set[str]] = {}
+    for o in order_rows:
+        vg = vendor_groups.get(o["vendor_name"], "")
+        single_source_candidates.setdefault((o["pl_number"], vg), set()).add(o["vendor_name"])
+    single_source_rows = [
+        SingleSourceRow(pl_number=pl, description=items_by_pl.get(pl, {}).get("description", ""), vendor_group=vg, vendor_name=next(iter(vendors)))
+        for (pl, vg), vendors in single_source_candidates.items() if len(vendors) == 1
+    ]
+
+    return VendorsOut(
+        on_time_pct=on_time_pct, avg_delay_days=avg_delay_days, avg_real_lead_time_days=avg_real_lt, unreliable_share=unreliable_share,
+        scorecard=ScorecardOut(total=len(scorecard_rows), page=page, page_size=page_size, rows=scorecard_rows[start:start + page_size]),
+        promised_vs_actual=promised_vs_actual, on_time_by_quarter=on_time_by_quarter,
+        single_source=SingleSourceOut(total=len(single_source_rows), page=page, page_size=page_size, rows=single_source_rows[start:start + page_size]),
+    )
