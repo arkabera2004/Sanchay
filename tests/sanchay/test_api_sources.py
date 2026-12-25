@@ -10,7 +10,7 @@ ADMIN = {"X-Role": "admin"}
 
 
 def test_sources_lists_imms_udm_ireps_and_linked_tools():
-    res = client.get("/sanchay/sources", params={"data_dir": DATA_DIR})
+    res = client.get("/sanchay/sources", params={})
     assert res.status_code == 200
     body = res.json()
     keys = {s["key"] for s in body["sources"]}
@@ -26,7 +26,7 @@ def test_sources_lists_imms_udm_ireps_and_linked_tools():
 
 
 def test_test_connection_reports_ok_for_a_real_source():
-    res = client.post("/sanchay/sources/imms/test", params={"data_dir": DATA_DIR}, headers=ADMIN)
+    res = client.post("/sanchay/sources/imms/test", params={}, headers=ADMIN)
     assert res.status_code == 200
     body = res.json()
     assert body["ok"] is True
@@ -34,22 +34,22 @@ def test_test_connection_reports_ok_for_a_real_source():
 
 
 def test_test_connection_404_for_an_unknown_source():
-    res = client.post("/sanchay/sources/not-a-source/test", params={"data_dir": DATA_DIR}, headers=ADMIN)
+    res = client.post("/sanchay/sources/not-a-source/test", params={}, headers=ADMIN)
     assert res.status_code == 404
 
 
 def test_source_actions_require_admin():
     """Rights (Board 3 S6.17): admin = sources, runs, audit."""
-    res = client.post("/sanchay/sources/imms/test", params={"data_dir": DATA_DIR})
+    res = client.post("/sanchay/sources/imms/test", params={})
     assert res.status_code == 403
-    res = client.post("/sanchay/sources/extract", params={"data_dir": DATA_DIR}, json={"actor": "officer1"}, headers={"X-Role": "view_only"})
+    res = client.post("/sanchay/sources/extract", params={}, json={"actor": "officer1"}, headers={"X-Role": "view_only"})
     assert res.status_code == 403
 
 
 def test_extract_now_appears_in_history():
-    res = client.post("/sanchay/sources/extract", params={"data_dir": DATA_DIR}, json={"actor": "officer1"}, headers=ADMIN)
+    res = client.post("/sanchay/sources/extract", params={}, json={"actor": "officer1"}, headers=ADMIN)
     assert res.status_code == 200
     assert len(res.json()) == 3
 
-    history = client.get("/sanchay/sources", params={"data_dir": DATA_DIR}).json()["extract_history"]
+    history = client.get("/sanchay/sources", params={}).json()["extract_history"]
     assert any(h["source"] == "imms" and h["result"] == "Done" for h in history)

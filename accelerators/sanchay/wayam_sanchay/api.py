@@ -3,6 +3,7 @@
 import csv
 import datetime as dt
 import functools
+import io
 import json
 import statistics
 import time
@@ -10,25 +11,41 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 
 from core.api import list_runs
 from core.audit import list_audit, write_audit
 from core.llm import call_llm
+from wayam_sanchay.analytics import run_analytics_rollup
 from wayam_sanchay.backtest import accuracy as backtest_accuracy
 from wayam_sanchay.decisions import add_comment, decide_proposal, save_proposal_draft, undo_decision
 from wayam_sanchay.planner import days_without_stock
 from wayam_sanchay.policy import Z_BY_SERVICE_LEVEL, max_cover_days_for_criticality, reorder_point, safety_stock, z_for_criticality
 from wayam_sanchay.purti import latest_po_vendor_by_pair
 from wayam_sanchay.schemas import (
+    AacChangeValue,
+    AbcVedCell,
+    AbcVedOut,
+    AbcVedRow,
+    AbcVedStatCard,
+    AbcVedStatCards,
+    AbcVedTableOut,
     AccuracyMiss,
     AccuracyOut,
     AccuracyWeekPoint,
+    AgeingBucket,
     AskOut,
     AskRequest,
     AskSource,
+    AtRiskOut,
+    AtRiskRow,
+    ByDepotImpactOut,
+    ByDepotImpactRow,
+    ByWeekPoint,
     ClosestToReorderRow,
     CommentRequest,
+    ConsumptionOut,
+    CountValue,
     DecideFirstItem,
     DecideRequest,
     DepotCard,
@@ -40,16 +57,34 @@ from wayam_sanchay.schemas import (
     ExceptionsSummary,
     ExtractHistoryRow,
     ExtractNowRequest,
+    FamilyMonthPoint,
     HomeOut,
+    ImpactAccuracyByPattern,
+    ImpactOut,
+    InventoryBands,
+    InventoryDepotCritPoint,
+    InventoryMonthPoint,
+    InventoryOut,
     ItemDetailOut,
     ItemRow,
     ItemsOut,
+    LevelShiftRow,
+    LevelShiftsOut,
     LinkedTool,
+    MoverRow,
+    MoversOut,
+    NonMovingOut,
+    NonMovingRow,
+    OnTimeQuarterPoint,
+    OrdersFunnel,
+    OrdersOut,
     PatternAccuracy,
+    PatternCounts,
     PolicyDraftOut,
     PolicyDraftRequest,
     PolicyOut,
     PolicyPreviewOut,
+    PromisedVsActualPoint,
     ProposalCommentOut,
     ProposalDetailOut,
     ProposalListRow,
@@ -57,18 +92,29 @@ from wayam_sanchay.schemas import (
     ProposalReasonOut,
     ProposalRightsOut,
     ProposalsOut,
+    RejectReasonRow,
     ReviewedRequest,
     RunCreateRequest,
     RunOut,
+    ScorecardOut,
+    SeasonalityPoint,
     SeriesPoint,
     SimilarItemOut,
+    SingleSourceOut,
+    SingleSourceRow,
     SnapshotOut,
     SourceCard,
     SourceFreshness,
     SourcesOut,
+    SurplusRow,
     TestConnectionOut,
+    TopSurplusOut,
     TransferOpportunity,
     UndoRequest,
+    ValueDueMonthPoint,
+    VendorScoreRow,
+    VendorsOut,
+    WagonsPoint,
     WhatChangedThisWeek,
 )
 from wayam_sanchay.store import get_connection
@@ -189,7 +235,49 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
     if body.auto_approve and result["status"] == "paused":
         _auto_approve_pending_proposals()
         result = workflow.run(params=params, run_id=result["run_id"], start_from=result["step"])
+    if kind == "weekly" and result["status"] in ("done", "paused"):
+        _refresh_analytics(params["data_dir"], params["as_of"])
+        _warm_vendor_lookup_cache(params["data_dir"])
     return RunOut(**result)
+
+
+def _warm_vendor_lookup_cache(data_dir: str) -> None:
+    """F0.4 root cause: _cached_latest_po_vendor_by_pair's lru_cache is
+    empty until the first real request, so whichever request calls
+    GET /sanchay/home first always pays a full ireps_orders.csv parse
+    (thousands of rows) - this is exactly what made the 300ms
+    performance test fail. Pre-warming it here, right after the run
+    that invalidates it, means every request after that - including
+    the first - hits a warm cache."""
+    ireps_path = Path(data_dir) / "ireps_orders.csv"
+    if ireps_path.exists():
+        _cached_latest_po_vendor_by_pair(data_dir, ireps_path.stat().st_mtime)
+
+
+def _refresh_analytics(data_dir: str, as_of: str) -> dict[str, int]:
+    """Post-run job (DESIGN.md's rollup section) - a plain function call
+    after weekly_run, not a new @step. Shared by create_run and
+    POST /sanchay/analytics/refresh."""
+    policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    conn = get_connection()
+    try:
+        counts = run_analytics_rollup(conn, dt.date.fromisoformat(as_of), policy)
+    finally:
+        conn.close()
+    return counts
+
+
+def require_stores_or_controlling(identity: Identity = Depends(current_identity)) -> Identity:
+    if identity.role not in ("stores_officer", "controlling_officer"):
+        raise HTTPException(status_code=403, detail="only a stores or controlling officer may do this")
+    return identity
+
+
+@router.post("/analytics/refresh")
+def refresh_analytics(_: Identity = Depends(require_stores_or_controlling)) -> dict:
+    as_of = _latest_run_as_of(DEFAULT_DATA_DIR) or dt.date.today().isoformat()
+    counts = _refresh_analytics(DEFAULT_DATA_DIR, as_of)
+    return {"refreshed_at": dt.datetime.now(dt.UTC).isoformat(), "rows_by_table": counts}
 
 
 def _last_node_ended_at(run_id: str) -> str | None:
@@ -218,7 +306,7 @@ def _latest_run_as_of(data_dir: str) -> str | None:
 
 
 @router.get("/snapshot")
-def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, state: str | None = None) -> SnapshotOut:
+def get_snapshot(as_of: str | None = None, state: str | None = None) -> SnapshotOut:
     """as_of, source freshness/staleness (Board 3 S6.02) - drives the
     freshness card and the stale state (S05). `as_of` picks the point
     in time staleness is measured against; if not given, the latest
@@ -228,6 +316,7 @@ def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, sta
     variants) - the main dataset has none, so `sources` is empty for
     it, matching `check_freshness()`'s own no-op policy there. `state`
     (S6.18) returns a fixed fixture instead of reading real data."""
+    data_dir = DEFAULT_DATA_DIR
     if (fixture := _state_fixture(state, "snapshot")) is not None:
         return SnapshotOut(**fixture)
     resolved_as_of = as_of or _latest_run_as_of(data_dir)
@@ -244,7 +333,10 @@ def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, sta
             last_extract = dt.date.fromisoformat(info["last_extract"])
             age_hours = (as_of_date - last_extract).days * 24
             display_name = SOURCE_METADATA.get(name, {}).get("name", name)
-            sources.append(SourceFreshness(name=display_name, last_extract=info["last_extract"], rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS))
+            sources.append(SourceFreshness(
+                key=name, display_name=display_name, last_extract=info["last_extract"],
+                rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS,
+            ))
 
     return SnapshotOut(as_of=resolved_as_of, sources=sources)
 
@@ -315,7 +407,7 @@ def _lead_time_grew_vendor_count(data_dir: str, policy_rows: list[dict], items_b
 
 
 @router.get("/home")
-def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> HomeOut:
+def get_home(state: str | None = None) -> HomeOut:
     """Four figures, "Decide first", "What changed this week", and
     exceptions by depot (Board 3 S6.03 · screen 01). `week_of`/
     `run_finished_at` come from the latest matching run; every other
@@ -328,6 +420,7 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
     s13 (run failed) is indistinguishable from s01/s02 (no run yet)
     under this schema, since HomeOut has no run-status field of its
     own (logged in CONTRACT-GAPS.md)."""
+    data_dir = DEFAULT_DATA_DIR
     if (fixture := _state_fixture(state, "home")) is not None:
         return HomeOut(**fixture)
     as_of = _latest_run_as_of(data_dir)
@@ -424,7 +517,6 @@ _TAB_FILTERS = {
 @router.get("/exceptions")
 def get_exceptions(
     workspace: str,
-    data_dir: str = DEFAULT_DATA_DIR,
     tab: Literal["all", "safety", "transfer_possible", "waiting_on_order"] = "all",
     depot: str | None = None,
     page: int = 1,
@@ -436,6 +528,7 @@ def get_exceptions(
     not the richer pattern-specific narrative the mock screen shows,
     which would need new diagnostic rules this stage doesn't build
     (logged in DECISIONS.md)."""
+    data_dir = DEFAULT_DATA_DIR
     as_of = _latest_run_as_of(data_dir)
     as_of_date = dt.date.fromisoformat(as_of) if as_of else None
 
@@ -531,7 +624,6 @@ def get_exceptions(
 @router.get("/items")
 def get_items(
     workspace: str,
-    data_dir: str = DEFAULT_DATA_DIR,
     q: str | None = None,
     depot: str | None = None,
     pattern: str | None = None,
@@ -634,7 +726,7 @@ def get_items(
 
 
 @router.get("/items/{pl}/{depot}")
-def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> ItemDetailOut:
+def get_item_detail(pl: str, depot: str, state: str | None = None) -> ItemDetailOut:
     """Header, 24 months of history, 12 months of forecast with range,
     cover, AAC with reasons, SHAP-derived drivers for Seasonal pairs,
     and a similar-item block for New pairs (Board 3 S6.06 · screen 04,
@@ -687,7 +779,7 @@ def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state
     finally:
         conn.close()
 
-    as_of = _latest_run_as_of(data_dir)
+    as_of = _latest_run_as_of(DEFAULT_DATA_DIR)
     as_of_date = dt.date.fromisoformat(as_of) if as_of else None
 
     open_order_qty, open_order_date, open_order_status, late_days = None, None, "none", None
@@ -1063,11 +1155,11 @@ CRITICALITY_LEVELS = ("safety", "vital", "essential", "desirable")
 
 
 @router.get("/policy")
-def get_policy(data_dir: str = DEFAULT_DATA_DIR) -> PolicyOut:
+def get_policy() -> PolicyOut:
     """The live policy.json + its change history (Board 3 S6.14 ·
     screen 09). Change history reads the audit log directly - no
     separate change-log table."""
-    policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    policy = json.loads((Path(DEFAULT_DATA_DIR) / "policy.json").read_text())
     history = list_audit(entity_type="policy")
     return PolicyOut(policy=policy, change_history=history)
 
@@ -1206,7 +1298,7 @@ def _count_rows(path: Path) -> int:
 
 
 @router.get("/sources")
-def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
+def get_sources() -> SourcesOut:
     """Source cards, linked tools, and extract history (Board 3 S6.15
     · screen 10). Sanchay reads nightly extracts only - this never
     touches a live transaction table and writes nothing back (Board 3
@@ -1215,7 +1307,7 @@ def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
     and this is a view endpoint (< 300ms, S6.20) - counting it live
     belongs in the explicit `test`/`extract` actions, not every page
     load."""
-    data_path = Path(data_dir)
+    data_path = Path(DEFAULT_DATA_DIR)
     status_path = data_path / "extract_status.json"
     status = json.loads(status_path.read_text()) if status_path.exists() else {}
 
@@ -1340,3 +1432,727 @@ def ask_bodham(body: AskRequest, state: str | None = None) -> AskOut:
         answer=answer, used_llm=used_llm, figures=figures, sources=sources,
         follow_ups=FOLLOW_UP_QUESTIONS, proposal_id=proposal["id"] if proposal else None,
     )
+
+
+# --- Analytics (docs/sanchay/analytics/DESIGN.md) ---
+
+def _effective_depot(identity: Identity, depot: str | None) -> str | None:
+    """B6 rights: a stores_officer with an X-Depot header is pinned to
+    their own depot regardless of what `depot` they pass (matches the
+    existing stores_officer + X-Depot pattern in _proposal_rights - no
+    separate depot_officer role exists). controlling_officer/admin/
+    view_only are unrestricted, same as every other analytics-adjacent
+    read endpoint in this build."""
+    if identity.role == "stores_officer" and identity.depot:
+        return identity.depot
+    return depot
+
+
+def _items_lookup(conn) -> dict[str, dict]:
+    return {r["pl_number"]: dict(r) for r in conn.execute("SELECT pl_number, description, family, criticality, unit_rate_rs FROM sanchay_items")}
+
+
+def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str | None, family: str | None, criticality: str | None) -> bool:
+    if depot and depot_code != depot:
+        return False
+    item = items_by_pl.get(pl_number, {})
+    if family and item.get("family") != family:
+        return False
+    return not (criticality and item.get("criticality") != criticality)
+
+
+@router.get("/analytics/inventory")
+def get_inventory_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: int = 12, page: int = 1, page_size: int = 20,
+    identity: Identity = Depends(current_identity),
+) -> InventoryOut:
+    """A1 - stock value, surplus/non-moving bands, top surplus and
+    non-moving/slow-moving tables. Reads only sanchay_an_inventory and
+    sanchay_an_month_end_stock (the rollup), never re-derives from CSVs."""
+    depot = _effective_depot(identity, depot)
+    where, params = ["1=1"], []
+    if depot:
+        where.append("m.depot_code = ?")
+        params.append(depot)
+    if family:
+        where.append("i.family = ?")
+        params.append(family)
+    if criticality:
+        where.append("i.criticality = ?")
+        params.append(criticality)
+    where_sql = " AND ".join(where)
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        inv_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_an_inventory")]
+        inv_rows = [r for r in inv_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+
+        by_month = {
+            r["month"]: r["value"] for r in conn.execute(
+                f"SELECT m.month AS month, SUM(m.on_hand * i.unit_rate_rs) AS value FROM sanchay_an_month_end_stock m "
+                f"JOIN sanchay_items i ON i.pl_number = m.pl_number WHERE {where_sql} GROUP BY m.month", params,
+            )
+        }
+        months_sorted = sorted(by_month)
+        recent_12 = months_sorted[-12:]
+        avg_stock_12mo = (sum(by_month[m] for m in recent_12) / len(recent_12)) if recent_12 else 0.0
+
+        consumption_12mo = 0.0
+        if recent_12:
+            where_d, params_d = ["1=1"], []
+            if depot:
+                where_d.append("d.depot_code = ?")
+                params_d.append(depot)
+            if family:
+                where_d.append("i.family = ?")
+                params_d.append(family)
+            if criticality:
+                where_d.append("i.criticality = ?")
+                params_d.append(criticality)
+            month_in = ",".join("?" * len(recent_12))
+            row = conn.execute(
+                f"SELECT SUM(d.qty_cleaned * i.unit_rate_rs) AS value FROM sanchay_demand_monthly d "
+                f"JOIN sanchay_items i ON i.pl_number = d.pl_number WHERE d.month IN ({month_in}) AND {' AND '.join(where_d)}",
+                recent_12 + params_d,
+            ).fetchone()
+            consumption_12mo = row["value"] or 0.0
+        stock_turns = (consumption_12mo / avg_stock_12mo) if avg_stock_12mo else 0.0
+
+        window_months = months_sorted[-months:]
+        stock_value_by_month = [InventoryMonthPoint(month=m, value=by_month[m]) for m in window_months]
+
+        latest_month = months_sorted[-1] if months_sorted else None
+        stock_value_by_depot = []
+        if latest_month:
+            rows = conn.execute(
+                f"SELECT m.depot_code AS depot_code, i.criticality AS criticality, SUM(m.on_hand * i.unit_rate_rs) AS value "
+                f"FROM sanchay_an_month_end_stock m JOIN sanchay_items i ON i.pl_number = m.pl_number "
+                f"WHERE m.month = ? AND {where_sql} GROUP BY m.depot_code, i.criticality", [latest_month] + params,
+            )
+            stock_value_by_depot = [InventoryDepotCritPoint(depot_code=r["depot_code"], criticality=r["criticality"], value=r["value"]) for r in rows]
+    finally:
+        conn.close()
+
+    stock_value = sum(r["stock_value"] for r in inv_rows)
+    surplus_value = sum(r["surplus_value"] for r in inv_rows)
+    non_moving_value = sum(r["non_moving_value"] for r in inv_rows)
+
+    bands = InventoryBands(
+        healthy=sum(1 for r in inv_rows if r["band"] == "healthy"),
+        at_risk=sum(1 for r in inv_rows if r["band"] == "at_risk"),
+        surplus=sum(1 for r in inv_rows if r["band"] == "surplus"),
+        non_moving=sum(1 for r in inv_rows if r["band"] == "non_moving"),
+    )
+
+    surplus_rows = sorted((r for r in inv_rows if r["surplus_value"] > 0), key=lambda r: -r["surplus_value"])
+    surplus_total = len(surplus_rows)
+    start = (page - 1) * page_size
+    top_surplus = TopSurplusOut(
+        total=surplus_total, page=page, page_size=page_size,
+        rows=[
+            SurplusRow(
+                pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+                depot_code=r["depot_code"],
+                surplus_qty=(r["surplus_value"] / items_by_pl[r["pl_number"]]["unit_rate_rs"]) if items_by_pl.get(r["pl_number"], {}).get("unit_rate_rs") else 0.0,
+                value=r["surplus_value"], needy_depot=r["needy_depot"],
+            )
+            for r in surplus_rows[start:start + page_size]
+        ],
+    )
+
+    slow_max = policy_analytics_thresholds()["slow_moving_max_months_with_issues"]["value"]
+    non_moving_candidates = sorted(
+        (r for r in inv_rows if r["band"] == "non_moving" or (0 < r["issue_months_12mo"] <= slow_max)),
+        key=lambda r: -(r["months_since_last_issue"] or 0),
+    )
+    non_moving_total = len(non_moving_candidates)
+    non_moving = NonMovingOut(
+        total=non_moving_total, page=page, page_size=page_size,
+        rows=[
+            NonMovingRow(
+                pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+                depot_code=r["depot_code"], months_since_last_issue=r["months_since_last_issue"], value=r["non_moving_value"] or 0.0,
+                action="Transfer" if r["needy_depot"] else "Review for disposal",
+            )
+            for r in non_moving_candidates[start:start + page_size]
+        ],
+    )
+
+    return InventoryOut(
+        stock_value=stock_value, stock_turns=stock_turns, surplus_value=surplus_value, non_moving_value=non_moving_value,
+        stock_value_by_month=stock_value_by_month, stock_value_by_depot=stock_value_by_depot, bands=bands,
+        top_surplus=top_surplus, non_moving=non_moving,
+    )
+
+
+def policy_analytics_thresholds() -> dict:
+    return json.loads((Path(DEFAULT_DATA_DIR) / "policy.json").read_text())["analytics_thresholds"]
+
+
+_CONTROL_GUIDE = {
+    "AV": "weekly, tight", "AE": "weekly, tight", "AD": "every two weeks, tight",
+    "BV": "weekly, tight", "BE": "every two weeks, moderate", "BD": "monthly, moderate",
+    "CV": "every two weeks, moderate", "CE": "monthly, loose", "CD": "monthly, loose",
+}
+
+
+@router.get("/analytics/abc-ved")
+def get_abc_ved_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: int = 12, cell: str | None = None, page: int = 1, page_size: int = 20,
+    identity: Identity = Depends(current_identity),
+) -> AbcVedOut:
+    """A2 - the ABC x VED matrix, stat cards and the item table. ABC/VED
+    classes are item-level (sanchay_an_abc_ved, DESIGN.md's open question
+    #1); `depot` narrows to items actually stocked there and narrows the
+    stock-value column, not the classification itself."""
+    depot = _effective_depot(identity, depot)
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        abc_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_an_abc_ved")]
+        depots_by_pl: dict[str, set[str]] = {}
+        for r in conn.execute("SELECT pl_number, depot_code FROM sanchay_item_depot"):
+            depots_by_pl.setdefault(r["pl_number"], set()).add(r["depot_code"])
+        stock_value_by_pair = {(r["pl_number"], r["depot_code"]): r["on_hand"] for r in conn.execute("SELECT pl_number, depot_code, on_hand FROM sanchay_stock_policy")}
+        policy = json.loads((Path(DEFAULT_DATA_DIR) / "policy.json").read_text())
+    finally:
+        conn.close()
+
+    def matches(r):
+        item = items_by_pl.get(r["pl_number"], {})
+        if family and item.get("family") != family:
+            return False
+        if criticality and item.get("criticality") != criticality:
+            return False
+        return not (depot and depot not in depots_by_pl.get(r["pl_number"], set()))
+
+    abc_rows = [r for r in abc_rows if matches(r)]
+
+    matrix_counts: dict[tuple[str, str], list] = {}
+    for r in abc_rows:
+        key = (r["abc_class"], r["ved_class"])
+        agg = matrix_counts.setdefault(key, [0, 0.0])
+        agg[0] += 1
+        agg[1] += r["annual_value"]
+    matrix = [AbcVedCell(abc=a, ved=v, count=c, value=val) for (a, v), (c, val) in sorted(matrix_counts.items())]
+
+    def stat_card(predicate) -> AbcVedStatCard:
+        matching = [r for r in abc_rows if predicate(r)]
+        return AbcVedStatCard(count=len(matching), value=sum(r["annual_value"] for r in matching))
+
+    stat_cards = AbcVedStatCards(
+        a_items=stat_card(lambda r: r["abc_class"] == "A"),
+        v_items=stat_card(lambda r: r["ved_class"] == "V"),
+        av_items=stat_card(lambda r: r["abc_class"] == "A" and r["ved_class"] == "V"),
+        cd_items=stat_card(lambda r: r["abc_class"] == "C" and r["ved_class"] == "D"),
+    )
+
+    if cell:
+        abc_rows = [r for r in abc_rows if f"{r['abc_class']}{r['ved_class']}" == cell]
+
+    def row_stock_value(pl_number: str) -> float:
+        unit_rate = items_by_pl.get(pl_number, {}).get("unit_rate_rs", 0.0)
+        pairs = [(pl_number, depot)] if depot else [(pl_number, d) for d in depots_by_pl.get(pl_number, set())]
+        return sum(stock_value_by_pair.get(p, 0.0) for p in pairs) * unit_rate
+
+    total = len(abc_rows)
+    start = (page - 1) * page_size
+    table_rows = []
+    for r in sorted(abc_rows, key=lambda r: -r["annual_value"])[start:start + page_size]:
+        item = items_by_pl.get(r["pl_number"], {})
+        table_rows.append(AbcVedRow(
+            pl_number=r["pl_number"], description=item.get("description", ""), family=item.get("family", ""),
+            abc_class=r["abc_class"], ved_class=r["ved_class"], annual_value=r["annual_value"],
+            service_level=policy["service_level_by_criticality"].get(item.get("criticality", ""), {}).get("value"),
+            review_period=policy["review_period_by_criticality"].get(item.get("criticality", ""), {}).get("value"),
+            stock_value=row_stock_value(r["pl_number"]),
+        ))
+
+    return AbcVedOut(
+        matrix=matrix, stat_cards=stat_cards, control_guide=_CONTROL_GUIDE,
+        table=AbcVedTableOut(total=total, page=page, page_size=page_size, rows=table_rows),
+    )
+
+
+@router.get("/analytics/consumption")
+def get_consumption_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: int = 12, page: int = 1, page_size: int = 20,
+    identity: Identity = Depends(current_identity),
+) -> ConsumptionOut:
+    """A3 - monthly issues by family, seasonality, fleet-normalised
+    issues by depot, biggest movers and level shifts. The line/heatmap
+    sections read the family-level rollup (sanchay_an_consumption);
+    movers/level-shifts read sanchay_demand_monthly/sanchay_profile
+    directly, per DESIGN.md (cheap enough at this scale)."""
+    depot = _effective_depot(identity, depot)
+    mover_cut = policy_analytics_thresholds()["mover_change_pct"]["value"]
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        depot_key = depot or None
+        rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM sanchay_an_consumption WHERE depot_code IS ? AND (? IS NULL OR family = ?)",
+                (depot_key, family, family),
+            )
+        ]
+        if criticality:
+            fam_with_crit = {r["family"] for r in items_by_pl.values() if r["criticality"] == criticality}
+            rows = [r for r in rows if r["family"] in fam_with_crit]
+
+        months_sorted = sorted({r["month"] for r in rows})
+        recent_12, prior_12 = months_sorted[-12:], months_sorted[-24:-12]
+        issues_value_12mo = sum(r["value"] for r in rows if r["month"] in recent_12)
+        prior_value_12mo = sum(r["value"] for r in rows if r["month"] in prior_12)
+        growth_pct = ((issues_value_12mo - prior_value_12mo) / prior_value_12mo) if prior_value_12mo else 0.0
+
+        window_months = months_sorted[-months:]
+        by_family_month = [FamilyMonthPoint(family=r["family"], month=r["month"], qty=r["qty"]) for r in rows if r["month"] in window_months]
+
+        by_family_overall: dict[str, list[float]] = {}
+        for r in rows:
+            by_family_overall.setdefault(r["family"], []).append(r["qty"])
+        seasonality = []
+        for family_name, qtys in by_family_overall.items():
+            overall_avg = sum(qtys) / len(qtys) if qtys else 0.0
+            by_cal_month: dict[int, list[float]] = {}
+            for r in rows:
+                if r["family"] == family_name:
+                    by_cal_month.setdefault(int(r["month"][5:7]), []).append(r["qty"])
+            for cal_month, vals in sorted(by_cal_month.items()):
+                avg_val = sum(vals) / len(vals)
+                seasonality.append(SeasonalityPoint(family=family_name, calendar_month=cal_month, index=(avg_val / overall_avg) if overall_avg else 0.0))
+
+        pattern_rows = conn.execute(
+            "SELECT p.pattern_label AS pattern, COUNT(*) AS n FROM sanchay_profile p "
+            "JOIN sanchay_items i ON i.pl_number = p.pl_number "
+            "WHERE (? IS NULL OR p.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?) "
+            "GROUP BY p.pattern_label",
+            (depot, depot, family, family, criticality, criticality),
+        )
+        pattern_counts = PatternCounts(**{r["pattern"]: r["n"] for r in pattern_rows if r["pattern"] in ("Seasonal", "Lumpy", "Steady", "New")})
+
+        depot_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM sanchay_an_consumption WHERE depot_code IS NOT NULL AND (? IS NULL OR depot_code = ?) AND (? IS NULL OR family = ?)",
+                (depot, depot, family, family),
+            )
+        ]
+        latest_month = max((r["month"] for r in depot_rows), default=None)
+        wagons_by_depot_month = {(r["depot_code"], r["month"]): r["wagons_based"] for r in conn.execute("SELECT depot_code, month, wagons_based FROM sanchay_an_fleet_holdings")}
+        qty_by_depot: dict[str, float] = {}
+        for r in depot_rows:
+            if r["month"] == latest_month:
+                qty_by_depot[r["depot_code"]] = qty_by_depot.get(r["depot_code"], 0.0) + r["qty"]
+        issues_per_100_wagons = []
+        for depot_code, qty in sorted(qty_by_depot.items()):
+            wagons = wagons_by_depot_month.get((depot_code, latest_month), 0)
+            issues_per_100_wagons.append(WagonsPoint(depot_code=depot_code, value=(qty / wagons * 100) if wagons else 0.0))
+
+        pair_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT d.pl_number AS pl_number, d.depot_code AS depot_code, d.month AS month, d.qty_cleaned AS qty "
+                "FROM sanchay_demand_monthly d JOIN sanchay_items i ON i.pl_number = d.pl_number "
+                "WHERE (? IS NULL OR d.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?)",
+                (depot, depot, family, family, criticality, criticality),
+            )
+        ]
+        level_shift_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT p.pl_number AS pl_number, p.depot_code AS depot_code, p.level_shift_pct AS shift_pct, p.level_shift_note AS note "
+                "FROM sanchay_profile p JOIN sanchay_items i ON i.pl_number = p.pl_number "
+                "WHERE p.level_shift_detected = 1 AND (? IS NULL OR p.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?)",
+                (depot, depot, family, family, criticality, criticality),
+            )
+        ]
+    finally:
+        conn.close()
+
+    by_pair: dict[tuple[str, str], list] = {}
+    for r in pair_rows:
+        by_pair.setdefault((r["pl_number"], r["depot_code"]), []).append(r)
+    movers = []
+    for (pl_number, depot_code), pair in by_pair.items():
+        pair_months = sorted({r["month"] for r in pair})
+        last6 = sum(r["qty"] for r in pair if r["month"] in pair_months[-6:])
+        prior6 = sum(r["qty"] for r in pair if r["month"] in pair_months[-12:-6])
+        change_pct = ((last6 - prior6) / prior6) if prior6 else (1.0 if last6 > 0 else 0.0)
+        if abs(change_pct) >= mover_cut:
+            movers.append((pl_number, depot_code, last6, prior6, change_pct))
+    movers.sort(key=lambda m: -abs(m[4]))
+    start = (page - 1) * page_size
+    movers_rows = [
+        MoverRow(pl_number=pl, description=items_by_pl.get(pl, {}).get("description", ""), depot_code=dep, last_6mo=l6, prior_6mo=p6, change_pct=chg)
+        for pl, dep, l6, p6, chg in movers[start:start + page_size]
+    ]
+
+    level_shift_table = [
+        LevelShiftRow(pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""), depot_code=r["depot_code"], shift_pct=r["shift_pct"] or 0.0, note=r["note"] or "")
+        for r in level_shift_rows[start:start + page_size]
+    ]
+
+    return ConsumptionOut(
+        issues_value_12mo=issues_value_12mo, growth_pct=growth_pct, pattern_counts=pattern_counts,
+        by_family_month=by_family_month, seasonality=seasonality, issues_per_100_wagons=issues_per_100_wagons,
+        movers=MoversOut(total=len(movers), page=page, page_size=page_size, rows=movers_rows),
+        level_shifts=LevelShiftsOut(total=len(level_shift_rows), page=page, page_size=page_size, rows=level_shift_table),
+    )
+
+
+@router.get("/analytics/vendors")
+def get_vendors_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: int = 12, page: int = 1, page_size: int = 20,
+    identity: Identity = Depends(current_identity),
+) -> VendorsOut:
+    """A4 - on-time/delay/real-lead-time stat cards, the vendor
+    scorecard, promised-vs-actual scatter, on-time-by-quarter and
+    single-source items. Reads sanchay_orders/sanchay_an_receipts
+    directly (order-level, ~9.6K rows - DESIGN.md's own note that this
+    is cheap enough per request without a further rollup), not the
+    vendor rollup table, so depot/family/criticality can filter which
+    orders count."""
+    depot = _effective_depot(identity, depot)
+    thresholds = policy_analytics_thresholds()
+    good_max_days, poor_min_days = thresholds["vendor_band_avg_delay_days"]["value"]
+    on_time_window_days = thresholds["vendor_on_time_window_days"]["value"]
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        vendor_groups = {r["name"]: r["vendor_group"] for r in conn.execute("SELECT name, vendor_group FROM sanchay_vendors")}
+        mean_lead_time_by_vendor = {r["name"]: r["mean_lead_time_days"] for r in conn.execute("SELECT name, mean_lead_time_days FROM sanchay_vendors")}
+        unreliable_vendors = {r["name"] for r in conn.execute("SELECT name FROM sanchay_vendors WHERE unreliable = 1")}
+        last_receipt_by_po = {r["po_no"]: r["last_received"] for r in conn.execute("SELECT po_no, MAX(received_on) AS last_received FROM sanchay_an_receipts GROUP BY po_no")}
+        order_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT o.po_no, o.pl_number, o.depot_code, o.vendor_name, o.qty, o.ordered_on, o.promised_on "
+                "FROM sanchay_orders o JOIN sanchay_items i ON i.pl_number = o.pl_number "
+                "WHERE (? IS NULL OR o.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?)",
+                (depot, depot, family, family, criticality, criticality),
+            )
+        ]
+    finally:
+        conn.close()
+
+    by_vendor: dict[str, dict] = {}
+    all_delays, all_real_lts = [], []
+    unreliable_order_count = 0
+    for o in order_rows:
+        v = by_vendor.setdefault(o["vendor_name"], {"orders": 0, "value": 0.0, "delays": [], "real_lts": [], "monthly": {}})
+        v["orders"] += 1
+        v["value"] += o["qty"] * items_by_pl.get(o["pl_number"], {}).get("unit_rate_rs", 0.0)
+        if o["vendor_name"] in unreliable_vendors:
+            unreliable_order_count += 1
+        last_received = last_receipt_by_po.get(o["po_no"])
+        if last_received is None:
+            continue
+        delay_days = (dt.date.fromisoformat(last_received) - dt.date.fromisoformat(o["promised_on"])).days
+        real_lt = (dt.date.fromisoformat(last_received) - dt.date.fromisoformat(o["ordered_on"])).days
+        v["delays"].append(delay_days)
+        v["real_lts"].append(real_lt)
+        all_delays.append(delay_days)
+        all_real_lts.append(real_lt)
+        v["monthly"].setdefault(o["ordered_on"][:7], []).append(delay_days <= on_time_window_days)
+
+    # F0.2: "on-time vs promised_on" (delay <= 0) is near-zero for every
+    # vendor by construction (CONTRACT-GAPS.md) - the headline instead
+    # reads "delivered within <window> days of promise", a threshold
+    # settable in policy.json, which does differentiate vendors.
+    delivered_within_window_pct = (sum(1 for d in all_delays if d <= on_time_window_days) / len(all_delays)) if all_delays else 0.0
+    avg_delay_days = (sum(all_delays) / len(all_delays)) if all_delays else 0.0
+    avg_real_lt = (sum(all_real_lts) / len(all_real_lts)) if all_real_lts else 0.0
+    unreliable_share = (unreliable_order_count / len(order_rows)) if order_rows else 0.0
+
+    scorecard_rows = []
+    quarter_buckets: dict[str, list[bool]] = {}
+    for vendor_name, v in by_vendor.items():
+        delays = v["delays"]
+        v_delivered_within_window = (sum(1 for d in delays if d <= on_time_window_days) / len(delays)) if delays else 0.0
+        v_avg_delay = (sum(delays) / len(delays)) if delays else 0.0
+        v_avg_lt = (sum(v["real_lts"]) / len(v["real_lts"])) if v["real_lts"] else 0.0
+        real_lt_vs_promised = v_avg_lt - mean_lead_time_by_vendor.get(vendor_name, v_avg_lt)
+        band = "Good" if v_avg_delay <= good_max_days else ("Poor" if v_avg_delay > poor_min_days else "Watch")
+        months_sorted = sorted(v["monthly"])
+        recent3 = [x for m in months_sorted[-3:] for x in v["monthly"][m]]
+        prior3 = [x for m in months_sorted[-6:-3] for x in v["monthly"][m]]
+        trend_pct = ((sum(recent3) / len(recent3)) - (sum(prior3) / len(prior3))) if (recent3 and prior3) else 0.0
+        scorecard_rows.append(VendorScoreRow(
+            vendor_name=vendor_name, vendor_group=vendor_groups.get(vendor_name, ""), orders_count=v["orders"], value=v["value"],
+            delivered_within_window_pct=v_delivered_within_window, avg_delay_days=v_avg_delay, real_lt_vs_promised=real_lt_vs_promised, band=band, trend_pct=trend_pct,
+        ))
+        for m, flags in v["monthly"].items():
+            quarter = f"{m[:4]}-Q{(int(m[5:7]) - 1) // 3 + 1}"
+            quarter_buckets.setdefault(quarter, []).extend(flags)
+    scorecard_rows.sort(key=lambda r: -r.orders_count)
+
+    start = (page - 1) * page_size
+    on_time_by_quarter = [OnTimeQuarterPoint(quarter=q, delivered_within_window_pct=(sum(f) / len(f)) if f else 0.0) for q, f in sorted(quarter_buckets.items())]
+    promised_vs_actual = [
+        PromisedVsActualPoint(
+            promised_days=(dt.date.fromisoformat(o["promised_on"]) - dt.date.fromisoformat(o["ordered_on"])).days,
+            actual_days=(dt.date.fromisoformat(last_receipt_by_po[o["po_no"]]) - dt.date.fromisoformat(o["ordered_on"])).days,
+        )
+        for o in order_rows if o["po_no"] in last_receipt_by_po
+    ]
+
+    single_source_candidates: dict[tuple[str, str], set[str]] = {}
+    for o in order_rows:
+        vg = vendor_groups.get(o["vendor_name"], "")
+        single_source_candidates.setdefault((o["pl_number"], vg), set()).add(o["vendor_name"])
+    single_source_rows = [
+        SingleSourceRow(pl_number=pl, description=items_by_pl.get(pl, {}).get("description", ""), vendor_group=vg, vendor_name=next(iter(vendors)))
+        for (pl, vg), vendors in single_source_candidates.items() if len(vendors) == 1
+    ]
+
+    return VendorsOut(
+        delivered_within_window_pct=delivered_within_window_pct, avg_delay_days=avg_delay_days, avg_real_lead_time_days=avg_real_lt, unreliable_share=unreliable_share,
+        scorecard=ScorecardOut(total=len(scorecard_rows), page=page, page_size=page_size, rows=scorecard_rows[start:start + page_size]),
+        promised_vs_actual=promised_vs_actual, on_time_by_quarter=on_time_by_quarter,
+        single_source=SingleSourceOut(total=len(single_source_rows), page=page, page_size=page_size, rows=single_source_rows[start:start + page_size]),
+    )
+
+
+_AGEING_ORDER = ["0-30", "31-60", "61-90", "90+"]
+
+
+@router.get("/analytics/orders")
+def get_orders_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: int = 12, page: int = 1, page_size: int = 20,
+    identity: Identity = Depends(current_identity),
+) -> OrdersOut:
+    """A5 - open/overdue/lands-after-stockout stat cards, ageing
+    buckets (overdue only - "current" open orders aren't aged), value
+    due in the next 6 months, the at-risk dues table, and the proposal
+    funnel. `months` (F0.6's answer to DESIGN.md's open question #2)
+    means "orders placed in the last N months" - it narrows the ageing/
+    value-due/at-risk sections, but open_orders/overdue/
+    lands_after_stockout_count always cover every open order regardless
+    of when it was placed."""
+    depot = _effective_depot(identity, depot)
+    as_of = _latest_run_as_of(DEFAULT_DATA_DIR)
+    as_of_date = dt.date.fromisoformat(as_of) if as_of else dt.date.today()
+    cutoff_month_index = as_of_date.year * 12 + (as_of_date.month - 1) - months
+    period_cutoff = dt.date(cutoff_month_index // 12, cutoff_month_index % 12 + 1, 1)
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        cover_by_pair = {(r["pl_number"], r["depot_code"]): r["days_of_cover"] for r in conn.execute("SELECT pl_number, depot_code, days_of_cover FROM sanchay_stock_policy")}
+        proposal_by_pair = {(r["pl_number"], r["depot_code"]): r["id"] for r in conn.execute("SELECT id, pl_number, depot_code FROM sanchay_proposal")}
+        order_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT ao.*, o.ordered_on AS ordered_on FROM sanchay_an_orders ao JOIN sanchay_orders o ON o.po_no = ao.po_no"
+            )
+        ]
+        order_rows = [r for r in order_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+
+        proposals = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal")]
+        proposals = [p for p in proposals if _item_matches(items_by_pl, p["pl_number"], p["depot_code"], depot, family, criticality)]
+    finally:
+        conn.close()
+
+    open_orders = CountValue(count=len(order_rows), value=sum(r["value"] for r in order_rows))
+    overdue_rows_all = [r for r in order_rows if r["bucket"] != "current"]
+    overdue = CountValue(count=len(overdue_rows_all), value=sum(r["value"] for r in overdue_rows_all))
+    lands_after_stockout_count = sum(1 for r in order_rows if r["gap_days"] is not None and r["gap_days"] > 0)
+
+    period_rows = [r for r in order_rows if dt.date.fromisoformat(r["ordered_on"]) >= period_cutoff]
+    overdue_rows = [r for r in period_rows if r["bucket"] != "current"]
+
+    bucket_counts = {b: [0, 0.0] for b in _AGEING_ORDER}
+    for r in overdue_rows:
+        agg = bucket_counts.setdefault(r["bucket"], [0, 0.0])
+        agg[0] += 1
+        agg[1] += r["value"]
+    ageing = [AgeingBucket(bucket=b, count=bucket_counts[b][0], value=bucket_counts[b][1]) for b in _AGEING_ORDER]
+
+    next6_start = as_of_date.replace(day=1)
+    next6_months = [((next6_start.year * 12 + next6_start.month - 1 + k) // 12, (next6_start.year * 12 + next6_start.month - 1 + k) % 12 + 1) for k in range(6)]
+    next6_labels = {f"{y:04d}-{m:02d}" for y, m in next6_months}
+    value_by_month: dict[str, float] = {}
+    for r in period_rows:
+        month_label = r["due_on"][:7]
+        if month_label in next6_labels:
+            value_by_month[month_label] = value_by_month.get(month_label, 0.0) + r["value"]
+    value_due_by_month = [ValueDueMonthPoint(month=m, value=value_by_month.get(m, 0.0)) for m in sorted(next6_labels)]
+
+    at_risk_rows = sorted(
+        (r for r in period_rows if r["bucket"] != "current" or (r["gap_days"] is not None and r["gap_days"] > 0)),
+        key=lambda r: (-r["days_late"], -(r["gap_days"] or 0)),
+    )
+    start = (page - 1) * page_size
+    at_risk = AtRiskOut(
+        total=len(at_risk_rows), page=page, page_size=page_size,
+        rows=[
+            AtRiskRow(
+                po_no=r["po_no"], pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+                depot_code=r["depot_code"], vendor_name=r["vendor_name"], due_on=r["due_on"], days_late=r["days_late"],
+                days_of_cover=cover_by_pair.get((r["pl_number"], r["depot_code"])), gap_days=r["gap_days"],
+                proposal_id=proposal_by_pair.get((r["pl_number"], r["depot_code"])),
+            )
+            for r in at_risk_rows[start:start + page_size]
+        ],
+    )
+
+    funnel = OrdersFunnel(
+        drafted=len(proposals),
+        approved=sum(1 for p in proposals if p["status"] == "approve"),
+        demand_raised=sum(1 for p in proposals if p["status"] == "approve" and p["demand_qty"] > 0),
+    )
+
+    return OrdersOut(
+        open_orders=open_orders, overdue=overdue, lands_after_stockout_count=lands_after_stockout_count,
+        ageing=ageing, value_due_by_month=value_due_by_month, at_risk=at_risk, funnel=funnel,
+    )
+
+
+@router.get("/analytics/impact")
+def get_impact_analytics(
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: int = 12, page: int = 1, page_size: int = 20,
+    identity: Identity = Depends(current_identity),
+) -> ImpactOut:
+    """A6 - decided/approval-rate/median-time/moved-out-of-30d stat
+    cards, approve/change/reject by week, reject reasons, Sanchay vs
+    AAC accuracy by pattern (reuses get_accuracy(), not re-derived), AAC
+    change value, and a by-depot table. `moved_out_of_30d_count` is an
+    approximation (DESIGN.md's open question #3): no history table
+    records a pair's exception tags at proposal-creation time, so it
+    counts approved proposals whose pair is not an exception *today*."""
+    depot = _effective_depot(identity, depot)
+    cutoff = (dt.date.today() - dt.timedelta(days=31 * months)).isoformat()
+
+    conn = get_connection()
+    try:
+        items_by_pl = _items_lookup(conn)
+        impact_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT ai.*, p.decided_at AS decided_at, p.pl_number AS pl_number FROM sanchay_an_impact ai "
+                "JOIN sanchay_proposal p ON p.id = ai.proposal_id WHERE p.decided_at >= ?",
+                (cutoff,),
+            )
+        ]
+        impact_rows = [r for r in impact_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+
+        reject_rows = conn.execute(
+            "SELECT p.decision_reason AS reason, COUNT(*) AS n FROM sanchay_proposal p "
+            "JOIN sanchay_items i ON i.pl_number = p.pl_number "
+            "WHERE p.status = 'reject' AND (? IS NULL OR p.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?) "
+            "GROUP BY p.decision_reason", (depot, depot, family, family, criticality, criticality),
+        )
+        reject_reasons = [RejectReasonRow(reason=r["reason"] or "", count=r["n"]) for r in reject_rows]
+
+        exception_by_pair = {(r["pl_number"], r["depot_code"]): bool(r["is_exception"]) for r in conn.execute("SELECT pl_number, depot_code, is_exception FROM sanchay_stock_policy")}
+        aac_rows = conn.execute(
+            "SELECT sp.pl_number AS pl_number, sp.depot_code AS depot_code, sp.aac_proposed AS aac_proposed, "
+            "id.aac_on_record AS aac_on_record, i.unit_rate_rs AS unit_rate_rs "
+            "FROM sanchay_stock_policy sp JOIN sanchay_item_depot id ON id.pl_number = sp.pl_number AND id.depot_code = sp.depot_code "
+            "JOIN sanchay_items i ON i.pl_number = sp.pl_number",
+        )
+        aac_rows = [dict(r) for r in aac_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+    finally:
+        conn.close()
+
+    decided_count = len(impact_rows)
+    approved = [r for r in impact_rows if r["status"] == "approve"]
+    approval_rate = (len(approved) / decided_count) if decided_count else 0.0
+    decide_hours = sorted(r["decide_seconds"] / 3600 for r in impact_rows if r["decide_seconds"] is not None)
+    median_decide_hours = statistics.median(decide_hours) if decide_hours else None
+    moved_out_of_30d_count = sum(1 for r in approved if exception_by_pair.get((r["pl_number"], r["depot_code"])) is False)
+
+    by_week_counts: dict[str, dict[str, int]] = {}
+    for r in impact_rows:
+        week = r["decided_week"] or ""
+        wk = by_week_counts.setdefault(week, {"approve": 0, "change": 0, "reject": 0})
+        if r["status"] in wk:
+            wk[r["status"]] += 1
+    by_week = [ByWeekPoint(week=w, approved=c["approve"], changed=c["change"], rejected=c["reject"]) for w, c in sorted(by_week_counts.items())]
+
+    buy_more = sum((r["aac_proposed"] - (r["aac_on_record"] or 0)) * r["unit_rate_rs"] for r in aac_rows if r["aac_on_record"] is not None and r["aac_proposed"] > r["aac_on_record"])
+    buy_less = sum((r["aac_proposed"] - (r["aac_on_record"] or 0)) * r["unit_rate_rs"] for r in aac_rows if r["aac_on_record"] is not None and r["aac_proposed"] < r["aac_on_record"])
+
+    by_depot_agg: dict[str, dict] = {}
+    for r in impact_rows:
+        agg = by_depot_agg.setdefault(r["depot_code"], {"n": 0, "approved": 0, "hours": [], "value": 0.0})
+        agg["n"] += 1
+        if r["status"] == "approve":
+            agg["approved"] += 1
+            agg["value"] += r["value"]
+        if r["decide_seconds"] is not None:
+            agg["hours"].append(r["decide_seconds"] / 3600)
+    start = (page - 1) * page_size
+    by_depot_rows = [
+        ByDepotImpactRow(
+            depot_code=d, proposals=agg["n"], approval_pct=(agg["approved"] / agg["n"]) if agg["n"] else 0.0,
+            median_decide_hours=statistics.median(agg["hours"]) if agg["hours"] else None, value_approved=agg["value"],
+        )
+        for d, agg in sorted(by_depot_agg.items())
+    ]
+
+    accuracy = get_accuracy(weeks=months)
+
+    return ImpactOut(
+        decided_count=decided_count, approval_rate=approval_rate, median_decide_hours=median_decide_hours,
+        moved_out_of_30d_count=moved_out_of_30d_count, by_week=by_week, reject_reasons=reject_reasons,
+        accuracy_by_pattern=[ImpactAccuracyByPattern(pattern=p.pattern, sanchay_accuracy_pct=p.accuracy_pct, aac_accuracy_pct=p.aac_accuracy_pct) for p in accuracy.by_pattern],
+        aac_change_value=AacChangeValue(buy_more=buy_more, buy_less=buy_less),
+        by_depot=ByDepotImpactOut(total=len(by_depot_rows), page=page, page_size=page_size, rows=by_depot_rows[start:start + page_size]),
+    )
+
+
+_EXPORT_ROWS_LIMIT = 1_000_000  # effectively "all rows" at this dataset's scale
+
+
+@router.get("/analytics/{page}/export")
+def export_analytics_csv(
+    page: Literal["inventory", "abc-ved", "consumption", "vendors", "orders", "impact"],
+    table: str,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    months: int = 12,
+    identity: Identity = Depends(current_identity),
+) -> Response:
+    """B5 - same filters, same rows as the page's own table section, as
+    text/csv. Calls straight into that page's own GET endpoint with a
+    page_size covering every matching row, so a mismatch between the
+    export and the screen can't happen by construction."""
+    kwargs = {
+        "depot": depot, "family": family, "criticality": criticality, "months": months,
+        "page": 1, "page_size": _EXPORT_ROWS_LIMIT, "identity": identity,
+    }
+    rows: list | None = None
+    if page == "inventory":
+        data = get_inventory_analytics(**kwargs)
+        rows = {"top_surplus": data.top_surplus.rows, "non_moving": data.non_moving.rows}.get(table)
+    elif page == "abc-ved":
+        data = get_abc_ved_analytics(**kwargs)
+        rows = {"table": data.table.rows}.get(table)
+    elif page == "consumption":
+        data = get_consumption_analytics(**kwargs)
+        rows = {"movers": data.movers.rows, "level_shifts": data.level_shifts.rows}.get(table)
+    elif page == "vendors":
+        data = get_vendors_analytics(**kwargs)
+        rows = {"scorecard": data.scorecard.rows, "single_source": data.single_source.rows}.get(table)
+    elif page == "orders":
+        data = get_orders_analytics(**kwargs)
+        rows = {"at_risk": data.at_risk.rows}.get(table)
+    elif page == "impact":
+        data = get_impact_analytics(**kwargs)
+        rows = {"by_depot": data.by_depot.rows}.get(table)
+
+    if rows is None:
+        raise HTTPException(status_code=404, detail=f"no exportable table {table!r} on page {page!r}")
+
+    buf = io.StringIO()
+    if rows:
+        fieldnames = list(rows[0].model_dump().keys())
+        writer = csv.DictWriter(buf, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(r.model_dump() for r in rows)
+    return Response(content=buf.getvalue(), media_type="text/csv")

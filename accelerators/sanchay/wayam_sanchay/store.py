@@ -203,6 +203,108 @@ CREATE TABLE IF NOT EXISTS sanchay_proposal_comment (
     created_at TEXT NOT NULL,
     FOREIGN KEY (proposal_id) REFERENCES sanchay_proposal (id)
 );
+
+-- Analytics intake (docs/sanchay/analytics/DATA-AUDIT.md): raw history
+-- read by data_intake but never persisted anywhere before this.
+CREATE TABLE IF NOT EXISTS sanchay_an_month_end_stock (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    on_hand REAL NOT NULL,
+    days_at_zero INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (pl_number, depot_code, month)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_receipts (
+    po_no TEXT NOT NULL,
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    received_on TEXT NOT NULL,
+    qty REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_an_receipts_po ON sanchay_an_receipts (po_no);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_fleet_holdings (
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    wagons_based INTEGER NOT NULL,
+    PRIMARY KEY (depot_code, month)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_overhaul_schedule (
+    depot_code TEXT NOT NULL,
+    month TEXT NOT NULL,
+    wagons_due INTEGER NOT NULL,
+    PRIMARY KEY (depot_code, month)
+);
+CREATE INDEX IF NOT EXISTS idx_an_month_end_stock_month ON sanchay_an_month_end_stock (month);
+
+-- Analytics rollup (docs/sanchay/analytics/DESIGN.md): one table per page,
+-- written by analytics.run_analytics_rollup() after every weekly run and
+-- by POST /sanchay/analytics/refresh. Endpoints read only these tables.
+CREATE TABLE IF NOT EXISTS sanchay_an_inventory (
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    stock_value REAL NOT NULL,
+    surplus_value REAL NOT NULL DEFAULT 0,
+    non_moving_value REAL NOT NULL DEFAULT 0,
+    months_since_last_issue INTEGER,
+    issue_months_12mo INTEGER NOT NULL DEFAULT 0,
+    band TEXT NOT NULL,
+    needy_depot TEXT,
+    PRIMARY KEY (pl_number, depot_code)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_abc_ved (
+    pl_number TEXT PRIMARY KEY,
+    abc_class TEXT NOT NULL,
+    ved_class TEXT NOT NULL,
+    annual_value REAL NOT NULL,
+    value_share REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_consumption (
+    family TEXT NOT NULL,
+    depot_code TEXT,
+    month TEXT NOT NULL,
+    qty REAL NOT NULL,
+    value REAL NOT NULL,
+    PRIMARY KEY (family, depot_code, month)
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_vendors (
+    vendor_name TEXT PRIMARY KEY,
+    vendor_group TEXT NOT NULL,
+    orders_count INTEGER NOT NULL,
+    value REAL NOT NULL,
+    on_time_pct REAL NOT NULL,
+    avg_delay_days REAL NOT NULL,
+    avg_real_lead_time_days REAL NOT NULL,
+    band TEXT NOT NULL,
+    trend_pct REAL NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_orders (
+    po_no TEXT PRIMARY KEY,
+    pl_number TEXT NOT NULL,
+    depot_code TEXT NOT NULL,
+    vendor_name TEXT NOT NULL,
+    due_on TEXT NOT NULL,
+    days_late INTEGER NOT NULL DEFAULT 0,
+    bucket TEXT NOT NULL,
+    value REAL NOT NULL,
+    gap_days REAL
+);
+
+CREATE TABLE IF NOT EXISTS sanchay_an_impact (
+    proposal_id INTEGER PRIMARY KEY,
+    depot_code TEXT NOT NULL,
+    pattern TEXT,
+    status TEXT NOT NULL,
+    decide_seconds REAL,
+    value REAL NOT NULL DEFAULT 0,
+    decided_week TEXT
+);
 """
 
 

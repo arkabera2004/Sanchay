@@ -29,7 +29,8 @@ class RunOut(BaseModel):
 
 
 class SourceFreshness(BaseModel):
-    name: str
+    key: str
+    display_name: str
     last_extract: str | None = None
     rows: int | None = None
     stale: bool = False
@@ -446,3 +447,339 @@ class HomeOut(BaseModel):
     decide_first_more_count: int
     what_changed_this_week: WhatChangedThisWeek
     exceptions_by_depot: list[DepotCount]
+
+
+# --- Analytics (docs/sanchay/analytics/DESIGN.md) ---
+
+class InventoryBands(BaseModel):
+    healthy: int
+    at_risk: int
+    surplus: int
+    non_moving: int
+
+
+class InventoryMonthPoint(BaseModel):
+    month: str
+    value: float
+
+
+class InventoryDepotCritPoint(BaseModel):
+    depot_code: str
+    criticality: str
+    value: float
+
+
+class SurplusRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    surplus_qty: float
+    value: float
+    needy_depot: str | None
+
+
+class NonMovingRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    months_since_last_issue: int | None
+    value: float
+    action: str
+
+
+class TopSurplusOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[SurplusRow]
+
+
+class NonMovingOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[NonMovingRow]
+
+
+class InventoryOut(BaseModel):
+    stock_value: float
+    stock_turns: float
+    surplus_value: float
+    non_moving_value: float
+    stock_value_by_month: list[InventoryMonthPoint]
+    stock_value_by_depot: list[InventoryDepotCritPoint]
+    bands: InventoryBands
+    top_surplus: TopSurplusOut
+    non_moving: NonMovingOut
+
+
+class AbcVedCell(BaseModel):
+    abc: str
+    ved: str
+    count: int
+    value: float
+
+
+class AbcVedStatCard(BaseModel):
+    count: int
+    value: float
+
+
+class AbcVedStatCards(BaseModel):
+    a_items: AbcVedStatCard
+    v_items: AbcVedStatCard
+    av_items: AbcVedStatCard
+    cd_items: AbcVedStatCard
+
+
+class AbcVedRow(BaseModel):
+    pl_number: str
+    description: str
+    family: str
+    abc_class: str
+    ved_class: str
+    annual_value: float
+    service_level: float | None
+    review_period: str | None
+    stock_value: float
+
+
+class AbcVedTableOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[AbcVedRow]
+
+
+class AbcVedOut(BaseModel):
+    matrix: list[AbcVedCell]
+    stat_cards: AbcVedStatCards
+    control_guide: dict[str, str]
+    table: AbcVedTableOut
+
+
+class FamilyMonthPoint(BaseModel):
+    family: str
+    month: str
+    qty: float
+
+
+class SeasonalityPoint(BaseModel):
+    family: str
+    calendar_month: int
+    index: float
+
+
+class WagonsPoint(BaseModel):
+    depot_code: str
+    value: float
+
+
+class MoverRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    last_6mo: float
+    prior_6mo: float
+    change_pct: float
+
+
+class LevelShiftRow(BaseModel):
+    pl_number: str
+    description: str
+    depot_code: str
+    shift_pct: float
+    note: str
+
+
+class MoversOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[MoverRow]
+
+
+class LevelShiftsOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[LevelShiftRow]
+
+
+class PatternCounts(BaseModel):
+    Seasonal: int = 0
+    Lumpy: int = 0
+    Steady: int = 0
+    New: int = 0
+
+
+class ConsumptionOut(BaseModel):
+    issues_value_12mo: float
+    growth_pct: float
+    pattern_counts: PatternCounts
+    by_family_month: list[FamilyMonthPoint]
+    seasonality: list[SeasonalityPoint]
+    issues_per_100_wagons: list[WagonsPoint]
+    movers: MoversOut
+    level_shifts: LevelShiftsOut
+
+
+class VendorScoreRow(BaseModel):
+    vendor_name: str
+    vendor_group: str
+    orders_count: int
+    value: float
+    delivered_within_window_pct: float
+    avg_delay_days: float
+    real_lt_vs_promised: float
+    band: str
+    trend_pct: float
+
+
+class ScorecardOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[VendorScoreRow]
+
+
+class PromisedVsActualPoint(BaseModel):
+    promised_days: float
+    actual_days: float
+
+
+class OnTimeQuarterPoint(BaseModel):
+    quarter: str
+    delivered_within_window_pct: float
+
+
+class SingleSourceRow(BaseModel):
+    pl_number: str
+    description: str
+    vendor_group: str
+    vendor_name: str
+
+
+class SingleSourceOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[SingleSourceRow]
+
+
+class VendorsOut(BaseModel):
+    delivered_within_window_pct: float
+    avg_delay_days: float
+    avg_real_lead_time_days: float
+    unreliable_share: float
+    scorecard: ScorecardOut
+    promised_vs_actual: list[PromisedVsActualPoint]
+    on_time_by_quarter: list[OnTimeQuarterPoint]
+    single_source: SingleSourceOut
+
+
+class CountValue(BaseModel):
+    count: int
+    value: float
+
+
+class AgeingBucket(BaseModel):
+    bucket: str
+    count: int
+    value: float
+
+
+class ValueDueMonthPoint(BaseModel):
+    month: str
+    value: float
+
+
+class AtRiskRow(BaseModel):
+    po_no: str
+    pl_number: str
+    description: str
+    depot_code: str
+    vendor_name: str
+    due_on: str
+    days_late: int
+    days_of_cover: float | None
+    gap_days: float | None
+    proposal_id: int | None
+
+
+class AtRiskOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[AtRiskRow]
+
+
+class OrdersFunnel(BaseModel):
+    drafted: int
+    approved: int
+    demand_raised: int
+
+
+class OrdersOut(BaseModel):
+    open_orders: CountValue
+    overdue: CountValue
+    lands_after_stockout_count: int
+    ageing: list[AgeingBucket]
+    value_due_by_month: list[ValueDueMonthPoint]
+    at_risk: AtRiskOut
+    funnel: OrdersFunnel
+
+
+class ByWeekPoint(BaseModel):
+    week: str
+    approved: int
+    changed: int
+    rejected: int
+
+
+class RejectReasonRow(BaseModel):
+    reason: str
+    count: int
+
+
+class ImpactAccuracyByPattern(BaseModel):
+    pattern: str
+    sanchay_accuracy_pct: float
+    aac_accuracy_pct: float
+
+
+class AacChangeValue(BaseModel):
+    buy_more: float
+    buy_less: float
+
+
+class ByDepotImpactRow(BaseModel):
+    depot_code: str
+    proposals: int
+    approval_pct: float
+    median_decide_hours: float | None
+    value_approved: float
+
+
+class ByDepotImpactOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    rows: list[ByDepotImpactRow]
+
+
+class ImpactOut(BaseModel):
+    decided_count: int
+    approval_rate: float
+    median_decide_hours: float | None
+    moved_out_of_30d_count: int
+    by_week: list[ByWeekPoint]
+    reject_reasons: list[RejectReasonRow]
+    accuracy_by_pattern: list[ImpactAccuracyByPattern]
+    aac_change_value: AacChangeValue
+    by_depot: ByDepotImpactOut
+
+
+class AnalyticsRefreshOut(BaseModel):
+    refreshed_at: str
+    rows_by_table: dict[str, int]
