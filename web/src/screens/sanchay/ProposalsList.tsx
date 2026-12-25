@@ -4,15 +4,18 @@ import type { ProposalsOut } from "@/lib/api";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { TableKeyNav } from "@/components/ui/TableKeyNav";
+import { ProposalsDepotFilter } from "@/components/sanchay/ProposalsDepotFilter";
 import { proposalStatusLabel, proposalStatusTone } from "@/lib/proposalStatus";
 
 export function ProposalsList({
   data,
   status,
+  depot,
   statusCounts,
 }: {
   data: ProposalsOut;
   status: string;
+  depot?: string;
   statusCounts: { pending: number; approved: number; rejected: number };
 }) {
   const tabs = [
@@ -24,8 +27,11 @@ export function ProposalsList({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="ts-title">Proposals</h1>
-      <SegmentedTabs tabs={tabs} active={status} hrefFor={(key) => `/proposals?status=${key}`} />
+      <div className="flex items-center justify-between">
+        <h1 className="ts-title">Proposals</h1>
+        <ProposalsDepotFilter />
+      </div>
+      <SegmentedTabs tabs={tabs} active={status} hrefFor={(key) => `/proposals?status=${key}${depot ? `&depot=${depot}` : ""}`} />
       <TableKeyNav containerId="proposals-table" />
       <div className="card overflow-hidden" id="proposals-table">
         <table className="w-full ts-body">
@@ -69,12 +75,12 @@ export function ProposalsList({
         {status === "pending" || status === "rejected" ? (
           <div className="flex gap-2">
             {data.page > 1 ? (
-              <Link className="btn-secondary" href={`/proposals?status=${status}&page=${data.page - 1}`}>
+              <Link className="btn-secondary" href={`/proposals?status=${status}${depot ? `&depot=${depot}` : ""}&page=${data.page - 1}`}>
                 Previous
               </Link>
             ) : null}
             {data.page * data.page_size < data.total ? (
-              <Link className="btn-secondary" href={`/proposals?status=${status}&page=${data.page + 1}`}>
+              <Link className="btn-secondary" href={`/proposals?status=${status}${depot ? `&depot=${depot}` : ""}&page=${data.page + 1}`}>
                 Next
               </Link>
             ) : null}

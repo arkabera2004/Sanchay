@@ -262,10 +262,11 @@ export type ProposalListRow = {
 
 export type ProposalsOut = { total: number; page: number; page_size: number; rows: ProposalListRow[] };
 
-export function getProposals(opts: { status?: string; page?: number; page_size?: number } = {}) {
+export function getProposals(opts: { status?: string; depot?: string; page?: number; page_size?: number } = {}) {
   return apiGet<ProposalsOut>("/sanchay/proposals", {
     workspace: sanchayProduct.workspace,
     status: opts.status,
+    depot: opts.depot,
     page: opts.page,
     page_size: opts.page_size,
   });

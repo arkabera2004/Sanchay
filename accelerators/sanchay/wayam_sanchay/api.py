@@ -887,16 +887,26 @@ def _proposal_row(conn, proposal_id: int) -> dict:
 
 
 @router.get("/proposals")
-def list_proposals(workspace: str, status: str | None = None, page: int = 1, page_size: int = 20) -> ProposalsOut:
-    """List + detail (Board 3 S6.08 · screen 05/list)."""
+def list_proposals(workspace: str, status: str | None = None, depot: str | None = None, page: int = 1, page_size: int = 20) -> ProposalsOut:
+    """List + detail (Board 3 S6.08 · screen 05/list). `depot` is a plain
+    filter, not a rights check - view rights are intentionally
+    unrestricted (see _proposal_rights: anyone can view/comment, only
+    the proposal's own stores officer can decide), so this accepts any
+    depot regardless of the caller's X-Role/X-Depot."""
     conn = get_connection()
     try:
         items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
         query = "SELECT * FROM sanchay_proposal"
-        params: tuple = ()
+        conditions: list[str] = []
+        params: list = []
         if status:
-            query += " WHERE status = ?"
-            params = (status,)
+            conditions.append("status = ?")
+            params.append(status)
+        if depot:
+            conditions.append("depot_code = ?")
+            params.append(depot)
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
         query += " ORDER BY id DESC"
         rows = [dict(r) for r in conn.execute(query, params)]
     finally:
