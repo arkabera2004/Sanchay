@@ -74,3 +74,82 @@ than the reference page, not an inconsistency.
   and a plain stat-flow respectively.
 - A2's item rows have no `depot_code` (ABC/VED is item-level by design) -
   item links go to the Items search page unless a depot filter is active.
+
+## Prompt 3: verification (V1-V8) — FINISH summary
+
+### V1 - numbers cross-check (`CROSSCHECK.md`)
+
+17/17 KPIs pass (CSV vs API vs screen, 0.5% tolerance), 2 understood
+non-bug gaps documented inline (cleaning gap, display rounding).
+
+### V2 - filter check (`FILTERCHECK.md`)
+
+All 6 pages' key figures change under depot/family/criticality, alone
+and combined; per-depot sums reconcile to the unfiltered total on every
+depot-additive page. One real bug found and fixed: consumption's
+criticality filter operated at the family level, not item level.
+
+### V3 - Playwright e2e (`web/e2e/analytics.spec.ts`)
+
+21/21 passing: per-page load with no console errors, sidebar links,
+filters reflected in the URL (single + combined), CSV export (link +
+a real request), ABC-VED heatmap cell click (filter + toggle off),
+empty-filter state, the error boundary, axe accessibility on all 6
+pages, keyboard reachability.
+
+### V4 - rights check (`RIGHTSCHECK.md`)
+
+No `depot_officer` role exists (per F0.6); verified the established
+`stores_officer` + `X-Depot` pattern instead. All 6 GET endpoints and
+their CSV exports pin that identity to its own depot. No gaps.
+
+### V5 - performance (`PERFCHECK.md`)
+
+All 6 endpoints p95 < 300ms (4.6ms-216.2ms, 100 requests each); all 6
+pages load in 223ms-829ms on the production build, well under 2s.
+
+### V6 - regression (`REGRESSION.md`)
+
+tsc/eslint/build clean (one pre-existing, unrelated lint error ruled
+out); baseline e2e suite 33 passed/3 skipped/0 failed; new analytics
+suite 21/21; backend ruff clean; full pytest 343 passed/2 skipped/1
+flaky-under-load (confirmed non-regression) in an isolated worktree.
+One real bug found and fixed: the generator never wrote
+`analytics_thresholds` into `policy.json`, breaking any fresh
+checkout's analytics.
+
+### V7 - fresh clone (`FRESHCLONE.md`)
+
+Cloned fresh onto ports 8030/3030, followed the README's own setup
+steps exactly. Weekly run paused at `recoupment_planner` as designed;
+analytics rollup ran automatically and matched V1's figures exactly;
+all 6 pages rendered real numbers with zero console/network errors.
+
+### V8 - docs
+
+README: documented the analytics pages, that rollup runs automatically
+with no extra setup, and how to point a second frontend instance at a
+non-default backend port via `web/.env.local` (the gap V7 hit).
+`docs/sanchay/TESTING.md`: added an Analytics section (scripts, e2e
+command, manual per-page checklist). This file: the sections above.
+
+### Test counts
+
+- Backend: 346 pytest tests, 343 passed / 2 skipped / 1 flaky-under-load
+  (re-passes in isolation). `ruff check` clean.
+- Frontend: `tsc --noEmit` clean, `eslint` clean (1 pre-existing,
+  unrelated finding). Baseline e2e 33/3-skipped/0-failed. Analytics e2e
+  21/21. Axe: 0 serious/critical violations across all 6 analytics pages
+  plus the pre-existing 10.
+
+### p95 per endpoint (ms, 100 requests)
+
+inventory 96.3 · abc-ved 4.6 · consumption 171.3 · vendors 69.1 ·
+orders 6.4 · impact 216.2 — all under the 300ms gate.
+
+### Open gaps (carried over, nothing new from verification)
+
+Same two listed above (scatter/funnel chart approximation, A2 item
+rows have no depot_code) - verification found and fixed 2 real bugs
+(consumption criticality filter, generator policy.json gap) rather than
+surfacing new open design gaps.

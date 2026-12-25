@@ -1,12 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { sanchayProduct } from "@/config/products/sanchay";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 import { Logo } from "@/components/brand/Logo";
 import { SearchBox } from "./SearchBox";
+import { Select } from "@/components/ui/Select";
 import { formatExtractDate } from "@/lib/format";
+import { VIEWERS, type ViewerRole, isViewerRole } from "@/lib/viewerRoles";
+import { setViewerRole } from "@/lib/actions";
+
+const VIEWER_OPTIONS = Object.values(VIEWERS).map((v) => ({ value: v.role, label: `${v.label} · ${v.sublabel}` }));
+
+function ViewerSwitcher({ viewerRole }: { viewerRole: ViewerRole }) {
+  const router = useRouter();
+  const viewer = VIEWERS[viewerRole];
+
+  async function handleChange(value: string) {
+    if (!isViewerRole(value)) return;
+    await setViewerRole(value);
+    router.refresh();
+  }
+
+  return (
+    <div className="flex items-center gap-2 pt-2 border-t border-line mt-1">
+      <span className="w-6 h-6 rounded-full bg-surface-2 flex items-center justify-center ts-table-header font-semibold shrink-0">
+        {viewer.initial}
+      </span>
+      <Select ariaLabel="Viewing as" value={viewerRole} onChange={handleChange} options={VIEWER_OPTIONS} placeholder={viewer.label} />
+    </div>
+  );
+}
 
 function NavLink({
   label,
@@ -48,7 +73,15 @@ function NavLink({
   );
 }
 
-export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, number>>; asOf: string | null }) {
+export function Sidebar({
+  counts,
+  asOf,
+  viewerRole,
+}: {
+  counts?: Partial<Record<string, number>>;
+  asOf: string | null;
+  viewerRole: ViewerRole;
+}) {
   return (
     <aside
       className="flex flex-col justify-between border-r border-line bg-white h-full shrink-0"
@@ -94,15 +127,7 @@ export function Sidebar({ counts, asOf }: { counts?: Partial<Record<string, numb
           <span className="text-muted">Mode</span>
           <span className="font-semibold">Read only</span>
         </div>
-        <div className="flex items-center gap-2 pt-2 border-t border-line mt-1">
-          <span className="w-6 h-6 rounded-full bg-surface-2 flex items-center justify-center ts-table-header font-semibold">
-            S
-          </span>
-          <div className="flex flex-col leading-tight">
-            <span className="font-medium">Stores Officer</span>
-            <span className="text-muted">Wagon depot stores</span>
-          </div>
-        </div>
+        <ViewerSwitcher viewerRole={viewerRole} />
       </div>
     </aside>
   );

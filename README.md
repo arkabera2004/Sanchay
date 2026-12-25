@@ -108,6 +108,24 @@ Port 8000 is already used by an unrelated project on this machine (see
 `docs/sanchay/DECISIONS.md`) - 8010 is this project's own port, matching
 `web/.env.local`'s `NEXT_PUBLIC_SANCHAY_API_BASE`.
 
+To run a second instance on different ports (e.g. verifying a branch
+alongside the main dev instance), create `web/.env.local` with
+`NEXT_PUBLIC_SANCHAY_API_BASE=http://127.0.0.1:<your-backend-port>`
+before `npm run dev`/`npm run build` - the frontend falls back to 8010
+otherwise. `uvicorn ... --port <your-backend-port>` is the only other
+change needed; everything else in the steps above is unchanged.
+
+## Analytics (A1-A6)
+
+Six read-only reporting pages at `/analytics/inventory`,
+`/analytics/abc-ved`, `/analytics/consumption`, `/analytics/vendors`,
+`/analytics/orders` and `/analytics/impact`, backed by
+`GET /sanchay/analytics/{page}` (plus `.../export` for CSV) and a
+scheduled rollup that runs automatically right after every weekly run -
+no extra setup step beyond "Running it" above. See
+`docs/sanchay/analytics/DESIGN.md` for what each page shows and
+`docs/sanchay/TESTING.md`'s Analytics section for how to verify it.
+
 See `docs/sanchay/TESTING.md` for how to run the backend/frontend test
 suites, the golden-tape replay, and the Playwright e2e suite.
 

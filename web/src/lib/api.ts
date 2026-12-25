@@ -1,4 +1,5 @@
 import { sanchayProduct } from "@/config/products/sanchay";
+import { getIdentity } from "@/lib/identity";
 
 export type DecideFirstItem = {
   proposal_id: number;
@@ -103,13 +104,16 @@ class ApiError extends Error {
 }
 
 async function apiGet<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
+  const identity = await getIdentity();
   const url = new URL(path, sanchayProduct.apiBase);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
+  const headers: Record<string, string> = { "X-Role": identity.role };
+  if (identity.depot) headers["X-Depot"] = identity.depot;
   const res = await fetch(url.toString(), {
     cache: "no-store",
-    headers: { "X-Role": sanchayProduct.identity.role, "X-Depot": sanchayProduct.identity.depot },
+    headers,
   });
   if (!res.ok) {
     const body = await res.text();
