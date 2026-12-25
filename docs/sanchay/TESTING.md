@@ -55,3 +55,41 @@ match, etc).
    item, open a proposal and Approve it, Undo it.
 3. `GET /audit/verify` should still read `{"ok": true, ...}` after the
    above - every officer action writes a hash-chained audit event.
+
+## Analytics (A1-A6, `docs/sanchay/analytics/`)
+
+```bash
+# backend
+PYTHONPATH="." .venv/bin/python -m pytest tests/sanchay/test_analytics_rollup.py tests/sanchay/test_api_analytics.py -q
+
+# independent verification scripts (CSV/pandas, no new deps) - backend
+# must be running on :8020 (or pass a different API base inline)
+.venv/bin/python scripts/analytics_sanity.py        # F0.1
+.venv/bin/python scripts/analytics_crosscheck.py     # V1 - CSV vs API vs screen
+.venv/bin/python scripts/analytics_filtercheck.py    # V2 - filters actually filter
+.venv/bin/python scripts/analytics_rightscheck.py    # V4 - depot officer rights
+.venv/bin/python scripts/analytics_perfcheck.py      # V5 - p95 < 300ms
+
+# frontend e2e
+cd web && npm run build && BASE_URL=http://localhost:3020 npx playwright test e2e/analytics.spec.ts
+node web/scripts/analytics_pageload.mjs              # V5 - page load < 2s
+```
+
+Manual checklist, one row per page - for each, confirm the stat cards
+show non-zero real numbers, Depot/Family/Criticality/Period filters
+each change the figures shown, and Export CSV downloads a non-empty
+file:
+
+| Page | URL | Extra check |
+|---|---|---|
+| Inventory health | `/analytics/inventory` | surplus/non-moving tables have rows |
+| ABC-VED analysis | `/analytics/abc-ved` | clicking a heatmap cell filters the items table |
+| Consumption trends | `/analytics/consumption` | movers table has both up and down entries |
+| Vendor performance | `/analytics/vendors` | scorecard sorts by on-time % |
+| Orders and dues | `/analytics/orders` | ageing buckets sum to the open-orders count |
+| Decisions and impact | `/analytics/impact` | "Sanchay says buy more" renders in neutral, not red/fail, tone |
+
+See `docs/sanchay/analytics/REPORT.md` for what was built and
+`CROSSCHECK.md` / `FILTERCHECK.md` / `RIGHTSCHECK.md` / `PERFCHECK.md` /
+`REGRESSION.md` / `FRESHCLONE.md` for this build's own verification
+results.
