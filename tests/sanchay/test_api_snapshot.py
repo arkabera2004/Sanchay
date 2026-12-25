@@ -51,8 +51,9 @@ def test_snapshot_reports_source_freshness_and_staleness_when_tracked(fresh_db, 
     monkeypatch.setattr("wayam_sanchay.api.DEFAULT_DATA_DIR", VARIANT_DIR)
     res = client.get("/sanchay/snapshot", params={"as_of": "2026-12-07"})
     assert res.status_code == 200
-    sources = {s["name"]: s for s in res.json()["sources"]}
+    sources = {s["key"]: s for s in res.json()["sources"]}
     assert sources.keys() == {"imms", "udm", "ireps"}
+    assert sources["imms"]["display_name"] == "iMMS"
     assert sources["imms"]["stale"] is True
     assert sources["imms"]["rows"] == 1200000
     assert sources["udm"]["stale"] is False

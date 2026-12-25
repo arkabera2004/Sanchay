@@ -237,7 +237,21 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
         result = workflow.run(params=params, run_id=result["run_id"], start_from=result["step"])
     if kind == "weekly" and result["status"] in ("done", "paused"):
         _refresh_analytics(params["data_dir"], params["as_of"])
+        _warm_vendor_lookup_cache(params["data_dir"])
     return RunOut(**result)
+
+
+def _warm_vendor_lookup_cache(data_dir: str) -> None:
+    """F0.4 root cause: _cached_latest_po_vendor_by_pair's lru_cache is
+    empty until the first real request, so whichever request calls
+    GET /sanchay/home first always pays a full ireps_orders.csv parse
+    (thousands of rows) - this is exactly what made the 300ms
+    performance test fail. Pre-warming it here, right after the run
+    that invalidates it, means every request after that - including
+    the first - hits a warm cache."""
+    ireps_path = Path(data_dir) / "ireps_orders.csv"
+    if ireps_path.exists():
+        _cached_latest_po_vendor_by_pair(data_dir, ireps_path.stat().st_mtime)
 
 
 def _refresh_analytics(data_dir: str, as_of: str) -> dict[str, int]:
@@ -319,7 +333,10 @@ def get_snapshot(as_of: str | None = None, state: str | None = None) -> Snapshot
             last_extract = dt.date.fromisoformat(info["last_extract"])
             age_hours = (as_of_date - last_extract).days * 24
             display_name = SOURCE_METADATA.get(name, {}).get("name", name)
-            sources.append(SourceFreshness(name=display_name, last_extract=info["last_extract"], rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS))
+            sources.append(SourceFreshness(
+                key=name, display_name=display_name, last_extract=info["last_extract"],
+                rows=info.get("rows"), stale=age_hours > STALE_AFTER_HOURS,
+            ))
 
     return SnapshotOut(as_of=resolved_as_of, sources=sources)
 

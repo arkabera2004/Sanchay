@@ -29,7 +29,8 @@ class RunOut(BaseModel):
 
 
 class SourceFreshness(BaseModel):
-    name: str
+    key: str
+    display_name: str
     last_extract: str | None = None
     rows: int | None = None
     stale: bool = False
