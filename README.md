@@ -115,6 +115,15 @@ before `npm run dev`/`npm run build` - the frontend falls back to 8010
 otherwise. `uvicorn ... --port <your-backend-port>` is the only other
 change needed; everything else in the steps above is unchanged.
 
+One `web/` folder can serve only one frontend port, because
+`NEXT_PUBLIC_*` values are baked in at build time - running two
+`next start`/`next dev` instances from the same `.next` build (e.g. one
+on 3010 pointed at 8010 and another on 3020 pointed at 8020) means
+whichever one you rebuild most recently silently breaks the other's
+static chunk references. Switch `.env.local` and rebuild before
+starting a different port, rather than trying to run both at once from
+this one checkout.
+
 ## Analytics (A1-A6)
 
 Six read-only reporting pages at `/analytics/inventory`,
