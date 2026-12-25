@@ -286,11 +286,12 @@ Rollup table: **`sanchay_an_orders`** — pre-joined `sanchay_orders` ×
 `sanchay_items` × `sanchay_stock_policy` with `days_late`/`gap_days`/`bucket`
 already computed, so the ageing/at-risk/monthly-due sections read one table.
 
-Filters: depot/family/criticality narrow the join; `months` has no effect
-on this page's own date-based sections (ageing/dues are always "as of
-today") — applied only to the funnel's lookback window. This is logged as
-an open question below (the plan lists `months` as a shared filter on every
-page, but A5's content is inherently a point-in-time view).
+Filters: depot/family/criticality narrow the join; `months` means "orders
+placed in the last N months" (F0.6) — it narrows the ageing buckets,
+value-due-by-month and at-risk table (all filtered by `ordered_on`), but
+`open_orders`/`overdue`/`lands_after_stockout_count` always cover every
+open order regardless of `months`, since those are a point-in-time fact,
+not a historical window.
 
 Links: PO/item → Item detail, depot → Depots, "→Proposal" → the existing
 proposal detail page for that pair's pending proposal if any.
@@ -571,26 +572,32 @@ F1 chart primitives (LineChart, BarChart, StackedBar, Heatmap, Donut) → F2
 sidebar group → F3 shared filter bar + export button → F4–F9 the six pages
 → F10 screenshot + compare to ref.
 
-## Open questions
+## Open questions — resolved (F0.6)
 
-1. **A2's depot filter** narrows the value column but not which ABC/VED
-   class an item falls into (classification is item-level, consumption
-   summed across all depots). Is that the intended read, or should ABC/VED
-   be computed per depot too? Defaulting to item-level (matches "ABC–VED
-   analysis" reading as a classification of items, not of pairs) unless
-   told otherwise.
-2. **A5's `months` filter** has no natural meaning against "open orders
-   today" — only the funnel section uses it. Flagging rather than silently
-   dropping the filter from the page.
-3. **A6's "moved out of under-30-days band"** has no history table for a
-   pair's exception status over time — it's computed by comparing the
-   proposal's state at creation (captured once) against *today's* snapshot,
-   not a true time series. Accepted as a reasonable approximation; a real
-   fix would need a `sanchay_stock_policy` history table, out of scope here.
-4. **Rights**: following the existing `stores_officer` + `X-Depot` pattern
-   (no `depot_officer` role exists) — confirming this matches intent before
-   Prompt 3's V4 rights tests are written against it.
-5. **A1's "Open transfer" link** has no dedicated creation flow in this
-   build (proposals are drafted by the planner, not hand-created from an
-   analytics page) — linking to the existing proposal for that pair if one
-   exists, else to Item detail, per this doc's A1 section above.
+1. **A2's depot filter / ABC-VED classification level — resolved: item
+   level, across all depots.** ABC/VED is classified per `pl_number` using
+   consumption summed across every depot; `depot` only narrows which
+   items appear (those actually stocked there) and that item's own
+   stock-value column — it never reclassifies an item into a different
+   cell for different depots. Matches the already-shipped behaviour,
+   confirmed as intended.
+2. **A5's `months` filter — resolved: "orders placed in the last N
+   months."** Implemented in `get_orders_analytics()`: `months` now
+   filters by `ordered_on` for the ageing buckets, value-due-by-month and
+   at-risk table, while `open_orders`/`overdue`/`lands_after_stockout_count`
+   always cover every open order regardless of `months` (confirmed: these
+   headline stat cards are a point-in-time fact, not a historical window).
+3. **A6's "moved out of under-30-days band" approximation — resolved:
+   accepted as-is.** Still computed by comparing the proposal's state at
+   creation against today's snapshot, not a true time series (a real fix
+   needs a `sanchay_stock_policy` history table, out of scope). The
+   frontend (Prompt 2) labels this figure "approx." with a tooltip
+   explaining why, rather than presenting it as an exact count.
+4. **Rights — resolved: keep `stores_officer` + `X-Depot`.** No
+   separate `depot_officer` role; unchanged from B6.
+5. **A1's "Open transfer" link / every table's item link — resolved:
+   Item detail for that item at that depot.** Every `pl_number` +
+   `depot_code` pair across every analytics table links to
+   `/items/{pl_number}/{depot_code}` (Item detail), confirmed as the
+   target for Prompt 2 rather than a dedicated transfer-creation flow
+   that doesn't exist in this build.

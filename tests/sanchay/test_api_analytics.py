@@ -165,3 +165,15 @@ def test_abc_ved_total_matches_inventorys_own_consumption_value_within_half_a_pe
         conn.close()
 
     assert abc_total == pytest.approx(consumption, rel=0.005)
+
+
+def test_orders_months_filter_narrows_ageing_but_not_the_open_overdue_headline(seeded_run):
+    """F0.6: `months` on A5 means "orders placed in the last N months" -
+    it narrows ageing/at_risk, but open_orders/overdue always cover
+    every open order regardless of `months`."""
+    wide = client.get("/sanchay/analytics/orders", params={"months": 36}).json()
+    narrow = client.get("/sanchay/analytics/orders", params={"months": 1}).json()
+
+    assert narrow["open_orders"] == wide["open_orders"]
+    assert narrow["overdue"] == wide["overdue"]
+    assert narrow["at_risk"]["total"] <= wide["at_risk"]["total"]

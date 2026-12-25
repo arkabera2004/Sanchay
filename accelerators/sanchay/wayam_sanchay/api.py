@@ -1930,19 +1930,27 @@ def get_orders_analytics(
     """A5 - open/overdue/lands-after-stockout stat cards, ageing
     buckets (overdue only - "current" open orders aren't aged), value
     due in the next 6 months, the at-risk dues table, and the proposal
-    funnel. `months` has no natural meaning against "open orders today"
-    (DESIGN.md's open question #2) - applied only to the funnel's
-    lookback on sanchay_proposal.created_at."""
+    funnel. `months` (F0.6's answer to DESIGN.md's open question #2)
+    means "orders placed in the last N months" - it narrows the ageing/
+    value-due/at-risk sections, but open_orders/overdue/
+    lands_after_stockout_count always cover every open order regardless
+    of when it was placed."""
     depot = _effective_depot(identity, depot)
     as_of = _latest_run_as_of(DEFAULT_DATA_DIR)
     as_of_date = dt.date.fromisoformat(as_of) if as_of else dt.date.today()
+    cutoff_month_index = as_of_date.year * 12 + (as_of_date.month - 1) - months
+    period_cutoff = dt.date(cutoff_month_index // 12, cutoff_month_index % 12 + 1, 1)
 
     conn = get_connection()
     try:
         items_by_pl = _items_lookup(conn)
         cover_by_pair = {(r["pl_number"], r["depot_code"]): r["days_of_cover"] for r in conn.execute("SELECT pl_number, depot_code, days_of_cover FROM sanchay_stock_policy")}
         proposal_by_pair = {(r["pl_number"], r["depot_code"]): r["id"] for r in conn.execute("SELECT id, pl_number, depot_code FROM sanchay_proposal")}
-        order_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_an_orders")]
+        order_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT ao.*, o.ordered_on AS ordered_on FROM sanchay_an_orders ao JOIN sanchay_orders o ON o.po_no = ao.po_no"
+            )
+        ]
         order_rows = [r for r in order_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
 
         proposals = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal")]
@@ -1951,9 +1959,12 @@ def get_orders_analytics(
         conn.close()
 
     open_orders = CountValue(count=len(order_rows), value=sum(r["value"] for r in order_rows))
-    overdue_rows = [r for r in order_rows if r["bucket"] != "current"]
-    overdue = CountValue(count=len(overdue_rows), value=sum(r["value"] for r in overdue_rows))
+    overdue_rows_all = [r for r in order_rows if r["bucket"] != "current"]
+    overdue = CountValue(count=len(overdue_rows_all), value=sum(r["value"] for r in overdue_rows_all))
     lands_after_stockout_count = sum(1 for r in order_rows if r["gap_days"] is not None and r["gap_days"] > 0)
+
+    period_rows = [r for r in order_rows if dt.date.fromisoformat(r["ordered_on"]) >= period_cutoff]
+    overdue_rows = [r for r in period_rows if r["bucket"] != "current"]
 
     bucket_counts = {b: [0, 0.0] for b in _AGEING_ORDER}
     for r in overdue_rows:
@@ -1966,14 +1977,14 @@ def get_orders_analytics(
     next6_months = [((next6_start.year * 12 + next6_start.month - 1 + k) // 12, (next6_start.year * 12 + next6_start.month - 1 + k) % 12 + 1) for k in range(6)]
     next6_labels = {f"{y:04d}-{m:02d}" for y, m in next6_months}
     value_by_month: dict[str, float] = {}
-    for r in order_rows:
+    for r in period_rows:
         month_label = r["due_on"][:7]
         if month_label in next6_labels:
             value_by_month[month_label] = value_by_month.get(month_label, 0.0) + r["value"]
     value_due_by_month = [ValueDueMonthPoint(month=m, value=value_by_month.get(m, 0.0)) for m in sorted(next6_labels)]
 
     at_risk_rows = sorted(
-        (r for r in order_rows if r["bucket"] != "current" or (r["gap_days"] is not None and r["gap_days"] > 0)),
+        (r for r in period_rows if r["bucket"] != "current" or (r["gap_days"] is not None and r["gap_days"] > 0)),
         key=lambda r: (-r["days_late"], -(r["gap_days"] or 0)),
     )
     start = (page - 1) * page_size
