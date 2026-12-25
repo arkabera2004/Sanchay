@@ -16,7 +16,7 @@ def seeded_run():
         DB_PATH.unlink()
     res = client.post(
         "/sanchay/runs",
-        json={"workspace": "default", "params": {"data_dir": DATA_DIR, "as_of": "2026-12-07", "pairs_limit": 60}},
+        json={"workspace": "default", "params": {"as_of": "2026-12-07", "pairs_limit": 60}},
         headers={"X-Role": "admin"},
     )
     assert res.json()["status"] in ("done", "paused")
@@ -26,7 +26,7 @@ def seeded_run():
 
 
 def test_exceptions_all_tab_is_sorted_by_days_left_and_matches_summary(seeded_run):
-    res = client.get("/sanchay/exceptions", params={"workspace": "default", "data_dir": DATA_DIR})
+    res = client.get("/sanchay/exceptions", params={"workspace": "default"})
     assert res.status_code == 200
     body = res.json()
     assert body["total"] == len(body["rows"]) or body["total"] > body["page_size"]
@@ -39,8 +39,8 @@ def test_exceptions_all_tab_is_sorted_by_days_left_and_matches_summary(seeded_ru
 
 
 def test_exceptions_tab_filters_match_the_summary_counts(seeded_run):
-    all_body = client.get("/sanchay/exceptions", params={"workspace": "default", "data_dir": DATA_DIR, "page_size": 10000}).json()
-    safety_body = client.get("/sanchay/exceptions", params={"workspace": "default", "data_dir": DATA_DIR, "tab": "safety", "page_size": 10000}).json()
+    all_body = client.get("/sanchay/exceptions", params={"workspace": "default", "page_size": 10000}).json()
+    safety_body = client.get("/sanchay/exceptions", params={"workspace": "default", "tab": "safety", "page_size": 10000}).json()
 
     assert safety_body["total"] == all_body["summary"]["safety"]
     for row in safety_body["rows"]:
@@ -48,11 +48,11 @@ def test_exceptions_tab_filters_match_the_summary_counts(seeded_run):
 
 
 def test_exceptions_depot_filter_only_returns_that_depot(seeded_run):
-    all_body = client.get("/sanchay/exceptions", params={"workspace": "default", "data_dir": DATA_DIR, "page_size": 10000}).json()
+    all_body = client.get("/sanchay/exceptions", params={"workspace": "default", "page_size": 10000}).json()
     if not all_body["rows"]:
         pytest.skip("no exceptions in this small sample")
     depot = all_body["rows"][0]["depot_code"]
 
-    res = client.get("/sanchay/exceptions", params={"workspace": "default", "data_dir": DATA_DIR, "depot": depot, "page_size": 10000})
+    res = client.get("/sanchay/exceptions", params={"workspace": "default", "depot": depot, "page_size": 10000})
     body = res.json()
     assert all(r["depot_code"] == depot for r in body["rows"])

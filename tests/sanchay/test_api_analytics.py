@@ -33,7 +33,7 @@ def seeded_run():
         DB_PATH.unlink()
     res = client.post(
         "/sanchay/runs",
-        json={"workspace": "default", "params": {"data_dir": DATA_DIR, "as_of": "2026-12-07", "pairs_limit": 60}},
+        json={"workspace": "default", "params": {"as_of": "2026-12-07", "pairs_limit": 60}},
         headers=ADMIN,
     )
     assert res.json()["status"] in ("done", "paused")
@@ -43,32 +43,32 @@ def seeded_run():
 
 
 def test_rollup_ran_automatically_after_the_weekly_run(seeded_run):
-    res = client.post("/sanchay/analytics/refresh", params={"data_dir": DATA_DIR}, headers={"X-Role": "stores_officer"})
+    res = client.post("/sanchay/analytics/refresh", params={}, headers={"X-Role": "stores_officer"})
     assert res.status_code == 200
     assert all(n >= 0 for n in res.json()["rows_by_table"].values())
 
 
 def test_refresh_requires_stores_or_controlling_officer(seeded_run):
-    res = client.post("/sanchay/analytics/refresh", params={"data_dir": DATA_DIR}, headers={"X-Role": "view_only"})
+    res = client.post("/sanchay/analytics/refresh", params={}, headers={"X-Role": "view_only"})
     assert res.status_code == 403
 
 
 @pytest.mark.parametrize("path", ENDPOINTS)
 def test_every_analytics_endpoint_has_a_200_shape(seeded_run, path):
-    res = client.get(path, params={"data_dir": DATA_DIR})
+    res = client.get(path, params={})
     assert res.status_code == 200, res.text
     assert isinstance(res.json(), dict)
 
 
 @pytest.mark.parametrize("path", ENDPOINTS)
 def test_every_analytics_endpoint_accepts_the_four_shared_filters(seeded_run, path):
-    res = client.get(path, params={"data_dir": DATA_DIR, "family": "Brake gear", "criticality": "vital", "months": 24})
+    res = client.get(path, params={"family": "Brake gear", "criticality": "vital", "months": 24})
     assert res.status_code == 200, res.text
 
 
 @pytest.mark.parametrize("path", ENDPOINTS)
 def test_every_analytics_endpoint_handles_an_impossible_filter_without_erroring(seeded_run, path):
-    res = client.get(path, params={"data_dir": DATA_DIR, "depot": "WD-ZZ"})
+    res = client.get(path, params={"depot": "WD-ZZ"})
     assert res.status_code == 200, res.text
 
 
@@ -76,23 +76,23 @@ def test_depot_officer_pattern_is_pinned_to_their_own_depot(seeded_run):
     """stores_officer + X-Depot (the existing rights pattern - no
     separate depot_officer role exists) must see only that depot even
     when a different depot is requested."""
-    res = client.get(path := "/sanchay/analytics/inventory", params={"data_dir": DATA_DIR})
+    res = client.get(path := "/sanchay/analytics/inventory", params={})
     any_depot = res.json()["stock_value_by_depot"][0]["depot_code"]
     other_depot = next(d for d in ["WD-A", "WD-B", "WD-C"] if d != any_depot)
 
-    res = client.get(path, params={"data_dir": DATA_DIR, "depot": other_depot}, headers={"X-Role": "stores_officer", "X-Depot": any_depot})
+    res = client.get(path, params={"depot": other_depot}, headers={"X-Role": "stores_officer", "X-Depot": any_depot})
     depots_seen = {p["depot_code"] for p in res.json()["stock_value_by_depot"]}
     assert depots_seen <= {any_depot}
 
 
 def test_abc_ved_cell_filter_narrows_the_table(seeded_run):
-    res = client.get("/sanchay/analytics/abc-ved", params={"data_dir": DATA_DIR})
+    res = client.get("/sanchay/analytics/abc-ved", params={})
     matrix = res.json()["matrix"]
     assert matrix, "expected at least one ABC/VED cell"
     cell = matrix[0]
     key = f"{cell['abc']}{cell['ved']}"
 
-    res2 = client.get("/sanchay/analytics/abc-ved", params={"data_dir": DATA_DIR, "cell": key})
+    res2 = client.get("/sanchay/analytics/abc-ved", params={"cell": key})
     assert res2.json()["table"]["total"] == cell["count"]
 
 
@@ -103,11 +103,11 @@ def test_abc_ved_cell_filter_narrows_the_table(seeded_run):
     ("orders", "at_risk"), ("impact", "by_depot"),
 ])
 def test_export_row_count_matches_the_api_table_row_count(seeded_run, page, table):
-    res = client.get(f"/sanchay/analytics/{page}", params={"data_dir": DATA_DIR})
+    res = client.get(f"/sanchay/analytics/{page}", params={})
     body = res.json()
     api_total = body[table]["total"]
 
-    export_res = client.get(f"/sanchay/analytics/{page}/export", params={"data_dir": DATA_DIR, "table": table})
+    export_res = client.get(f"/sanchay/analytics/{page}/export", params={"table": table})
     assert export_res.status_code == 200
     assert export_res.headers["content-type"].startswith("text/csv")
     csv_row_count = max(0, len(export_res.text.strip().splitlines()) - 1) if export_res.text.strip() else 0
@@ -115,7 +115,7 @@ def test_export_row_count_matches_the_api_table_row_count(seeded_run, page, tabl
 
 
 def test_export_404s_for_an_unknown_table_name(seeded_run):
-    res = client.get("/sanchay/analytics/orders/export", params={"data_dir": DATA_DIR, "table": "not_a_real_table"})
+    res = client.get("/sanchay/analytics/orders/export", params={"table": "not_a_real_table"})
     assert res.status_code == 404
 
 
@@ -124,7 +124,7 @@ def test_stock_turns_matches_consumption_over_average_stock_within_half_a_percen
     the 12mo consumption value divided by the 12mo average month-end
     stock value, computed independently here from the same base tables
     the endpoint itself reads."""
-    body = client.get("/sanchay/analytics/inventory", params={"data_dir": DATA_DIR}).json()
+    body = client.get("/sanchay/analytics/inventory", params={}).json()
 
     conn = get_connection()
     try:
@@ -150,7 +150,7 @@ def test_abc_ved_total_matches_inventorys_own_consumption_value_within_half_a_pe
     """ABC/VED's total annual value and A1's own 12mo consumption value
     (stock_turns' numerator) read the same sanchay_demand_monthly window
     - they must agree."""
-    abc_body = client.get("/sanchay/analytics/abc-ved", params={"data_dir": DATA_DIR}).json()
+    abc_body = client.get("/sanchay/analytics/abc-ved", params={}).json()
     abc_total = sum(cell["value"] for cell in abc_body["matrix"])
 
     conn = get_connection()

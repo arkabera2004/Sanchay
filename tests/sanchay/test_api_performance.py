@@ -22,7 +22,7 @@ def full_run():
         DB_PATH.unlink()
     res = client.post(
         "/sanchay/runs",
-        json={"workspace": "default", "params": {"data_dir": DATA_DIR, "as_of": "2026-12-07"}},
+        json={"workspace": "default", "params": {"as_of": "2026-12-07"}},
         headers=ADMIN,
     )
     assert res.json()["status"] in ("done", "paused")
@@ -62,23 +62,23 @@ def test_every_view_endpoint_answers_under_300ms(full_run):
     proposal_id = _a_pending_proposal_id()
 
     timings = {
-        "/sanchay/snapshot": _timed_get("/sanchay/snapshot", params={"data_dir": DATA_DIR}),
-        "/sanchay/home": _timed_get("/sanchay/home", params={"data_dir": DATA_DIR}),
-        "/sanchay/exceptions": _timed_get("/sanchay/exceptions", params={"workspace": "default", "data_dir": DATA_DIR}),
-        "/sanchay/items": _timed_get("/sanchay/items", params={"workspace": "default", "data_dir": DATA_DIR}),
-        f"/sanchay/items/{pl}/{depot}": _timed_get(f"/sanchay/items/{pl}/{depot}", params={"data_dir": DATA_DIR}),
+        "/sanchay/snapshot": _timed_get("/sanchay/snapshot", params={}),
+        "/sanchay/home": _timed_get("/sanchay/home", params={}),
+        "/sanchay/exceptions": _timed_get("/sanchay/exceptions", params={"workspace": "default"}),
+        "/sanchay/items": _timed_get("/sanchay/items", params={"workspace": "default"}),
+        f"/sanchay/items/{pl}/{depot}": _timed_get(f"/sanchay/items/{pl}/{depot}", params={}),
         "/sanchay/proposals": _timed_get("/sanchay/proposals", params={"workspace": "default"}),
         f"/sanchay/proposals/{proposal_id}": _timed_get(f"/sanchay/proposals/{proposal_id}"),
         "/sanchay/depots": _timed_get("/sanchay/depots", params={"workspace": "default"}),
         "/sanchay/accuracy": _timed_get("/sanchay/accuracy"),
-        "/sanchay/policy": _timed_get("/sanchay/policy", params={"data_dir": DATA_DIR}),
-        "/sanchay/sources": _timed_get("/sanchay/sources", params={"data_dir": DATA_DIR}),
-        "/sanchay/analytics/inventory": _timed_get("/sanchay/analytics/inventory", params={"data_dir": DATA_DIR}),
-        "/sanchay/analytics/abc-ved": _timed_get("/sanchay/analytics/abc-ved", params={"data_dir": DATA_DIR}),
-        "/sanchay/analytics/consumption": _timed_get("/sanchay/analytics/consumption", params={"data_dir": DATA_DIR}),
-        "/sanchay/analytics/vendors": _timed_get("/sanchay/analytics/vendors", params={"data_dir": DATA_DIR}),
-        "/sanchay/analytics/orders": _timed_get("/sanchay/analytics/orders", params={"data_dir": DATA_DIR}),
-        "/sanchay/analytics/impact": _timed_get("/sanchay/analytics/impact", params={"data_dir": DATA_DIR}),
+        "/sanchay/policy": _timed_get("/sanchay/policy", params={}),
+        "/sanchay/sources": _timed_get("/sanchay/sources", params={}),
+        "/sanchay/analytics/inventory": _timed_get("/sanchay/analytics/inventory", params={}),
+        "/sanchay/analytics/abc-ved": _timed_get("/sanchay/analytics/abc-ved", params={}),
+        "/sanchay/analytics/consumption": _timed_get("/sanchay/analytics/consumption", params={}),
+        "/sanchay/analytics/vendors": _timed_get("/sanchay/analytics/vendors", params={}),
+        "/sanchay/analytics/orders": _timed_get("/sanchay/analytics/orders", params={}),
+        "/sanchay/analytics/impact": _timed_get("/sanchay/analytics/impact", params={}),
     }
 
     for path, ms in timings.items():

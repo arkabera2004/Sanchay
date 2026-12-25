@@ -260,9 +260,9 @@ def require_stores_or_controlling(identity: Identity = Depends(current_identity)
 
 
 @router.post("/analytics/refresh")
-def refresh_analytics(data_dir: str = DEFAULT_DATA_DIR, _: Identity = Depends(require_stores_or_controlling)) -> dict:
-    as_of = _latest_run_as_of(data_dir) or dt.date.today().isoformat()
-    counts = _refresh_analytics(data_dir, as_of)
+def refresh_analytics(_: Identity = Depends(require_stores_or_controlling)) -> dict:
+    as_of = _latest_run_as_of(DEFAULT_DATA_DIR) or dt.date.today().isoformat()
+    counts = _refresh_analytics(DEFAULT_DATA_DIR, as_of)
     return {"refreshed_at": dt.datetime.now(dt.UTC).isoformat(), "rows_by_table": counts}
 
 
@@ -292,7 +292,7 @@ def _latest_run_as_of(data_dir: str) -> str | None:
 
 
 @router.get("/snapshot")
-def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, state: str | None = None) -> SnapshotOut:
+def get_snapshot(as_of: str | None = None, state: str | None = None) -> SnapshotOut:
     """as_of, source freshness/staleness (Board 3 S6.02) - drives the
     freshness card and the stale state (S05). `as_of` picks the point
     in time staleness is measured against; if not given, the latest
@@ -302,6 +302,7 @@ def get_snapshot(data_dir: str = DEFAULT_DATA_DIR, as_of: str | None = None, sta
     variants) - the main dataset has none, so `sources` is empty for
     it, matching `check_freshness()`'s own no-op policy there. `state`
     (S6.18) returns a fixed fixture instead of reading real data."""
+    data_dir = DEFAULT_DATA_DIR
     if (fixture := _state_fixture(state, "snapshot")) is not None:
         return SnapshotOut(**fixture)
     resolved_as_of = as_of or _latest_run_as_of(data_dir)
@@ -389,7 +390,7 @@ def _lead_time_grew_vendor_count(data_dir: str, policy_rows: list[dict], items_b
 
 
 @router.get("/home")
-def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> HomeOut:
+def get_home(state: str | None = None) -> HomeOut:
     """Four figures, "Decide first", "What changed this week", and
     exceptions by depot (Board 3 S6.03 · screen 01). `week_of`/
     `run_finished_at` come from the latest matching run; every other
@@ -402,6 +403,7 @@ def get_home(data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> Home
     s13 (run failed) is indistinguishable from s01/s02 (no run yet)
     under this schema, since HomeOut has no run-status field of its
     own (logged in CONTRACT-GAPS.md)."""
+    data_dir = DEFAULT_DATA_DIR
     if (fixture := _state_fixture(state, "home")) is not None:
         return HomeOut(**fixture)
     as_of = _latest_run_as_of(data_dir)
@@ -498,7 +500,6 @@ _TAB_FILTERS = {
 @router.get("/exceptions")
 def get_exceptions(
     workspace: str,
-    data_dir: str = DEFAULT_DATA_DIR,
     tab: Literal["all", "safety", "transfer_possible", "waiting_on_order"] = "all",
     depot: str | None = None,
     page: int = 1,
@@ -510,6 +511,7 @@ def get_exceptions(
     not the richer pattern-specific narrative the mock screen shows,
     which would need new diagnostic rules this stage doesn't build
     (logged in DECISIONS.md)."""
+    data_dir = DEFAULT_DATA_DIR
     as_of = _latest_run_as_of(data_dir)
     as_of_date = dt.date.fromisoformat(as_of) if as_of else None
 
@@ -605,7 +607,6 @@ def get_exceptions(
 @router.get("/items")
 def get_items(
     workspace: str,
-    data_dir: str = DEFAULT_DATA_DIR,
     q: str | None = None,
     depot: str | None = None,
     pattern: str | None = None,
@@ -708,7 +709,7 @@ def get_items(
 
 
 @router.get("/items/{pl}/{depot}")
-def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state: str | None = None) -> ItemDetailOut:
+def get_item_detail(pl: str, depot: str, state: str | None = None) -> ItemDetailOut:
     """Header, 24 months of history, 12 months of forecast with range,
     cover, AAC with reasons, SHAP-derived drivers for Seasonal pairs,
     and a similar-item block for New pairs (Board 3 S6.06 · screen 04,
@@ -761,7 +762,7 @@ def get_item_detail(pl: str, depot: str, data_dir: str = DEFAULT_DATA_DIR, state
     finally:
         conn.close()
 
-    as_of = _latest_run_as_of(data_dir)
+    as_of = _latest_run_as_of(DEFAULT_DATA_DIR)
     as_of_date = dt.date.fromisoformat(as_of) if as_of else None
 
     open_order_qty, open_order_date, open_order_status, late_days = None, None, "none", None
@@ -1137,11 +1138,11 @@ CRITICALITY_LEVELS = ("safety", "vital", "essential", "desirable")
 
 
 @router.get("/policy")
-def get_policy(data_dir: str = DEFAULT_DATA_DIR) -> PolicyOut:
+def get_policy() -> PolicyOut:
     """The live policy.json + its change history (Board 3 S6.14 ·
     screen 09). Change history reads the audit log directly - no
     separate change-log table."""
-    policy = json.loads((Path(data_dir) / "policy.json").read_text())
+    policy = json.loads((Path(DEFAULT_DATA_DIR) / "policy.json").read_text())
     history = list_audit(entity_type="policy")
     return PolicyOut(policy=policy, change_history=history)
 
@@ -1280,7 +1281,7 @@ def _count_rows(path: Path) -> int:
 
 
 @router.get("/sources")
-def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
+def get_sources() -> SourcesOut:
     """Source cards, linked tools, and extract history (Board 3 S6.15
     · screen 10). Sanchay reads nightly extracts only - this never
     touches a live transaction table and writes nothing back (Board 3
@@ -1289,7 +1290,7 @@ def get_sources(data_dir: str = DEFAULT_DATA_DIR) -> SourcesOut:
     and this is a view endpoint (< 300ms, S6.20) - counting it live
     belongs in the explicit `test`/`extract` actions, not every page
     load."""
-    data_path = Path(data_dir)
+    data_path = Path(DEFAULT_DATA_DIR)
     status_path = data_path / "extract_status.json"
     status = json.loads(status_path.read_text()) if status_path.exists() else {}
 
@@ -1447,7 +1448,7 @@ def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str
 def get_inventory_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20,
-    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+    identity: Identity = Depends(current_identity),
 ) -> InventoryOut:
     """A1 - stock value, surplus/non-moving bands, top surplus and
     non-moving/slow-moving tables. Reads only sanchay_an_inventory and
@@ -1569,8 +1570,8 @@ def get_inventory_analytics(
     )
 
 
-def policy_analytics_thresholds(data_dir: str = DEFAULT_DATA_DIR) -> dict:
-    return json.loads((Path(data_dir) / "policy.json").read_text())["analytics_thresholds"]
+def policy_analytics_thresholds() -> dict:
+    return json.loads((Path(DEFAULT_DATA_DIR) / "policy.json").read_text())["analytics_thresholds"]
 
 
 _CONTROL_GUIDE = {
@@ -1584,7 +1585,7 @@ _CONTROL_GUIDE = {
 def get_abc_ved_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12, cell: str | None = None, page: int = 1, page_size: int = 20,
-    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+    identity: Identity = Depends(current_identity),
 ) -> AbcVedOut:
     """A2 - the ABC x VED matrix, stat cards and the item table. ABC/VED
     classes are item-level (sanchay_an_abc_ved, DESIGN.md's open question
@@ -1599,7 +1600,7 @@ def get_abc_ved_analytics(
         for r in conn.execute("SELECT pl_number, depot_code FROM sanchay_item_depot"):
             depots_by_pl.setdefault(r["pl_number"], set()).add(r["depot_code"])
         stock_value_by_pair = {(r["pl_number"], r["depot_code"]): r["on_hand"] for r in conn.execute("SELECT pl_number, depot_code, on_hand FROM sanchay_stock_policy")}
-        policy = json.loads((Path(data_dir) / "policy.json").read_text())
+        policy = json.loads((Path(DEFAULT_DATA_DIR) / "policy.json").read_text())
     finally:
         conn.close()
 
@@ -1663,7 +1664,7 @@ def get_abc_ved_analytics(
 def get_consumption_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20,
-    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+    identity: Identity = Depends(current_identity),
 ) -> ConsumptionOut:
     """A3 - monthly issues by family, seasonality, fleet-normalised
     issues by depot, biggest movers and level shifts. The line/heatmap
@@ -1671,7 +1672,7 @@ def get_consumption_analytics(
     movers/level-shifts read sanchay_demand_monthly/sanchay_profile
     directly, per DESIGN.md (cheap enough at this scale)."""
     depot = _effective_depot(identity, depot)
-    mover_cut = policy_analytics_thresholds(data_dir)["mover_change_pct"]["value"]
+    mover_cut = policy_analytics_thresholds()["mover_change_pct"]["value"]
 
     conn = get_connection()
     try:
@@ -1790,7 +1791,7 @@ def get_consumption_analytics(
 def get_vendors_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20,
-    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+    identity: Identity = Depends(current_identity),
 ) -> VendorsOut:
     """A4 - on-time/delay/real-lead-time stat cards, the vendor
     scorecard, promised-vs-actual scatter, on-time-by-quarter and
@@ -1800,7 +1801,7 @@ def get_vendors_analytics(
     vendor rollup table, so depot/family/criticality can filter which
     orders count."""
     depot = _effective_depot(identity, depot)
-    thresholds = policy_analytics_thresholds(data_dir)
+    thresholds = policy_analytics_thresholds()
     good_max_days, poor_min_days = thresholds["vendor_band_avg_delay_days"]["value"]
     on_time_window_days = thresholds["vendor_on_time_window_days"]["value"]
 
@@ -1907,7 +1908,7 @@ _AGEING_ORDER = ["0-30", "31-60", "61-90", "90+"]
 def get_orders_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20,
-    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+    identity: Identity = Depends(current_identity),
 ) -> OrdersOut:
     """A5 - open/overdue/lands-after-stockout stat cards, ageing
     buckets (overdue only - "current" open orders aren't aged), value
@@ -1916,7 +1917,7 @@ def get_orders_analytics(
     (DESIGN.md's open question #2) - applied only to the funnel's
     lookback on sanchay_proposal.created_at."""
     depot = _effective_depot(identity, depot)
-    as_of = _latest_run_as_of(data_dir)
+    as_of = _latest_run_as_of(DEFAULT_DATA_DIR)
     as_of_date = dt.date.fromisoformat(as_of) if as_of else dt.date.today()
 
     conn = get_connection()
@@ -1988,7 +1989,7 @@ def get_orders_analytics(
 def get_impact_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20,
-    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+    identity: Identity = Depends(current_identity),
 ) -> ImpactOut:
     """A6 - decided/approval-rate/median-time/moved-out-of-30d stat
     cards, approve/change/reject by week, reject reasons, Sanchay vs
@@ -2087,7 +2088,7 @@ def export_analytics_csv(
     table: str,
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12,
-    data_dir: str = DEFAULT_DATA_DIR, identity: Identity = Depends(current_identity),
+    identity: Identity = Depends(current_identity),
 ) -> Response:
     """B5 - same filters, same rows as the page's own table section, as
     text/csv. Calls straight into that page's own GET endpoint with a
@@ -2095,7 +2096,7 @@ def export_analytics_csv(
     export and the screen can't happen by construction."""
     kwargs = {
         "depot": depot, "family": family, "criticality": criticality, "months": months,
-        "page": 1, "page_size": _EXPORT_ROWS_LIMIT, "data_dir": data_dir, "identity": identity,
+        "page": 1, "page_size": _EXPORT_ROWS_LIMIT, "identity": identity,
     }
     rows: list | None = None
     if page == "inventory":
