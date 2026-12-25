@@ -26,7 +26,12 @@ export function Heatmap({
 }: {
   rows: string[];
   cols: string[];
-  cells: { row: string; col: string; value: number | null }[];
+  /** `value` drives the colour intensity (and the screen-reader table);
+   * `label`, when given, is the short text shown inside the cell
+   * instead - a formatted value like "Rs 6,533.7 crore" is too wide to
+   * fit a cell, so A2 passes the item count as `label` and the value
+   * as `value`. */
+  cells: { row: string; col: string; value: number | null; label?: string }[];
   title: string;
   valueFormat?: ValueFormat;
   cellClickParam?: string;
@@ -35,8 +40,9 @@ export function Heatmap({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const formatValue = resolveValueFormat(valueFormat);
-  const cellMap = new Map(cells.map((c) => [`${c.row}|${c.col}`, c.value]));
-  const value = (row: string, col: string) => cellMap.get(`${row}|${col}`) ?? null;
+  const cellMap = new Map(cells.map((c) => [`${c.row}|${c.col}`, { value: c.value, label: c.label }]));
+  const value = (row: string, col: string) => cellMap.get(`${row}|${col}`)?.value ?? null;
+  const labelFor = (row: string, col: string) => cellMap.get(`${row}|${col}`)?.label;
 
   const values = cells.map((c) => c.value).filter((v): v is number => v !== null);
   const min = values.length ? Math.min(...values) : 0;
@@ -89,7 +95,7 @@ export function Heatmap({
                       fontSize={11}
                       fill={v !== null && opacityFor(v) > 0.55 ? "white" : "var(--color-ink)"}
                     >
-                      {v === null ? "-" : formatValue(v)}
+                      {v === null ? "-" : (labelFor(r, c) ?? formatValue(v))}
                     </text>
                   </g>
                 );

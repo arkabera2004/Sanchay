@@ -418,4 +418,31 @@ export function getInventoryAnalytics(filters: AnalyticsFilters & { page?: numbe
   });
 }
 
+export type AbcVedOut = {
+  matrix: { abc: string; ved: string; count: number; value: number }[];
+  stat_cards: {
+    a_items: { count: number; value: number };
+    v_items: { count: number; value: number };
+    av_items: { count: number; value: number };
+    cd_items: { count: number; value: number };
+  };
+  control_guide: Record<string, string>;
+  table: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: {
+      pl_number: string; description: string; family: string; abc_class: string; ved_class: string;
+      annual_value: number; service_level: number | null; review_period: string | null; stock_value: number;
+    }[];
+  };
+};
+
+export function getAbcVedAnalytics(filters: AnalyticsFilters & { cell?: string; page?: number } = {}) {
+  return apiGet<AbcVedOut>("/sanchay/analytics/abc-ved", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    cell: filters.cell, page: filters.page, page_size: 10,
+  });
+}
+
 export { ApiError };
