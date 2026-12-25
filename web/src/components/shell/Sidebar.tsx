@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { sanchayProduct } from "@/config/products/sanchay";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 import { Logo } from "@/components/brand/Logo";
@@ -20,17 +23,22 @@ function NavLink({
   countTone?: "amber";
   badge?: string;
 }) {
+  const pathname = usePathname();
+  const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
   return (
     <Link
       href={href}
-      className="flex items-center justify-between px-2 py-[6px] rounded-md ts-body text-ink hover:bg-surface-2"
+      aria-current={active ? "page" : undefined}
+      className={`flex items-center justify-between px-2 py-[6px] rounded-md ts-body ${
+        active ? "bg-action-bg text-action font-medium" : "text-ink hover:bg-surface-2"
+      }`}
     >
       <span className="flex items-center gap-2">
-        <AppIcon name={icon} className="text-muted w-4" />
+        <AppIcon name={icon} className={active ? "text-action w-4" : "text-muted w-4"} />
         <span>{label}</span>
       </span>
       {count !== undefined ? (
-        <span className={`ts-small font-semibold ${countTone === "amber" ? "text-amber" : "text-muted font-normal"}`}>
+        <span className={`ts-small font-semibold ${countTone === "amber" ? "text-amber" : active ? "text-action" : "text-muted font-normal"}`}>
           {count.toLocaleString("en-IN")}
         </span>
       ) : badge ? (

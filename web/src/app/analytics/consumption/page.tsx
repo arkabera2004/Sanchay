@@ -1,0 +1,18 @@
+import { AppShell } from "@/components/shell/AppShell";
+import { ConsumptionTrends } from "@/screens/sanchay/analytics/ConsumptionTrends";
+import { getConsumptionAnalytics } from "@/lib/api";
+
+export default async function ConsumptionAnalyticsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ depot?: string; family?: string; criticality?: string; months?: string; page?: string }>;
+}) {
+  const params = await searchParams;
+  const page = Number(params.page ?? "1") || 1;
+  const data = await getConsumptionAnalytics({ ...params, page });
+  return (
+    <AppShell>
+      <ConsumptionTrends data={data} filters={params} page={page} />
+    </AppShell>
+  );
+}

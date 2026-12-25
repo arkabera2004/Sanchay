@@ -37,6 +37,14 @@ POLICY = {
         "source": "to_verify", "cited_as": "SECR, Recoupment of Stock items",
     },
     "aac_review_annual": {"value": True, "source": "to_verify", "cited_as": "ECR Stores Instruction No. 132"},
+    "analytics_thresholds": {
+        "non_moving_months": {"value": 12, "source": "assumed"},
+        "slow_moving_max_months_with_issues": {"value": 3, "source": "assumed"},
+        "abc_split": {"value": [0.7, 0.9], "source": "assumed"},
+        "mover_change_pct": {"value": 0.2, "source": "assumed"},
+        "vendor_band_avg_delay_days": {"value": [10, 15], "source": "assumed"},
+        "vendor_on_time_window_days": {"value": 15, "source": "assumed"},
+    },
 }
 
 

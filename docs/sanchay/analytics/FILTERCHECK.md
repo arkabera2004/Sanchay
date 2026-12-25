@@ -1,0 +1,30 @@
+# Analytics filter check (V2)
+
+- inventory.stock_value: unfiltered=63339507769.105 vs depot=WD-A=4320742246.634173 -> changed
+- inventory.stock_value: unfiltered=63339507769.105 vs family=3281607654.023768 -> changed
+- inventory.stock_value: unfiltered=63339507769.105 vs criticality=22005259417.375656 -> changed
+- inventory.stock_value: unfiltered=63339507769.105 vs all three=134238301.88444987 -> changed
+- inventory.stock_value: sum across all 12 depots = 6.33395e+10 vs unfiltered = 6.33395e+10 -> OK
+- abc-ved.stat_cards.a_items.value: unfiltered=82490068796.61 vs depot=WD-A=79867971937.45 -> changed
+- abc-ved.stat_cards.a_items.value: unfiltered=82490068796.61 vs family=5129879451.24 -> changed
+- abc-ved.stat_cards.a_items.value: unfiltered=82490068796.61 vs criticality=33509071934.48 -> changed
+- abc-ved.stat_cards.a_items.value: unfiltered=82490068796.61 vs all three=5129879451.24 -> changed
+- consumption.issues_value_12mo: unfiltered=117856662247.585 vs depot=WD-A=9613646729.965 -> changed
+- consumption.issues_value_12mo: unfiltered=117856662247.585 vs family=7035028069.825 -> changed
+- consumption.issues_value_12mo: unfiltered=117856662247.585 vs criticality=42940742314.525 -> changed
+- consumption.issues_value_12mo: unfiltered=117856662247.585 vs all three=399744823.34999996 -> changed
+- consumption.issues_value_12mo: sum across all 12 depots = 1.17857e+11 vs unfiltered = 1.17857e+11 -> OK
+- vendors.scorecard.total: unfiltered=139 vs depot=WD-A=132 -> changed
+- vendors.scorecard.total: unfiltered=139 vs family=22 -> changed
+- vendors.scorecard.total: unfiltered=139 vs criticality=64 -> changed
+- vendors.scorecard.total: unfiltered=139 vs all three=7 -> changed
+- orders.open_orders.value: unfiltered=26529962853.19 vs depot=WD-A=2000980376.29 -> changed
+- orders.open_orders.value: unfiltered=26529962853.19 vs family=1985791463.33 -> changed
+- orders.open_orders.value: unfiltered=26529962853.19 vs criticality=11785862871.09 -> changed
+- orders.open_orders.value: unfiltered=26529962853.19 vs all three=283772830.18 -> changed
+- orders.open_orders.value: sum across all 12 depots = 2.653e+10 vs unfiltered = 2.653e+10 -> OK
+- impact.decided_count: unfiltered=4 vs depot=WD-A=3 -> changed
+- impact.decided_count: unfiltered=4 vs family=3 -> changed
+- impact.decided_count: unfiltered=4 vs criticality=1 -> changed
+- impact.decided_count: unfiltered=4 vs all three=1 -> changed
+- impact.decided_count: sum across all 12 depots = 4 vs unfiltered = 4 -> OK

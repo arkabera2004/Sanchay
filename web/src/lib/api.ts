@@ -377,4 +377,180 @@ export function getAudit(opts: { entity_type?: string; entity_id?: string } = {}
   return apiGet<AuditEntry[]>("/audit", opts);
 }
 
+/** The four shared filters every analytics page accepts, read straight
+ * off the URL's search params by each analytics page.tsx. */
+export type AnalyticsFilters = {
+  depot?: string;
+  family?: string;
+  criticality?: string;
+  months?: string;
+};
+
+export type InventoryOut = {
+  stock_value: number;
+  stock_turns: number;
+  surplus_value: number;
+  non_moving_value: number;
+  stock_value_by_month: { month: string; value: number }[];
+  stock_value_by_depot: { depot_code: string; criticality: string; value: number }[];
+  bands: { healthy: number; at_risk: number; surplus: number; non_moving: number };
+  top_surplus: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; surplus_qty: number; value: number; needy_depot: string | null }[];
+  };
+  non_moving: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; months_since_last_issue: number | null; value: number; action: string }[];
+  };
+};
+
+/** The backend applies one page/page_size to every table section in a
+ * single response (no per-table pagination) - top_surplus and
+ * non_moving advance together under one `page` param. */
+export function getInventoryAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<InventoryOut>("/sanchay/analytics/inventory", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
+export type AbcVedOut = {
+  matrix: { abc: string; ved: string; count: number; value: number }[];
+  stat_cards: {
+    a_items: { count: number; value: number };
+    v_items: { count: number; value: number };
+    av_items: { count: number; value: number };
+    cd_items: { count: number; value: number };
+  };
+  control_guide: Record<string, string>;
+  table: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: {
+      pl_number: string; description: string; family: string; abc_class: string; ved_class: string;
+      annual_value: number; service_level: number | null; review_period: string | null; stock_value: number;
+    }[];
+  };
+};
+
+export function getAbcVedAnalytics(filters: AnalyticsFilters & { cell?: string; page?: number } = {}) {
+  return apiGet<AbcVedOut>("/sanchay/analytics/abc-ved", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    cell: filters.cell, page: filters.page, page_size: 10,
+  });
+}
+
+export type ConsumptionOut = {
+  issues_value_12mo: number;
+  growth_pct: number;
+  pattern_counts: { Seasonal: number; Lumpy: number; Steady: number; New: number };
+  by_family_month: { family: string; month: string; qty: number }[];
+  seasonality: { family: string; calendar_month: number; index: number }[];
+  issues_per_100_wagons: { depot_code: string; value: number }[];
+  movers: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; last_6mo: number; prior_6mo: number; change_pct: number }[];
+  };
+  level_shifts: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; shift_pct: number; note: string }[];
+  };
+};
+
+export function getConsumptionAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<ConsumptionOut>("/sanchay/analytics/consumption", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
+export type VendorsOut = {
+  delivered_within_window_pct: number;
+  avg_delay_days: number;
+  avg_real_lead_time_days: number;
+  unreliable_share: number;
+  scorecard: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: {
+      vendor_name: string; vendor_group: string; orders_count: number; value: number;
+      delivered_within_window_pct: number; avg_delay_days: number; real_lt_vs_promised: number; band: string; trend_pct: number;
+    }[];
+  };
+  promised_vs_actual: { promised_days: number; actual_days: number }[];
+  on_time_by_quarter: { quarter: string; delivered_within_window_pct: number }[];
+  single_source: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; vendor_group: string; vendor_name: string }[];
+  };
+};
+
+export function getVendorsAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<VendorsOut>("/sanchay/analytics/vendors", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
+export type OrdersOut = {
+  open_orders: { count: number; value: number };
+  overdue: { count: number; value: number };
+  lands_after_stockout_count: number;
+  ageing: { bucket: string; count: number; value: number }[];
+  value_due_by_month: { month: string; value: number }[];
+  at_risk: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: {
+      po_no: string; pl_number: string; description: string; depot_code: string; vendor_name: string;
+      due_on: string; days_late: number; days_of_cover: number | null; gap_days: number | null; proposal_id: number | null;
+    }[];
+  };
+  funnel: { drafted: number; approved: number; demand_raised: number };
+};
+
+export function getOrdersAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<OrdersOut>("/sanchay/analytics/orders", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
+export type ImpactOut = {
+  decided_count: number;
+  approval_rate: number;
+  median_decide_hours: number | null;
+  moved_out_of_30d_count: number;
+  by_week: { week: string; approved: number; changed: number; rejected: number }[];
+  reject_reasons: { reason: string; count: number }[];
+  accuracy_by_pattern: { pattern: string; sanchay_accuracy_pct: number; aac_accuracy_pct: number }[];
+  aac_change_value: { buy_more: number; buy_less: number };
+  by_depot: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { depot_code: string; proposals: number; approval_pct: number; median_decide_hours: number | null; value_approved: number }[];
+  };
+};
+
+export function getImpactAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<ImpactOut>("/sanchay/analytics/impact", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
 export { ApiError };
