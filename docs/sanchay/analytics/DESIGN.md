@@ -195,13 +195,13 @@ Empty/loading: shared pattern.
 │ Which vendors deliver late, and how late                                 │
 │ [Depot ▾] [Family ▾] [Criticality ▾] [12mo|24mo|36mo]      [Clear filters]│
 ├───────────────┬───────────────┬───────────────┬──────────────────────────┤
-│ On-time %     │ Avg delay(d)  │ Avg real LT(d)│ Unreliable vendor share  │
+│ Delivered ≤15d of promise │ Avg delay(d) │ Avg real LT(d)│ Unreliable share│
 ├──────────────────────────────────────────────────────────────────────────┤
 │ Vendor scorecard                            [table, Export CSV]          │
-│ Vendor | Group | Orders | Value | On-time % | Avg delay | Real LT vs     │
-│ promised | Band | Trend [sparkline]                                      │
+│ Vendor | Group | Orders | Value | Delivered ≤15d % | Avg delay | Real LT │
+│ vs promised | Band | Trend [sparkline]                                   │
 ├───────────────────────────────────────────┬──────────────────────────────┤
-│ Promised vs actual lead time (scatter/bar) │ On-time % by quarter (line) │
+│ Promised vs actual lead time (scatter/bar) │ Delivered ≤15d % by quarter │
 ├───────────────────────────────────────────┴──────────────────────────────┤
 │ Single-source items                        [table, Export CSV]           │
 │ Item | Vendor group | Sole vendor | Orders in range                      │
@@ -210,23 +210,26 @@ Empty/loading: shared pattern.
 
 | KPI / section | Formula | SQL source |
 |---|---|---|
-| On-time % | `count(receipts where last received_on ≤ promised_on) / count(received orders)` | `sanchay_an_receipts` (B1) join `sanchay_orders` |
+| Delivered within `vendor_on_time_window_days` of promise % (headline, `delivered_within_window_pct`) | `count(receipts where last received_on − promised_on ≤ window_days) / count(received orders)`, `window_days` from `policy.json` (default 15) | `sanchay_an_receipts` (B1) join `sanchay_orders` |
 | Avg delay (days) | `avg(last received_on − promised_on)` over late ones (0 floor not applied — true signed average) | same |
 | Avg real lead time | `avg(last received_on − ordered_on)` | same |
 | Unreliable vendor share | `count(orders from vendors.unreliable = 1) / count(all orders)` | `sanchay_orders` join `sanchay_vendors` |
-| Vendor scorecard | per `vendor_name`: `orders = count`, `value = Σ qty×unit_rate_rs`, `on_time_pct`/`avg_delay` as above, `real_lt_vs_promised = avg_real_lt − mean_lead_time_days`, `band` from `avg_delay_days` — Good (≤10d), Watch (10–15d), Poor (>15d) (settable; **not** banded on `on_time_pct` — see note below), `trend` = on-time % last 3 months vs prior 3 | `sanchay_an_vendors` |
+| Vendor scorecard | per `vendor_name`: `orders = count`, `value = Σ qty×unit_rate_rs`, `delivered_within_window_pct`/`avg_delay` as above, `real_lt_vs_promised = avg_real_lt − mean_lead_time_days`, `band` from `avg_delay_days` — Good (≤10d), Watch (10–15d), Poor (>15d) (settable), `trend` = `delivered_within_window_pct` last 3 months vs prior 3 | `sanchay_an_vendors` |
 
-**Note on `on_time_pct` and banding**: the generator always delivers a PO
-0–12 days after `due_on` (never early), and `due_on` is never before
-`promised_on` — so `delivered_on ≤ promised_on` is true for ~0.5% of
-deliveries across every vendor in this dataset, reliable or not. `on_time_pct`
-is still computed and shown as specified (it's a real, if degenerate, figure
-on this data), but the reliability **band** is computed from `avg_delay_days`
-instead, which does differentiate vendors (reliable ≈11 days late on
-average, unreliable ≈19) — found while building B2, logged in
-CONTRACT-GAPS.md rather than silently kept broken.
+**F0.2 (replaces the earlier `on_time_pct` headline)**: the generator
+always delivers a PO 0–12 days after `due_on` (never early), and `due_on`
+is never before `promised_on` — so a strict `delivered_on ≤ promised_on`
+headline is true for ~0.5% of deliveries across every vendor in this
+dataset, reliable or not, and can't tell vendors apart (logged in
+CONTRACT-GAPS.md). The headline and every per-vendor/per-quarter figure on
+this page now reads **"delivered within `vendor_on_time_window_days` days
+of promise"** (`policy.json`, default 15) instead, computed consistently
+everywhere `on_time_pct` used to appear on this page (headline, scorecard
+rows, quarterly series) — this does differentiate vendors (the same
+~11-days-late-average-vs-~19 split the earlier `avg_delay_days`-based
+band already surfaced). `avg_delay_days` is unchanged.
 | Promised vs actual scatter | one point per delivered order: `(promised_on − ordered_on)` vs `(last received_on − ordered_on)` | `sanchay_an_receipts` join `sanchay_orders` |
-| On-time % by quarter | grouped by `quarter(ordered_on)` | same |
+| Delivered within window % by quarter | grouped by `quarter(ordered_on)` | same |
 | Single-source items | items whose `vendor_group` has exactly 1 distinct `vendor_name` ever ordering it in range | `sanchay_orders` join `sanchay_items` |
 
 Rollup table: **`sanchay_an_vendors`** (one row per vendor, the scorecard's
@@ -426,7 +429,8 @@ CREATE TABLE IF NOT EXISTS sanchay_an_impact (
   "slow_moving_max_months_with_issues": {"value": 3, "source": "assumed"},
   "abc_split": {"value": [0.70, 0.90], "source": "assumed"},
   "mover_change_pct": {"value": 0.20, "source": "assumed"},
-  "vendor_band_on_time_pct": {"value": [0.60, 0.85], "source": "assumed"}
+  "vendor_band_avg_delay_days": {"value": [10, 15], "source": "assumed"},
+  "vendor_on_time_window_days": {"value": 15, "source": "assumed"}
 }
 ```
 
@@ -468,11 +472,11 @@ GET /sanchay/analytics/consumption
         shift_pct, month, note}]} }
 
 GET /sanchay/analytics/vendors
-  → { on_time_pct, avg_delay_days, avg_real_lead_time_days, unreliable_share,
+  → { delivered_within_window_pct, avg_delay_days, avg_real_lead_time_days, unreliable_share,
       scorecard: {total, page, page_size, rows: [{vendor_name, vendor_group, orders_count,
-        value, on_time_pct, avg_delay_days, real_lt_vs_promised, band, trend_pct}]},
+        value, delivered_within_window_pct, avg_delay_days, real_lt_vs_promised, band, trend_pct}]},
       promised_vs_actual: [{promised_days, actual_days}],
-      on_time_by_quarter: [{quarter, on_time_pct}],
+      on_time_by_quarter: [{quarter, delivered_within_window_pct}],
       single_source: {total, page, page_size, rows: [{pl_number, description, vendor_group,
         vendor_name}]} }
 

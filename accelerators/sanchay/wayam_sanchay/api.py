@@ -1800,7 +1800,9 @@ def get_vendors_analytics(
     vendor rollup table, so depot/family/criticality can filter which
     orders count."""
     depot = _effective_depot(identity, depot)
-    good_max_days, poor_min_days = policy_analytics_thresholds(data_dir)["vendor_band_avg_delay_days"]["value"]
+    thresholds = policy_analytics_thresholds(data_dir)
+    good_max_days, poor_min_days = thresholds["vendor_band_avg_delay_days"]["value"]
+    on_time_window_days = thresholds["vendor_on_time_window_days"]["value"]
 
     conn = get_connection()
     try:
@@ -1838,9 +1840,13 @@ def get_vendors_analytics(
         v["real_lts"].append(real_lt)
         all_delays.append(delay_days)
         all_real_lts.append(real_lt)
-        v["monthly"].setdefault(o["ordered_on"][:7], []).append(delay_days <= 0)
+        v["monthly"].setdefault(o["ordered_on"][:7], []).append(delay_days <= on_time_window_days)
 
-    on_time_pct = (sum(1 for d in all_delays if d <= 0) / len(all_delays)) if all_delays else 0.0
+    # F0.2: "on-time vs promised_on" (delay <= 0) is near-zero for every
+    # vendor by construction (CONTRACT-GAPS.md) - the headline instead
+    # reads "delivered within <window> days of promise", a threshold
+    # settable in policy.json, which does differentiate vendors.
+    delivered_within_window_pct = (sum(1 for d in all_delays if d <= on_time_window_days) / len(all_delays)) if all_delays else 0.0
     avg_delay_days = (sum(all_delays) / len(all_delays)) if all_delays else 0.0
     avg_real_lt = (sum(all_real_lts) / len(all_real_lts)) if all_real_lts else 0.0
     unreliable_share = (unreliable_order_count / len(order_rows)) if order_rows else 0.0
@@ -1849,7 +1855,7 @@ def get_vendors_analytics(
     quarter_buckets: dict[str, list[bool]] = {}
     for vendor_name, v in by_vendor.items():
         delays = v["delays"]
-        v_on_time = (sum(1 for d in delays if d <= 0) / len(delays)) if delays else 0.0
+        v_delivered_within_window = (sum(1 for d in delays if d <= on_time_window_days) / len(delays)) if delays else 0.0
         v_avg_delay = (sum(delays) / len(delays)) if delays else 0.0
         v_avg_lt = (sum(v["real_lts"]) / len(v["real_lts"])) if v["real_lts"] else 0.0
         real_lt_vs_promised = v_avg_lt - mean_lead_time_by_vendor.get(vendor_name, v_avg_lt)
@@ -1860,7 +1866,7 @@ def get_vendors_analytics(
         trend_pct = ((sum(recent3) / len(recent3)) - (sum(prior3) / len(prior3))) if (recent3 and prior3) else 0.0
         scorecard_rows.append(VendorScoreRow(
             vendor_name=vendor_name, vendor_group=vendor_groups.get(vendor_name, ""), orders_count=v["orders"], value=v["value"],
-            on_time_pct=v_on_time, avg_delay_days=v_avg_delay, real_lt_vs_promised=real_lt_vs_promised, band=band, trend_pct=trend_pct,
+            delivered_within_window_pct=v_delivered_within_window, avg_delay_days=v_avg_delay, real_lt_vs_promised=real_lt_vs_promised, band=band, trend_pct=trend_pct,
         ))
         for m, flags in v["monthly"].items():
             quarter = f"{m[:4]}-Q{(int(m[5:7]) - 1) // 3 + 1}"
@@ -1868,7 +1874,7 @@ def get_vendors_analytics(
     scorecard_rows.sort(key=lambda r: -r.orders_count)
 
     start = (page - 1) * page_size
-    on_time_by_quarter = [OnTimeQuarterPoint(quarter=q, on_time_pct=(sum(f) / len(f)) if f else 0.0) for q, f in sorted(quarter_buckets.items())]
+    on_time_by_quarter = [OnTimeQuarterPoint(quarter=q, delivered_within_window_pct=(sum(f) / len(f)) if f else 0.0) for q, f in sorted(quarter_buckets.items())]
     promised_vs_actual = [
         PromisedVsActualPoint(
             promised_days=(dt.date.fromisoformat(o["promised_on"]) - dt.date.fromisoformat(o["ordered_on"])).days,
@@ -1887,7 +1893,7 @@ def get_vendors_analytics(
     ]
 
     return VendorsOut(
-        on_time_pct=on_time_pct, avg_delay_days=avg_delay_days, avg_real_lead_time_days=avg_real_lt, unreliable_share=unreliable_share,
+        delivered_within_window_pct=delivered_within_window_pct, avg_delay_days=avg_delay_days, avg_real_lead_time_days=avg_real_lt, unreliable_share=unreliable_share,
         scorecard=ScorecardOut(total=len(scorecard_rows), page=page, page_size=page_size, rows=scorecard_rows[start:start + page_size]),
         promised_vs_actual=promised_vs_actual, on_time_by_quarter=on_time_by_quarter,
         single_source=SingleSourceOut(total=len(single_source_rows), page=page, page_size=page_size, rows=single_source_rows[start:start + page_size]),

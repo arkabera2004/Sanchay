@@ -628,7 +628,7 @@ class VendorScoreRow(BaseModel):
     vendor_group: str
     orders_count: int
     value: float
-    on_time_pct: float
+    delivered_within_window_pct: float
     avg_delay_days: float
     real_lt_vs_promised: float
     band: str
@@ -649,7 +649,7 @@ class PromisedVsActualPoint(BaseModel):
 
 class OnTimeQuarterPoint(BaseModel):
     quarter: str
-    on_time_pct: float
+    delivered_within_window_pct: float
 
 
 class SingleSourceRow(BaseModel):
@@ -667,7 +667,7 @@ class SingleSourceOut(BaseModel):
 
 
 class VendorsOut(BaseModel):
-    on_time_pct: float
+    delivered_within_window_pct: float
     avg_delay_days: float
     avg_real_lead_time_days: float
     unreliable_share: float
