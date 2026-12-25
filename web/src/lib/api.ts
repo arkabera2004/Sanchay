@@ -445,4 +445,32 @@ export function getAbcVedAnalytics(filters: AnalyticsFilters & { cell?: string; 
   });
 }
 
+export type ConsumptionOut = {
+  issues_value_12mo: number;
+  growth_pct: number;
+  pattern_counts: { Seasonal: number; Lumpy: number; Steady: number; New: number };
+  by_family_month: { family: string; month: string; qty: number }[];
+  seasonality: { family: string; calendar_month: number; index: number }[];
+  issues_per_100_wagons: { depot_code: string; value: number }[];
+  movers: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; last_6mo: number; prior_6mo: number; change_pct: number }[];
+  };
+  level_shifts: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; shift_pct: number; note: string }[];
+  };
+};
+
+export function getConsumptionAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<ConsumptionOut>("/sanchay/analytics/consumption", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
 export { ApiError };
