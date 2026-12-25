@@ -1,8 +1,9 @@
 import { ChartDataTable } from "./ChartDataTable";
+import { resolveValueFormat, type ValueFormat } from "./valueFormat";
 
 const WIDTH = 760;
 const HEIGHT = 200;
-const PAD_LEFT = 52;
+const PAD_LEFT = 80;
 const PAD = 24;
 
 /** Single-series bar chart with axis labels - used for A3's issues per
@@ -10,12 +11,13 @@ const PAD = 24;
 export function BarChart({
   data,
   title,
-  formatValue = (v: number) => v.toLocaleString("en-IN"),
+  valueFormat = "plain",
 }: {
   data: { label: string; value: number }[];
   title: string;
-  formatValue?: (v: number) => string;
+  valueFormat?: ValueFormat;
 }) {
+  const formatValue = resolveValueFormat(valueFormat);
   if (data.length === 0) {
     return <p className="ts-small text-muted">No data for this period.</p>;
   }

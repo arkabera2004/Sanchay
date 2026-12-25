@@ -1,8 +1,9 @@
 import { ChartDataTable } from "./ChartDataTable";
+import { resolveValueFormat, type ValueFormat } from "./valueFormat";
 
 const WIDTH = 760;
 const HEIGHT = 220;
-const PAD_LEFT = 52;
+const PAD_LEFT = 80;
 const PAD = 24;
 const LEGEND_H = 24;
 
@@ -14,14 +15,15 @@ export function StackedBar({
   segmentKeys,
   segmentColors,
   title,
-  formatValue = (v: number) => v.toLocaleString("en-IN"),
+  valueFormat = "plain",
 }: {
   data: { label: string; segments: Record<string, number> }[];
   segmentKeys: string[];
   segmentColors: Record<string, string>;
   title: string;
-  formatValue?: (v: number) => string;
+  valueFormat?: ValueFormat;
 }) {
+  const formatValue = resolveValueFormat(valueFormat);
   if (data.length === 0) {
     return <p className="ts-small text-muted">No data for this period.</p>;
   }

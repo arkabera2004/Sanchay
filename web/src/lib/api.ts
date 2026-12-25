@@ -386,4 +386,36 @@ export type AnalyticsFilters = {
   months?: string;
 };
 
+export type InventoryOut = {
+  stock_value: number;
+  stock_turns: number;
+  surplus_value: number;
+  non_moving_value: number;
+  stock_value_by_month: { month: string; value: number }[];
+  stock_value_by_depot: { depot_code: string; criticality: string; value: number }[];
+  bands: { healthy: number; at_risk: number; surplus: number; non_moving: number };
+  top_surplus: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; surplus_qty: number; value: number; needy_depot: string | null }[];
+  };
+  non_moving: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; depot_code: string; months_since_last_issue: number | null; value: number; action: string }[];
+  };
+};
+
+/** The backend applies one page/page_size to every table section in a
+ * single response (no per-table pagination) - top_surplus and
+ * non_moving advance together under one `page` param. */
+export function getInventoryAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<InventoryOut>("/sanchay/analytics/inventory", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
 export { ApiError };

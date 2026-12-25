@@ -1,4 +1,8 @@
+"use client";
+
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { ChartDataTable } from "./ChartDataTable";
+import { resolveValueFormat, type ValueFormat } from "./valueFormat";
 
 const CELL = 56;
 const CELL_H = 40;
@@ -7,29 +11,49 @@ const LABEL_H = 24;
 
 /** Row x column heatmap with a colour-scale legend - used for A2's
  * ABC x VED matrix and A3's seasonality index. Cell colour is the
- * action token at an opacity proportional to value within [min, max]. */
+ * action token at an opacity proportional to value within [min, max].
+ * `cells` is plain data (not a lookup function) and clicking a cell,
+ * when `cellClickParam` is given, sets that URL param to `${row}${col}`
+ * itself - everything here stays a client component handling its own
+ * navigation, rather than accepting callback props from a server parent. */
 export function Heatmap({
   rows,
   cols,
-  value,
+  cells,
   title,
-  formatValue = (v: number) => v.toFixed(2),
-  onCellClick,
+  valueFormat = "plain",
+  cellClickParam,
 }: {
   rows: string[];
   cols: string[];
-  value: (row: string, col: string) => number | null;
+  cells: { row: string; col: string; value: number | null }[];
   title: string;
-  formatValue?: (v: number) => string;
-  onCellClick?: (row: string, col: string) => void;
+  valueFormat?: ValueFormat;
+  cellClickParam?: string;
 }) {
-  const values = rows.flatMap((r) => cols.map((c) => value(r, c)).filter((v): v is number => v !== null));
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const formatValue = resolveValueFormat(valueFormat);
+  const cellMap = new Map(cells.map((c) => [`${c.row}|${c.col}`, c.value]));
+  const value = (row: string, col: string) => cellMap.get(`${row}|${col}`) ?? null;
+
+  const values = cells.map((c) => c.value).filter((v): v is number => v !== null);
   const min = values.length ? Math.min(...values) : 0;
   const max = values.length ? Math.max(...values) : 1;
   const opacityFor = (v: number) => (max === min ? 0.5 : 0.15 + 0.75 * ((v - min) / (max - min)));
 
   const width = LABEL_W + cols.length * CELL;
   const height = LABEL_H + rows.length * CELL_H;
+
+  function handleCellClick(row: string, col: string) {
+    if (!cellClickParam) return;
+    const params = new URLSearchParams(searchParams.toString());
+    const key = `${row}${col}`;
+    if (params.get(cellClickParam) === key) params.delete(cellClickParam);
+    else params.set(cellClickParam, key);
+    router.push(`${pathname}?${params.toString()}`);
+  }
 
   return (
     <div>
@@ -48,7 +72,7 @@ export function Heatmap({
               {cols.map((c, j) => {
                 const v = value(r, c);
                 return (
-                  <g key={c} style={onCellClick ? { cursor: "pointer" } : undefined} onClick={() => onCellClick?.(r, c)}>
+                  <g key={c} style={cellClickParam ? { cursor: "pointer" } : undefined} onClick={() => handleCellClick(r, c)}>
                     <rect
                       x={LABEL_W + j * CELL + 2}
                       y={LABEL_H + i * CELL_H + 2}

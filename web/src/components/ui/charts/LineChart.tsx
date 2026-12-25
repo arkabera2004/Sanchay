@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { ChartDataTable } from "./ChartDataTable";
 import { seriesColor } from "./palette";
+import { resolveValueFormat, type ValueFormat } from "./valueFormat";
 
 export type LineSeries = { label: string; points: { x: string; y: number }[] };
 
 const WIDTH = 760;
 const HEIGHT = 220;
-const PAD_LEFT = 52;
+const PAD_LEFT = 80;
 const PAD = 24;
 
 /** Multi-series line chart - legend, axis labels, hover value, a
@@ -17,12 +18,13 @@ const PAD = 24;
 export function LineChart({
   series,
   title,
-  formatY = (v: number) => v.toLocaleString("en-IN"),
+  valueFormat = "plain",
 }: {
   series: LineSeries[];
   title: string;
-  formatY?: (v: number) => string;
+  valueFormat?: ValueFormat;
 }) {
+  const formatY = resolveValueFormat(valueFormat);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const pointCount = Math.max(...series.map((s) => s.points.length), 1);
   const values = series.flatMap((s) => s.points.map((p) => p.y));
