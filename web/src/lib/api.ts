@@ -377,4 +377,13 @@ export function getAudit(opts: { entity_type?: string; entity_id?: string } = {}
   return apiGet<AuditEntry[]>("/audit", opts);
 }
 
+/** The four shared filters every analytics page accepts, read straight
+ * off the URL's search params by each analytics page.tsx. */
+export type AnalyticsFilters = {
+  depot?: string;
+  family?: string;
+  criticality?: string;
+  months?: string;
+};
+
 export { ApiError };
