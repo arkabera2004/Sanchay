@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from wayam_sanchay.store import DB_PATH
+from wayam_sanchay.store import DB_PATH, get_connection
 
 from api.main import app
 
@@ -117,3 +117,51 @@ def test_export_row_count_matches_the_api_table_row_count(seeded_run, page, tabl
 def test_export_404s_for_an_unknown_table_name(seeded_run):
     res = client.get("/sanchay/analytics/orders/export", params={"data_dir": DATA_DIR, "table": "not_a_real_table"})
     assert res.status_code == 404
+
+
+def test_stock_turns_matches_consumption_over_average_stock_within_half_a_percent(seeded_run):
+    """F0.1 sanity check, as a regression test: stock_turns must equal
+    the 12mo consumption value divided by the 12mo average month-end
+    stock value, computed independently here from the same base tables
+    the endpoint itself reads."""
+    body = client.get("/sanchay/analytics/inventory", params={"data_dir": DATA_DIR}).json()
+
+    conn = get_connection()
+    try:
+        recent12 = [r["month"] for r in conn.execute("SELECT DISTINCT month FROM sanchay_demand_monthly ORDER BY month DESC LIMIT 12")]
+        placeholders = ",".join("?" * len(recent12))
+        consumption = conn.execute(
+            f"SELECT SUM(d.qty_cleaned * i.unit_rate_rs) AS v FROM sanchay_demand_monthly d "
+            f"JOIN sanchay_items i ON i.pl_number = d.pl_number WHERE d.month IN ({placeholders})", recent12,
+        ).fetchone()["v"]
+        by_month = conn.execute(
+            f"SELECT m.month AS month, SUM(m.on_hand * i.unit_rate_rs) AS v FROM sanchay_an_month_end_stock m "
+            f"JOIN sanchay_items i ON i.pl_number = m.pl_number WHERE m.month IN ({placeholders}) GROUP BY m.month", recent12,
+        ).fetchall()
+    finally:
+        conn.close()
+    avg_stock = sum(r["v"] for r in by_month) / len(by_month)
+    expected_turns = consumption / avg_stock
+
+    assert body["stock_turns"] == pytest.approx(expected_turns, rel=0.005)
+
+
+def test_abc_ved_total_matches_inventorys_own_consumption_value_within_half_a_percent(seeded_run):
+    """ABC/VED's total annual value and A1's own 12mo consumption value
+    (stock_turns' numerator) read the same sanchay_demand_monthly window
+    - they must agree."""
+    abc_body = client.get("/sanchay/analytics/abc-ved", params={"data_dir": DATA_DIR}).json()
+    abc_total = sum(cell["value"] for cell in abc_body["matrix"])
+
+    conn = get_connection()
+    try:
+        recent12 = [r["month"] for r in conn.execute("SELECT DISTINCT month FROM sanchay_demand_monthly ORDER BY month DESC LIMIT 12")]
+        placeholders = ",".join("?" * len(recent12))
+        consumption = conn.execute(
+            f"SELECT SUM(d.qty_cleaned * i.unit_rate_rs) AS v FROM sanchay_demand_monthly d "
+            f"JOIN sanchay_items i ON i.pl_number = d.pl_number WHERE d.month IN ({placeholders})", recent12,
+        ).fetchone()["v"]
+    finally:
+        conn.close()
+
+    assert abc_total == pytest.approx(consumption, rel=0.005)

@@ -28,20 +28,26 @@ def rollup_inventory(conn: sqlite3.Connection, as_of: dt.date, policy: dict) -> 
     non_moving_months = policy["analytics_thresholds"]["non_moving_months"]["value"]
     max_cover_by_crit = policy["max_cover_days_by_criticality"]
 
+    # "Has this pair moved" reads qty_raw, not qty_cleaned - demand_profiler's
+    # repair_stockout_months() zeroes qty_cleaned during a repaired stockout
+    # month even though real demand existed (qty_raw > 0), which is correct
+    # for forecasting (cleaned is a model input) but wrong for "is this item
+    # moving" (an operational fact). Found via F0.1's sanity check: 120 of
+    # 150 qty_cleaned-flagged non-moving pairs had real qty_raw activity.
     recent = _recent_months(conn, non_moving_months)
     qty_by_pair: dict[tuple[str, str], tuple[float, int]] = {}
     if recent:
         placeholders = ",".join("?" * len(recent))
         rows = conn.execute(
-            f"SELECT pl_number, depot_code, SUM(qty_cleaned) AS qty, "
-            f"SUM(CASE WHEN qty_cleaned > 0 THEN 1 ELSE 0 END) AS issue_months "
+            f"SELECT pl_number, depot_code, SUM(qty_raw) AS qty, "
+            f"SUM(CASE WHEN qty_raw > 0 THEN 1 ELSE 0 END) AS issue_months "
             f"FROM sanchay_demand_monthly WHERE month IN ({placeholders}) GROUP BY pl_number, depot_code",
             recent,
         )
         qty_by_pair = {(r["pl_number"], r["depot_code"]): (r["qty"], r["issue_months"]) for r in rows}
 
     last_issue_by_pair: dict[tuple[str, str], str] = {}
-    for r in conn.execute("SELECT pl_number, depot_code, MAX(month) AS last_month FROM sanchay_demand_monthly WHERE qty_cleaned > 0 GROUP BY pl_number, depot_code"):
+    for r in conn.execute("SELECT pl_number, depot_code, MAX(month) AS last_month FROM sanchay_demand_monthly WHERE qty_raw > 0 GROUP BY pl_number, depot_code"):
         if r["last_month"]:
             last_issue_by_pair[(r["pl_number"], r["depot_code"])] = r["last_month"]
 
