@@ -17,7 +17,7 @@ def seeded_run():
         DB_PATH.unlink()
     res = client.post(
         "/sanchay/runs",
-        json={"workspace": "default", "params": {"data_dir": DATA_DIR, "as_of": "2026-12-07", "pairs_limit": 40}},
+        json={"workspace": "default", "params": {"as_of": "2026-12-07", "pairs_limit": 40}},
         headers={"X-Role": "admin"},
     )
     assert res.json()["status"] in ("done", "paused")
@@ -37,7 +37,7 @@ def _a_pair():
 
 def test_item_detail_shape(seeded_run):
     pl, depot = _a_pair()
-    res = client.get(f"/sanchay/items/{quote(pl)}/{quote(depot)}", params={"data_dir": DATA_DIR})
+    res = client.get(f"/sanchay/items/{quote(pl)}/{quote(depot)}", params={})
     assert res.status_code == 200
     body = res.json()
     assert body["pl_number"] == pl
@@ -66,7 +66,7 @@ def test_item_detail_seasonal_pair_has_drivers(seeded_run):
     if row is None:
         pytest.skip("no Seasonal pair in this small sample")
 
-    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={"data_dir": DATA_DIR})
+    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={})
     body = res.json()
     if body["drivers"]:
         assert abs(sum(body["drivers"].values()) - 100.0) < 1.0
@@ -85,7 +85,7 @@ def test_item_detail_new_pair_has_similar_item_block(seeded_run):
     if row is None:
         pytest.skip("no New pair in this small sample")
 
-    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={"data_dir": DATA_DIR})
+    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={})
     body = res.json()
     similar = body["similar_item"]
     if similar is None:
@@ -105,7 +105,7 @@ def test_item_detail_non_new_pair_has_no_similar_item_block(seeded_run):
         ).fetchone()
     finally:
         conn.close()
-    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={"data_dir": DATA_DIR})
+    res = client.get(f"/sanchay/items/{quote(row['pl_number'])}/{quote(row['depot_code'])}", params={})
     assert res.json()["similar_item"] is None
 
 

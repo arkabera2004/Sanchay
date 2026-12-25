@@ -26,7 +26,7 @@ def seeded_run():
 
 
 def test_get_policy_returns_current_policy_and_history(seeded_run):
-    res = client.get("/sanchay/policy", params={"data_dir": DATA_DIR})
+    res = client.get("/sanchay/policy", params={})
     assert res.status_code == 200
     body = res.json()
     assert body["policy"]["service_level_by_criticality"]["safety"]["value"] == 0.99
@@ -43,7 +43,7 @@ def test_save_draft_then_preview_then_send(seeded_run):
     assert draft_body["service_level_by_criticality"]["vital"] == 0.99
     assert draft_body["status"] == "draft"
 
-    preview = client.post("/sanchay/policy/draft/preview", params={"data_dir": DATA_DIR})
+    preview = client.post("/sanchay/policy/draft/preview", params={})
     assert preview.status_code == 200
     pbody = preview.json()
     assert pbody["safety_stock_total_after"] >= 0

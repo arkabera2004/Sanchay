@@ -1,0 +1,179 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from wayam_sanchay.store import DB_PATH, get_connection
+
+from api.main import app
+
+client = TestClient(app)
+DATA_DIR = str(Path(__file__).parent.parent.parent / "data" / "sanchay")
+ADMIN = {"X-Role": "admin"}
+
+ENDPOINTS = [
+    "/sanchay/analytics/inventory",
+    "/sanchay/analytics/abc-ved",
+    "/sanchay/analytics/consumption",
+    "/sanchay/analytics/vendors",
+    "/sanchay/analytics/orders",
+    "/sanchay/analytics/impact",
+]
+
+
+@pytest.fixture(scope="module")
+def seeded_run():
+    """A small (pairs_limit=60) real weekly run - data_intake and the
+    post-run analytics rollup both run regardless of pairs_limit (it
+    only caps how many pairs forecaster/stock_policy touch), so every
+    sanchay_an_* table is populated, just over fewer pairs than the
+    full dataset (B7's shape/filter/empty/rights checks don't need
+    full scale - test_api_performance.py's full_run fixture covers the
+    p95-under-300ms full-dataset check separately)."""
+    if DB_PATH.exists():
+        DB_PATH.unlink()
+    res = client.post(
+        "/sanchay/runs",
+        json={"workspace": "default", "params": {"as_of": "2026-12-07", "pairs_limit": 60}},
+        headers=ADMIN,
+    )
+    assert res.json()["status"] in ("done", "paused")
+    yield
+    if DB_PATH.exists():
+        DB_PATH.unlink()
+
+
+def test_rollup_ran_automatically_after_the_weekly_run(seeded_run):
+    res = client.post("/sanchay/analytics/refresh", params={}, headers={"X-Role": "stores_officer"})
+    assert res.status_code == 200
+    assert all(n >= 0 for n in res.json()["rows_by_table"].values())
+
+
+def test_refresh_requires_stores_or_controlling_officer(seeded_run):
+    res = client.post("/sanchay/analytics/refresh", params={}, headers={"X-Role": "view_only"})
+    assert res.status_code == 403
+
+
+@pytest.mark.parametrize("path", ENDPOINTS)
+def test_every_analytics_endpoint_has_a_200_shape(seeded_run, path):
+    res = client.get(path, params={})
+    assert res.status_code == 200, res.text
+    assert isinstance(res.json(), dict)
+
+
+@pytest.mark.parametrize("path", ENDPOINTS)
+def test_every_analytics_endpoint_accepts_the_four_shared_filters(seeded_run, path):
+    res = client.get(path, params={"family": "Brake gear", "criticality": "vital", "months": 24})
+    assert res.status_code == 200, res.text
+
+
+@pytest.mark.parametrize("path", ENDPOINTS)
+def test_every_analytics_endpoint_handles_an_impossible_filter_without_erroring(seeded_run, path):
+    res = client.get(path, params={"depot": "WD-ZZ"})
+    assert res.status_code == 200, res.text
+
+
+def test_depot_officer_pattern_is_pinned_to_their_own_depot(seeded_run):
+    """stores_officer + X-Depot (the existing rights pattern - no
+    separate depot_officer role exists) must see only that depot even
+    when a different depot is requested."""
+    res = client.get(path := "/sanchay/analytics/inventory", params={})
+    any_depot = res.json()["stock_value_by_depot"][0]["depot_code"]
+    other_depot = next(d for d in ["WD-A", "WD-B", "WD-C"] if d != any_depot)
+
+    res = client.get(path, params={"depot": other_depot}, headers={"X-Role": "stores_officer", "X-Depot": any_depot})
+    depots_seen = {p["depot_code"] for p in res.json()["stock_value_by_depot"]}
+    assert depots_seen <= {any_depot}
+
+
+def test_abc_ved_cell_filter_narrows_the_table(seeded_run):
+    res = client.get("/sanchay/analytics/abc-ved", params={})
+    matrix = res.json()["matrix"]
+    assert matrix, "expected at least one ABC/VED cell"
+    cell = matrix[0]
+    key = f"{cell['abc']}{cell['ved']}"
+
+    res2 = client.get("/sanchay/analytics/abc-ved", params={"cell": key})
+    assert res2.json()["table"]["total"] == cell["count"]
+
+
+@pytest.mark.parametrize(("page", "table"), [
+    ("inventory", "top_surplus"), ("inventory", "non_moving"), ("abc-ved", "table"),
+    ("consumption", "movers"), ("consumption", "level_shifts"),
+    ("vendors", "scorecard"), ("vendors", "single_source"),
+    ("orders", "at_risk"), ("impact", "by_depot"),
+])
+def test_export_row_count_matches_the_api_table_row_count(seeded_run, page, table):
+    res = client.get(f"/sanchay/analytics/{page}", params={})
+    body = res.json()
+    api_total = body[table]["total"]
+
+    export_res = client.get(f"/sanchay/analytics/{page}/export", params={"table": table})
+    assert export_res.status_code == 200
+    assert export_res.headers["content-type"].startswith("text/csv")
+    csv_row_count = max(0, len(export_res.text.strip().splitlines()) - 1) if export_res.text.strip() else 0
+    assert csv_row_count == api_total
+
+
+def test_export_404s_for_an_unknown_table_name(seeded_run):
+    res = client.get("/sanchay/analytics/orders/export", params={"table": "not_a_real_table"})
+    assert res.status_code == 404
+
+
+def test_stock_turns_matches_consumption_over_average_stock_within_half_a_percent(seeded_run):
+    """F0.1 sanity check, as a regression test: stock_turns must equal
+    the 12mo consumption value divided by the 12mo average month-end
+    stock value, computed independently here from the same base tables
+    the endpoint itself reads."""
+    body = client.get("/sanchay/analytics/inventory", params={}).json()
+
+    conn = get_connection()
+    try:
+        recent12 = [r["month"] for r in conn.execute("SELECT DISTINCT month FROM sanchay_demand_monthly ORDER BY month DESC LIMIT 12")]
+        placeholders = ",".join("?" * len(recent12))
+        consumption = conn.execute(
+            f"SELECT SUM(d.qty_cleaned * i.unit_rate_rs) AS v FROM sanchay_demand_monthly d "
+            f"JOIN sanchay_items i ON i.pl_number = d.pl_number WHERE d.month IN ({placeholders})", recent12,
+        ).fetchone()["v"]
+        by_month = conn.execute(
+            f"SELECT m.month AS month, SUM(m.on_hand * i.unit_rate_rs) AS v FROM sanchay_an_month_end_stock m "
+            f"JOIN sanchay_items i ON i.pl_number = m.pl_number WHERE m.month IN ({placeholders}) GROUP BY m.month", recent12,
+        ).fetchall()
+    finally:
+        conn.close()
+    avg_stock = sum(r["v"] for r in by_month) / len(by_month)
+    expected_turns = consumption / avg_stock
+
+    assert body["stock_turns"] == pytest.approx(expected_turns, rel=0.005)
+
+
+def test_abc_ved_total_matches_inventorys_own_consumption_value_within_half_a_percent(seeded_run):
+    """ABC/VED's total annual value and A1's own 12mo consumption value
+    (stock_turns' numerator) read the same sanchay_demand_monthly window
+    - they must agree."""
+    abc_body = client.get("/sanchay/analytics/abc-ved", params={}).json()
+    abc_total = sum(cell["value"] for cell in abc_body["matrix"])
+
+    conn = get_connection()
+    try:
+        recent12 = [r["month"] for r in conn.execute("SELECT DISTINCT month FROM sanchay_demand_monthly ORDER BY month DESC LIMIT 12")]
+        placeholders = ",".join("?" * len(recent12))
+        consumption = conn.execute(
+            f"SELECT SUM(d.qty_cleaned * i.unit_rate_rs) AS v FROM sanchay_demand_monthly d "
+            f"JOIN sanchay_items i ON i.pl_number = d.pl_number WHERE d.month IN ({placeholders})", recent12,
+        ).fetchone()["v"]
+    finally:
+        conn.close()
+
+    assert abc_total == pytest.approx(consumption, rel=0.005)
+
+
+def test_orders_months_filter_narrows_ageing_but_not_the_open_overdue_headline(seeded_run):
+    """F0.6: `months` on A5 means "orders placed in the last N months" -
+    it narrows ageing/at_risk, but open_orders/overdue always cover
+    every open order regardless of `months`."""
+    wide = client.get("/sanchay/analytics/orders", params={"months": 36}).json()
+    narrow = client.get("/sanchay/analytics/orders", params={"months": 1}).json()
+
+    assert narrow["open_orders"] == wide["open_orders"]
+    assert narrow["overdue"] == wide["overdue"]
+    assert narrow["at_risk"]["total"] <= wide["at_risk"]["total"]

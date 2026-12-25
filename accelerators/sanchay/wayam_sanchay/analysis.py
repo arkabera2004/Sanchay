@@ -37,6 +37,16 @@ COLUMN_MAPS: dict[str, dict[str, str]] = {
         "po_no": "po_no", "pl_number": "pl_number", "depot_code": "depot_code", "vendor_name": "vendor_name",
         "qty": "qty", "ordered_on": "ordered_on", "promised_on": "promised_on", "due_on": "due_on", "status": "status",
     },
+    "imms_stock_monthend.csv": {
+        "pl_number": "pl_number", "depot_code": "depot_code", "month": "month",
+        "on_hand": "on_hand", "days_at_zero": "days_at_zero",
+    },
+    "imms_receipts.csv": {
+        "po_no": "po_no", "pl_number": "pl_number", "depot_code": "depot_code",
+        "received_on": "received_on", "qty": "qty",
+    },
+    "fleet_holdings.csv": {"depot_code": "depot_code", "month": "month", "wagons_based": "wagons_based"},
+    "overhaul_schedule.csv": {"depot_code": "depot_code", "month": "month", "wagons_due": "wagons_due"},
 }
 
 
@@ -149,6 +159,37 @@ def store_reference_tables(data_dir: Path) -> dict[str, int]:
                 ),
             )
         counts["orders"] = len(tables["ireps_orders.csv"])
+
+        conn.executemany(
+            "INSERT OR REPLACE INTO sanchay_an_month_end_stock (pl_number, depot_code, month, on_hand, days_at_zero) VALUES (?,?,?,?,?)",
+            [
+                (r["pl_number"], r["depot_code"], r["month"], float(r["on_hand"]), int(r["days_at_zero"]))
+                for r in tables["imms_stock_monthend.csv"]
+            ],
+        )
+        counts["month_end_stock"] = len(tables["imms_stock_monthend.csv"])
+
+        conn.execute("DELETE FROM sanchay_an_receipts")
+        conn.executemany(
+            "INSERT INTO sanchay_an_receipts (po_no, pl_number, depot_code, received_on, qty) VALUES (?,?,?,?,?)",
+            [
+                (r["po_no"], r["pl_number"], r["depot_code"], r["received_on"], float(r["qty"]))
+                for r in tables["imms_receipts.csv"]
+            ],
+        )
+        counts["receipts"] = len(tables["imms_receipts.csv"])
+
+        conn.executemany(
+            "INSERT OR REPLACE INTO sanchay_an_fleet_holdings (depot_code, month, wagons_based) VALUES (?,?,?)",
+            [(r["depot_code"], r["month"], int(r["wagons_based"])) for r in tables["fleet_holdings.csv"]],
+        )
+        counts["fleet_holdings"] = len(tables["fleet_holdings.csv"])
+
+        conn.executemany(
+            "INSERT OR REPLACE INTO sanchay_an_overhaul_schedule (depot_code, month, wagons_due) VALUES (?,?,?)",
+            [(r["depot_code"], r["month"], int(r["wagons_due"])) for r in tables["overhaul_schedule.csv"]],
+        )
+        counts["overhaul_schedule"] = len(tables["overhaul_schedule.csv"])
 
         conn.commit()
     finally:

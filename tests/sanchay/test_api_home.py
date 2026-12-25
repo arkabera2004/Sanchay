@@ -26,7 +26,7 @@ def seeded_run():
 
 
 def test_home_shape_and_counts_are_internally_consistent(seeded_run):
-    res = client.get("/sanchay/home", params={"data_dir": DATA_DIR})
+    res = client.get("/sanchay/home", params={})
     assert res.status_code == 200
     body = res.json()
 
