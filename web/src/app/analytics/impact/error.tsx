@@ -1,0 +1,15 @@
+"use client";
+
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return (
+    <div className="flex items-center justify-center h-screen w-screen">
+      <div className="card p-6 max-w-md flex flex-col gap-3">
+        <h1 className="font-semibold ts-section text-fail">Decisions and impact couldn&apos;t load</h1>
+        <p className="ts-body text-body">{error.message || "Try again, or check Data sources if this keeps happening."}</p>
+        <button className="btn-primary self-start" onClick={reset}>
+          Retry
+        </button>
+      </div>
+    </div>
+  );
+}

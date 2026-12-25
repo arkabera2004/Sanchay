@@ -529,4 +529,28 @@ export function getOrdersAnalytics(filters: AnalyticsFilters & { page?: number }
   });
 }
 
+export type ImpactOut = {
+  decided_count: number;
+  approval_rate: number;
+  median_decide_hours: number | null;
+  moved_out_of_30d_count: number;
+  by_week: { week: string; approved: number; changed: number; rejected: number }[];
+  reject_reasons: { reason: string; count: number }[];
+  accuracy_by_pattern: { pattern: string; sanchay_accuracy_pct: number; aac_accuracy_pct: number }[];
+  aac_change_value: { buy_more: number; buy_less: number };
+  by_depot: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { depot_code: string; proposals: number; approval_pct: number; median_decide_hours: number | null; value_approved: number }[];
+  };
+};
+
+export function getImpactAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<ImpactOut>("/sanchay/analytics/impact", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
 export { ApiError };
