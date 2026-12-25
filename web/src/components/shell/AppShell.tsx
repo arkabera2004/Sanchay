@@ -2,6 +2,7 @@ import { Sidebar } from "./Sidebar";
 import { Breadcrumb } from "./Breadcrumb";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
 import { getSnapshot, getHome } from "@/lib/api";
+import { getViewerRole } from "@/lib/identity";
 import { AppIcon } from "@/components/ui/icons";
 import { IconButton } from "@/components/ui/IconButton";
 
@@ -14,7 +15,7 @@ export async function AppShell({
   title?: string;
   breadcrumb?: React.ReactNode;
 }) {
-  const [snapshot, home] = await Promise.all([getSnapshot(), getHome()]);
+  const [snapshot, home, viewerRole] = await Promise.all([getSnapshot(), getHome(), getViewerRole()]);
   const counts = {
     items_at_risk: home.items_at_risk,
     items_checked: home.items_checked,
@@ -23,7 +24,7 @@ export async function AppShell({
   };
   return (
     <div className="flex h-screen w-screen overflow-hidden">
-      <Sidebar counts={counts} asOf={snapshot.as_of} />
+      <Sidebar counts={counts} asOf={snapshot.as_of} viewerRole={viewerRole} />
       <div className="flex flex-col flex-1 min-w-0">
         <header
           className="flex items-center justify-between border-b border-line bg-white px-6 shrink-0"

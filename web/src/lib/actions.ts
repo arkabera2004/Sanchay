@@ -1,17 +1,23 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { sanchayProduct } from "@/config/products/sanchay";
+import { getIdentity } from "@/lib/identity";
+import { VIEWER_COOKIE, isViewerRole, type ViewerRole } from "@/lib/viewerRoles";
+
+async function identityHeaders(opts: { role?: string } = {}): Promise<Record<string, string>> {
+  const identity = await getIdentity();
+  const headers: Record<string, string> = { "Content-Type": "application/json", "X-Role": opts.role ?? identity.role };
+  if (!opts.role && identity.depot) headers["X-Depot"] = identity.depot;
+  return headers;
+}
 
 async function apiPost<T>(path: string, body: unknown, opts: { role?: string } = {}): Promise<T> {
   const url = new URL(path, sanchayProduct.apiBase);
   const res = await fetch(url.toString(), {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Role": opts.role ?? sanchayProduct.identity.role,
-      "X-Depot": sanchayProduct.identity.depot,
-    },
+    headers: await identityHeaders(opts),
     body: JSON.stringify(body),
     cache: "no-store",
   });
@@ -23,16 +29,21 @@ async function apiPut<T>(path: string, body: unknown): Promise<T> {
   const url = new URL(path, sanchayProduct.apiBase);
   const res = await fetch(url.toString(), {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Role": sanchayProduct.identity.role,
-      "X-Depot": sanchayProduct.identity.depot,
-    },
+    headers: await identityHeaders(),
     body: JSON.stringify(body),
     cache: "no-store",
   });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
+}
+
+/** Sets the "Viewing as" switcher's cookie (Sidebar.tsx) - the only
+ * write path for simulated identity besides the default in
+ * config/products/sanchay.ts. See lib/identity.ts. */
+export async function setViewerRole(role: ViewerRole) {
+  if (!isViewerRole(role)) return;
+  const store = await cookies();
+  store.set(VIEWER_COOKIE, role, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
 }
 
 export async function decideProposal(
@@ -47,7 +58,7 @@ export async function decideProposal(
     note: opts.note ?? "",
     reject_reason: opts.rejectReason,
     checked: opts.checked ?? false,
-    actor: sanchayProduct.identity.actor,
+    actor: (await getIdentity()).actor,
   });
   revalidatePath(`/proposals/${proposalId}`);
   revalidatePath("/proposals");
@@ -59,25 +70,25 @@ export async function saveProposalDraft(proposalId: number, transferQty: number,
   await apiPost(`/sanchay/proposals/${proposalId}/draft`, {
     transfer_qty: transferQty,
     demand_qty: demandQty,
-    actor: sanchayProduct.identity.actor,
+    actor: (await getIdentity()).actor,
   });
 }
 
 export async function undoProposal(proposalId: number) {
-  await apiPost(`/sanchay/proposals/${proposalId}/undo`, { actor: sanchayProduct.identity.actor });
+  await apiPost(`/sanchay/proposals/${proposalId}/undo`, { actor: (await getIdentity()).actor });
   revalidatePath(`/proposals/${proposalId}`);
   revalidatePath("/proposals");
   revalidatePath("/");
 }
 
 export async function commentOnProposal(proposalId: number, text: string) {
-  await apiPost(`/sanchay/proposals/${proposalId}/comments`, { author: sanchayProduct.identity.actor, text });
+  await apiPost(`/sanchay/proposals/${proposalId}/comments`, { author: (await getIdentity()).actor, text });
   revalidatePath(`/proposals/${proposalId}`);
 }
 
 export async function markForecastReviewed(pl: string, depot: string) {
   await apiPost(`/sanchay/items/${encodeURIComponent(pl)}/${encodeURIComponent(depot)}/reviewed`, {
-    actor: sanchayProduct.identity.actor,
+    actor: (await getIdentity()).actor,
   });
   revalidatePath(`/items/${encodeURIComponent(pl)}/${depot}`);
 }
@@ -116,7 +127,7 @@ export type PolicyPreview = {
 export async function savePolicyDraft(serviceLevelByCriticality: Record<string, number>) {
   await apiPut("/sanchay/policy/draft", {
     service_level_by_criticality: serviceLevelByCriticality,
-    actor: sanchayProduct.identity.actor,
+    actor: (await getIdentity()).actor,
   });
   revalidatePath("/policy");
 }
@@ -126,7 +137,7 @@ export async function previewPolicyDraft() {
 }
 
 export async function sendPolicyDraft() {
-  await apiPost("/sanchay/policy/draft/send", { actor: sanchayProduct.identity.actor });
+  await apiPost("/sanchay/policy/draft/send", { actor: (await getIdentity()).actor });
   revalidatePath("/policy");
 }
 
