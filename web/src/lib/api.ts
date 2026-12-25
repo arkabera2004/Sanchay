@@ -504,4 +504,29 @@ export function getVendorsAnalytics(filters: AnalyticsFilters & { page?: number 
   });
 }
 
+export type OrdersOut = {
+  open_orders: { count: number; value: number };
+  overdue: { count: number; value: number };
+  lands_after_stockout_count: number;
+  ageing: { bucket: string; count: number; value: number }[];
+  value_due_by_month: { month: string; value: number }[];
+  at_risk: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: {
+      po_no: string; pl_number: string; description: string; depot_code: string; vendor_name: string;
+      due_on: string; days_late: number; days_of_cover: number | null; gap_days: number | null; proposal_id: number | null;
+    }[];
+  };
+  funnel: { drafted: number; approved: number; demand_raised: number };
+};
+
+export function getOrdersAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<OrdersOut>("/sanchay/analytics/orders", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
 export { ApiError };
