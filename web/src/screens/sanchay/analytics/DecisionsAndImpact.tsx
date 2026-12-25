@@ -122,7 +122,7 @@ export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; f
             </div>
             <div className="card p-5 flex flex-col gap-3">
               <h2 className="ts-section font-semibold">AAC change value</h2>
-              <StatCard label="Sanchay says buy more" value={formatMoneyIndian(data.aac_change_value.buy_more)} tone="fail" />
+              <StatCard label="Sanchay says buy more" value={formatMoneyIndian(data.aac_change_value.buy_more)} tone="neutral" />
               <StatCard label="Sanchay frees money" value={formatMoneyIndian(Math.abs(data.aac_change_value.buy_less))} tone="pass" />
             </div>
           </div>
