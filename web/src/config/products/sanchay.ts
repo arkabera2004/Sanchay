@@ -45,6 +45,17 @@ export const sanchayProduct = {
       ] as NavItem[],
     },
     {
+      label: "Analytics",
+      items: [
+        { label: "Inventory health", href: "/analytics/inventory", icon: "analytics-inventory" },
+        { label: "ABC-VED analysis", href: "/analytics/abc-ved", icon: "analytics-abc-ved" },
+        { label: "Consumption trends", href: "/analytics/consumption", icon: "analytics-consumption" },
+        { label: "Vendor performance", href: "/analytics/vendors", icon: "analytics-vendors" },
+        { label: "Orders and dues", href: "/analytics/orders", icon: "analytics-orders" },
+        { label: "Decisions and impact", href: "/analytics/impact", icon: "analytics-impact" },
+      ] as NavItem[],
+    },
+    {
       label: "Workspace",
       items: [
         { label: "Data sources", href: "/sources", icon: "data-sources" },

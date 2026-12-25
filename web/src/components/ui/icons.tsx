@@ -27,6 +27,12 @@ import {
   faHourglassHalf,
   faCalendarDays,
   faArrowUp,
+  faBoxesStacked,
+  faChartPie,
+  faChartArea,
+  faTruckFast,
+  faClipboardList,
+  faScaleBalanced,
 } from "@fortawesome/free-solid-svg-icons";
 
 /**
@@ -65,6 +71,12 @@ export const ICONS = {
   "agent-stock-policy": faTriangleExclamation,
   "agent-cover-monitor": faHourglassHalf,
   "agent-recoupment-planner": faCalendarDays,
+  "analytics-inventory": faBoxesStacked,
+  "analytics-abc-ved": faChartPie,
+  "analytics-consumption": faChartArea,
+  "analytics-vendors": faTruckFast,
+  "analytics-orders": faClipboardList,
+  "analytics-impact": faScaleBalanced,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -1707,8 +1707,28 @@ def get_consumption_analytics(
 
         months_sorted = sorted({r["month"] for r in rows})
         recent_12, prior_12 = months_sorted[-12:], months_sorted[-24:-12]
-        issues_value_12mo = sum(r["value"] for r in rows if r["month"] in recent_12)
-        prior_value_12mo = sum(r["value"] for r in rows if r["month"] in prior_12)
+
+        # issues_value_12mo/growth_pct need item-level criticality
+        # filtering, which the family-level rollup rows above can't do
+        # (a family with any matching-criticality item would otherwise
+        # pass through unfiltered, making the filter a near no-op) -
+        # read sanchay_demand_monthly directly instead, same as movers/
+        # level-shifts below.
+        def _consumption_value(month_list: list[str]) -> float:
+            if not month_list:
+                return 0.0
+            placeholders = ",".join("?" * len(month_list))
+            row = conn.execute(
+                f"SELECT SUM(d.qty_cleaned * i.unit_rate_rs) AS v FROM sanchay_demand_monthly d "
+                f"JOIN sanchay_items i ON i.pl_number = d.pl_number "
+                f"WHERE d.month IN ({placeholders}) AND (? IS NULL OR d.depot_code = ?) "
+                f"AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?)",
+                [*month_list, depot, depot, family, family, criticality, criticality],
+            ).fetchone()
+            return row["v"] or 0.0
+
+        issues_value_12mo = _consumption_value(recent_12)
+        prior_value_12mo = _consumption_value(prior_12)
         growth_pct = ((issues_value_12mo - prior_value_12mo) / prior_value_12mo) if prior_value_12mo else 0.0
 
         window_months = months_sorted[-months:]
