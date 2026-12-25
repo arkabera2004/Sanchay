@@ -473,4 +473,35 @@ export function getConsumptionAnalytics(filters: AnalyticsFilters & { page?: num
   });
 }
 
+export type VendorsOut = {
+  delivered_within_window_pct: number;
+  avg_delay_days: number;
+  avg_real_lead_time_days: number;
+  unreliable_share: number;
+  scorecard: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: {
+      vendor_name: string; vendor_group: string; orders_count: number; value: number;
+      delivered_within_window_pct: number; avg_delay_days: number; real_lt_vs_promised: number; band: string; trend_pct: number;
+    }[];
+  };
+  promised_vs_actual: { promised_days: number; actual_days: number }[];
+  on_time_by_quarter: { quarter: string; delivered_within_window_pct: number }[];
+  single_source: {
+    total: number;
+    page: number;
+    page_size: number;
+    rows: { pl_number: string; description: string; vendor_group: string; vendor_name: string }[];
+  };
+};
+
+export function getVendorsAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+  return apiGet<VendorsOut>("/sanchay/analytics/vendors", {
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
+    page: filters.page, page_size: 10,
+  });
+}
+
 export { ApiError };
