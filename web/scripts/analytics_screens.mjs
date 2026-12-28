@@ -17,13 +17,19 @@ const PAGES = [
 
 async function main() {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // AppShell's content lives in a <main overflow-y-auto> sized to the
+  // viewport, not the document body - a plain fullPage screenshot only
+  // captures what's painted within that inner scroll container, so a
+  // page taller than one screen gets silently clipped. A tall viewport
+  // means <main> never needs to scroll internally, so a plain
+  // (non-fullPage) screenshot shows everything.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 4000 } });
   for (const p of PAGES) {
     await page.goto(`${WEB_BASE}${p.path}`, { waitUntil: "load", timeout: 20_000 });
     await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(500);
     const out = path.join(REPO_ROOT, "docs", "sanchay", "analytics", "v2", OUT_DIR, `${p.name}.png`);
-    await page.screenshot({ path: out, fullPage: true });
+    await page.screenshot({ path: out });
     console.log(`captured ${p.name} -> ${out}`);
   }
   await browser.close();
