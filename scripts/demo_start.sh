@@ -39,11 +39,34 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-if lsof -tiTCP:"${WEB_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
-  log "frontend already listening on :${WEB_PORT}, leaving it"
+cd "$ROOT/web"
+NEEDS_BUILD=0
+if [ ! -f .next/BUILD_ID ] || find src -newer .next/BUILD_ID -print -quit 2>/dev/null | grep -q .; then
+  NEEDS_BUILD=1
+fi
+WEB_PID="$(lsof -tiTCP:"${WEB_PORT}" -sTCP:LISTEN 2>/dev/null || true)"
+# A running "next start" loaded its routes into memory at its own startup -
+# a fresher .next on disk (e.g. a rebuild while it kept running) never
+# reaches it without a restart, so staleness is relative to when THIS
+# process started, not just to whether .next itself needs rebuilding.
+PROCESS_STALE=0
+if [ -n "$WEB_PID" ]; then
+  WEB_START_EPOCH="$(ps -o lstart= -p "$WEB_PID" 2>/dev/null | xargs -I{} date -j -f "%a %b %d %T %Y" "{}" +%s 2>/dev/null || echo 0)"
+  BUILD_EPOCH="$(stat -f %m .next/BUILD_ID 2>/dev/null || echo 0)"
+  if [ "$NEEDS_BUILD" = 1 ] || { [ "$WEB_START_EPOCH" -gt 0 ] && [ "$BUILD_EPOCH" -gt "$WEB_START_EPOCH" ]; }; then
+    PROCESS_STALE=1
+  fi
+fi
+if [ -n "$WEB_PID" ] && [ "$PROCESS_STALE" = 1 ]; then
+  log "frontend on :${WEB_PORT} (pid $WEB_PID) predates the current build - stopping it"
+  kill "$WEB_PID" 2>/dev/null || true
+  for _ in $(seq 1 10); do lsof -tiTCP:"${WEB_PORT}" -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done
+  WEB_PID=""
+fi
+if [ -n "$WEB_PID" ]; then
+  log "frontend already listening on :${WEB_PORT} and up to date, leaving it"
 else
-  cd "$ROOT/web"
-  if [ ! -f .next/BUILD_ID ] || find src -newer .next/BUILD_ID -print -quit 2>/dev/null | grep -q .; then
+  if [ "$NEEDS_BUILD" = 1 ]; then
     log "building the frontend (next build)"
     npm run build
   else
@@ -52,8 +75,8 @@ else
   log "starting the frontend on :${WEB_PORT}"
   PORT="${WEB_PORT}" nohup npm run start -- -p "${WEB_PORT}" > "$ROOT/var/web.log" 2>&1 &
   disown
-  cd "$ROOT"
 fi
+cd "$ROOT"
 
 log "waiting for frontend health"
 for _ in $(seq 1 30); do
