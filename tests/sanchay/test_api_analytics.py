@@ -310,3 +310,22 @@ def test_consumption_families_summary_covers_every_family_and_sums_to_the_total(
 
     for row in summary:
         assert len(row["sparkline"]) == 12
+
+
+def test_consumption_movers_q_filters_by_pl_number_or_description(seeded_run):
+    """U2: the movers table's new q= param must narrow to matching
+    rows only, by PL number (with or without its internal space) or
+    item description, same convention as /sanchay/items' own q."""
+    unfiltered = client.get("/sanchay/analytics/consumption", params={"page_size": 2000}).json()
+    rows = unfiltered["movers"]["rows"]
+    if not rows:
+        pytest.skip("no movers in this seeded run to search for")
+    target = rows[0]
+
+    by_pl = client.get("/sanchay/analytics/consumption", params={"q": target["pl_number"], "page_size": 2000}).json()
+    assert any(r["pl_number"] == target["pl_number"] for r in by_pl["movers"]["rows"])
+    assert all(target["pl_number"].replace(" ", "").lower() in r["pl_number"].replace(" ", "").lower()
+               or target["description"].lower() in r["description"].lower() for r in by_pl["movers"]["rows"])
+
+    no_match = client.get("/sanchay/analytics/consumption", params={"q": "zzzznotarealitem", "page_size": 2000}).json()
+    assert no_match["movers"]["rows"] == []

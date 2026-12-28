@@ -1735,6 +1735,7 @@ _MOVERS_SORT_FIELDS = {"pl_number", "description", "depot_code", "last_6mo", "pr
 @router.get("/analytics/consumption")
 def get_consumption_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    q: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> ConsumptionOut:
@@ -1889,6 +1890,10 @@ def get_consumption_analytics(
                 "pl_number": pl_number, "description": items_by_pl.get(pl_number, {}).get("description", ""),
                 "depot_code": depot_code, "last_6mo": last6, "prior_6mo": prior6, "change_pct": change_pct,
             })
+    if q:
+        needle_pl = q.replace(" ", "").lower()
+        needle_text = q.lower()
+        movers = [m for m in movers if needle_pl in m["pl_number"].replace(" ", "").lower() or needle_text in m["description"].lower()]
     movers.sort(key=lambda m: -abs(m["change_pct"]))
     # Sort/paginate the plain dicts first, then build MoverRow only for
     # the page_size rows actually returned - building a MoverRow for
