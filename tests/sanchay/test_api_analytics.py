@@ -291,3 +291,22 @@ def test_impact_accuracy_by_pattern_matches_the_accuracy_pages_own_numbers(seede
         assert match is not None, row
         assert row["sanchay_accuracy_pct"] == pytest.approx(match["accuracy_pct"])
         assert row["aac_accuracy_pct"] == pytest.approx(match["aac_accuracy_pct"])
+
+
+def test_consumption_families_summary_covers_every_family_and_sums_to_the_total(seeded_run):
+    """U1: the 'Families at a glance' table must list every family
+    (never a subset) and each row's share_pct, against the sum of
+    every family's issues_12mo, must add to ~100%."""
+    body = client.get("/sanchay/analytics/consumption", params={}).json()
+    summary = body["families_summary"]
+    assert len(summary) > 0
+    families_in_summary = {r["family"] for r in summary}
+    families_in_chart = {p["family"] for p in body["by_family_month"]}
+    assert families_in_chart <= families_in_summary
+
+    total_issues = sum(r["issues_12mo"] for r in summary)
+    total_share = sum(r["share_pct"] for r in summary)
+    assert total_share == pytest.approx(1.0, abs=0.01) if total_issues > 0 else total_share == 0
+
+    for row in summary:
+        assert len(row["sparkline"]) == 12

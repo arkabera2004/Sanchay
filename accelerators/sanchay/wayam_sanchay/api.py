@@ -59,6 +59,7 @@ from wayam_sanchay.schemas import (
     ExtractHistoryRow,
     ExtractNowRequest,
     FamilyMonthPoint,
+    FamilySummaryRow,
     HomeOut,
     ImpactAccuracyByPattern,
     ImpactOut,
@@ -1788,6 +1789,28 @@ def get_consumption_analytics(
         window_months = months_sorted[-months:]
         by_family_month = [FamilyMonthPoint(family=r["family"], month=r["month"], qty=r["qty"]) for r in rows if r["month"] in window_months]
 
+        # U1: "Families at a glance" - one row per family, independent
+        # of the `months` filter above (always a 12-vs-prior-12 window,
+        # same convention as issues_value_12mo/growth_pct), so switching
+        # Period doesn't change what this table means.
+        recent_12_set, prior_12_set = set(recent_12), set(prior_12)
+        rows_by_family: dict[str, list[dict]] = {}
+        for r in rows:
+            rows_by_family.setdefault(r["family"], []).append(r)
+        total_recent = sum(r["qty"] for r in rows if r["month"] in recent_12_set) or 1.0
+        families_summary = []
+        for family_name, family_rows in sorted(rows_by_family.items()):
+            recent_rows = [r for r in family_rows if r["month"] in recent_12_set]
+            recent_sum = sum(r["qty"] for r in recent_rows)
+            prior_sum = sum(r["qty"] for r in family_rows if r["month"] in prior_12_set)
+            change = ((recent_sum - prior_sum) / prior_sum) if prior_sum else (1.0 if recent_sum > 0 else 0.0)
+            peak = max(recent_rows, key=lambda r: r["qty"], default=None)
+            sparkline = [next((r["qty"] for r in recent_rows if r["month"] == m), 0.0) for m in recent_12]
+            families_summary.append(FamilySummaryRow(
+                family=family_name, issues_12mo=recent_sum, share_pct=recent_sum / total_recent,
+                change_pct=change, peak_month=peak["month"] if peak else None, sparkline=sparkline,
+            ))
+
         by_family_overall: dict[str, list[float]] = {}
         for r in rows:
             by_family_overall.setdefault(r["family"], []).append(r["qty"])
@@ -1883,6 +1906,7 @@ def get_consumption_analytics(
     return ConsumptionOut(
         issues_value_12mo=issues_value_12mo, growth_pct=growth_pct, pattern_counts=pattern_counts,
         by_family_month=by_family_month, seasonality=seasonality, issues_per_100_wagons=issues_per_100_wagons,
+        families_summary=families_summary,
         movers=MoversOut(total=len(movers), page=page, page_size=page_size, rows=movers_rows),
         level_shifts=LevelShiftsOut(total=len(level_shift_rows), page=page, page_size=page_size, rows=level_shift_table),
     )
