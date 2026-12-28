@@ -150,8 +150,110 @@ async function auditOneControl(browser, route, index, label) {
       await context.close();
       return { label: controlLabel, outcome: `click failed: ${err.message.split("\n")[0]}`, ok: false };
     }
-    return { label: controlLabel, outcome: "stub - classification + main() land in the next commit", ok: true };
+    await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(SETTLE_MS);
+
+    let urlAfter = page.url();
+    let textAfter = await page.locator("body").innerText().catch(() => "");
+    let dialogAfter = await page.locator("[role='dialog']").count();
+    let toastVisible = (await page.locator("div.fixed.bottom-5.right-5").count()) > 0;
+    // A fast programmatic click can occasionally land before Next.js's
+    // client router finishes attaching to a <Link> (a hydration race,
+    // not a dead control - confirmed by the same control reliably
+    // navigating when given more time in isolation). One retry with a
+    // longer wait before calling it a real failure.
+    if (urlAfter === urlBefore && textAfter === textBefore && dialogAfter === dialogBefore && !toastVisible) {
+      await page.waitForTimeout(SETTLE_MS * 2);
+      urlAfter = page.url();
+      textAfter = await page.locator("body").innerText().catch(() => "");
+      dialogAfter = await page.locator("[role='dialog']").count();
+      toastVisible = (await page.locator("div.fixed.bottom-5.right-5").count()) > 0;
+    }
+
+    if (downloadStarted) {
+      outcome = "download started";
+      ok = true;
+    } else if (urlAfter !== urlBefore) {
+      outcome = `URL changed (${urlBefore} -> ${urlAfter})`;
+      ok = true;
+    } else if (dialogAfter > dialogBefore) {
+      outcome = "dialog opened";
+      ok = true;
+    } else if (toastVisible) {
+      outcome = "toast shown";
+      ok = true;
+    } else if (textAfter !== textBefore) {
+      outcome = "visible state changed";
+      ok = true;
+    } else {
+      outcome = "nothing visibly happened";
+      ok = false;
+    }
+
+    if (consoleErrors.length) {
+      outcome += ` | console error: ${consoleErrors[0]}`;
+      ok = false;
+    }
+    if (pageErrors.length) {
+      outcome += ` | unhandled exception: ${pageErrors[0]}`;
+      ok = false;
+    }
+    if (badResponses.length) {
+      outcome += ` | bad response: ${badResponses[0]}`;
+      ok = false;
+    }
+    await context.close();
+    return { label: controlLabel, outcome, ok };
   } catch (err) {
+    await context.close();
     return { label, outcome: `audit error: ${err.message.split("\n")[0]}`, ok: false };
   }
 }
+
+async function main() {
+  const fixtures = await resolveFixtures();
+  const browser = await chromium.launch();
+  const rows = [];
+
+  const limit = process.env.BUTTON_AUDIT_LIMIT ? Number(process.env.BUTTON_AUDIT_LIMIT) : undefined;
+  for (const route of routes(fixtures).slice(0, limit)) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    let controlCount = 0;
+    try {
+      await page.goto(`${WEB_BASE}${route.path}`, { waitUntil: "load", timeout: 20_000 });
+      await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+      controlCount = await page.locator(CONTROL_SELECTOR).count();
+    } catch (err) {
+      rows.push({ page: route.name, control: "(route load)", outcome: `FAIL to load: ${err.message.split("\n")[0]}`, ok: false });
+      await page.close();
+      continue;
+    }
+    await page.close();
+
+    console.log(`${route.name}: ${controlCount} controls`);
+    for (let i = 0; i < controlCount; i++) {
+      const result = await auditOneControl(browser, route, i, `${route.name} control #${i}`);
+      rows.push({ page: route.name, control: result.label, outcome: result.outcome, ok: result.ok });
+      if (!result.ok) console.log(`  FAIL [${i}] ${result.label}: ${result.outcome}`);
+    }
+  }
+
+  await browser.close();
+
+  const failing = rows.filter((r) => !r.ok);
+  const lines = [
+    "# D3: button audit",
+    "",
+    `${rows.length} controls audited across ${new Set(rows.map((r) => r.page)).size} routes. ${failing.length} failing.`,
+    "",
+    "| page | control | outcome | ok |",
+    "|---|---|---|---|",
+    ...rows.map((r) => `| ${r.page} | ${r.control.replace(/\|/g, "\\|")} | ${r.outcome.replace(/\|/g, "\\|")} | ${r.ok} |`),
+  ];
+  fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
+  fs.writeFileSync(OUT_PATH, lines.join("\n") + "\n");
+  console.log(`\nwrote ${OUT_PATH} - ${rows.length} rows, ${failing.length} failing`);
+  process.exit(failing.length ? 1 : 0);
+}
+
+main();
