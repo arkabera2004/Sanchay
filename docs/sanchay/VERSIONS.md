@@ -1,0 +1,19 @@
+# Versions
+
+Checkpoint tags on `sanchay/demo-ready`, one per completed demo-
+readiness phase (D0-D10), plus any `checkpoint/before-<name>` tag made
+right before a risky change (a data generator edit, for example).
+Never moved or force-pushed once created.
+
+| Tag | Date | Branch | What it contains | How to restore |
+|---|---|---|---|---|
+| `checkpoint/demo-d1` | 2026-12-28 | `sanchay/demo-ready` | D0 (disk freed 2.7GiB->32GiB) + D1 (`demo_reset.sh`/`demo_start.sh`/`demo_stop.sh`, both verified end to end) + X1/X2/X3 (accuracy floored at 0%, impact/accuracy consistency confirmed, policy.json drift fixed) + V1-V3 (commit-msg/pre-push hooks installed and enabled) | `git checkout checkpoint/demo-d1 && scripts/demo_reset.sh` |
+
+## How to go back
+
+- **Look at an old version** (read-only, detached HEAD): `git checkout <tag>`
+- **Undo one commit safely** (never on a shared branch's history): `git revert <sha>` - never `git reset` on `sanchay/demo-ready` or any pushed branch.
+- **Restore the demo data for any version**: `git checkout <tag> && scripts/demo_reset.sh` - the scripts and the code they exercise come from that tag, and `demo_reset.sh` regenerates `var/` from scratch (seed 73), so the data always matches that tag's code.
+
+This file gets one more row, and one more commit, every time a new
+`checkpoint/*` tag is created.
