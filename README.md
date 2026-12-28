@@ -124,6 +124,13 @@ static chunk references. Switch `.env.local` and rebuild before
 starting a different port, rather than trying to run both at once from
 this one checkout.
 
+## Git hooks
+
+After cloning, run: `git config core.hooksPath .githooks` - enforces
+the commit message format (`<type>(<scope>): summary` + a `What:`/
+`Why:`/`Verified:`/`Task:` body, under 150 changed lines) and blocks
+pushing to `main` or force-pushing any branch.
+
 ## Demo
 
 Three one-command scripts, always on 8020 (backend) / 3020 (frontend) -

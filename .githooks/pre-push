@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Blocks pushing to main and blocks any force push, on every remote.
+# Installed via `git config core.hooksPath .githooks` (see README).
+set -euo pipefail
+
+Z40="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$Z40" ] && continue  # deleting a remote ref - not our concern here
+
+  branch_name="${remote_ref#refs/heads/}"
+  if [ "$branch_name" = "main" ]; then
+    echo "pre-push hook: refusing to push to main (remote ref: $remote_ref)." >&2
+    echo "  Open a PR instead: gh pr create --base main ..." >&2
+    exit 1
+  fi
+
+  if [ "$remote_sha" != "$Z40" ]; then
+    if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+      echo "pre-push hook: refusing a force push to $branch_name (remote $remote_sha is not an ancestor of $local_sha)." >&2
+      echo "  If history truly needs to change, that's a human decision, not this hook's - ask first." >&2
+      exit 1
+    fi
+  fi
+done
+
+exit 0

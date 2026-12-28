@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Enforces the commit message format and per-commit scope rules
+# (docs/sanchay/demo/VERSIONS.md's "V2 commit format" rule). Installed
+# via `git config core.hooksPath .githooks` (see README).
+set -euo pipefail
+
+MSG_FILE="$1"
+MSG="$(cat "$MSG_FILE")"
+FIRST_LINE=$(sed -n '1p' "$MSG_FILE")
+SECOND_LINE=$(sed -n '2p' "$MSG_FILE")
+
+fail() {
+  echo "commit-msg hook: $1" >&2
+  echo "--- expected format ---" >&2
+  cat >&2 <<'EOF'
+<type>(<scope>): <what changed, max 72 chars>
+
+What: <1-3 lines>
+Why: <requirement / phase ID and reason>
+Verified: <exact command -> result>
+Task: <phase.task ID>
+EOF
+  exit 1
+}
+
+TYPE_RE='^(feat|fix|test|docs|chore|refactor|perf|style|build|ci)\([a-z0-9-]+\): .{1,72}$'
+if ! [[ "$FIRST_LINE" =~ $TYPE_RE ]]; then
+  fail "first line '$FIRST_LINE' doesn't match $TYPE_RE"
+fi
+
+if [ -n "$SECOND_LINE" ]; then
+  fail "line 2 must be blank, got: '$SECOND_LINE'"
+fi
+
+for field in "What:" "Why:" "Verified:" "Task:"; do
+  if ! grep -q "^${field}" "$MSG_FILE"; then
+    fail "body is missing a line starting with '${field}'"
+  fi
+done
+
+# Staged diff size, excluding generated/binary/visual-diff paths.
+CHANGED_LINES=$(git diff --cached --numstat -- \
+  . \
+  ':(exclude)package-lock.json' \
+  ':(exclude)*.png' \
+  ':(exclude)*.jpg' \
+  ':(exclude)docs/**/screens/**' \
+  ':(exclude)docs/**/compare/**' \
+  | awk '{ added=$1; removed=$2; if (added == "-") added=0; if (removed == "-") removed=0; sum += added + removed } END { print sum+0 }')
+if [ "${CHANGED_LINES:-0}" -gt 150 ]; then
+  fail "staged diff is ${CHANGED_LINES} changed lines (excluding lockfiles/images/screens/compare), over the 150-line max - split it with git add -p"
+fi
+
+# One-concern heuristic: warn, don't block, when both backend and
+# frontend files are staged in the same commit.
+STAGED_FILES=$(git diff --cached --name-only)
+HAS_BACKEND=$(echo "$STAGED_FILES" | grep -qE '^(accelerators/|api/|core/)' && echo yes || echo no)
+HAS_FRONTEND=$(echo "$STAGED_FILES" | grep -qE '^web/' && echo yes || echo no)
+if [ "$HAS_BACKEND" = "yes" ] && [ "$HAS_FRONTEND" = "yes" ]; then
+  echo "commit-msg hook: WARNING - this commit touches both backend and frontend files." >&2
+  echo "  Make sure the Why: line justifies mixing both concerns in one commit." >&2
+fi
+
+exit 0
