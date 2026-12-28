@@ -16,6 +16,8 @@ VENV_PY="$ROOT/.venv/bin/python"
 
 log() { printf '[demo_start] %s\n' "$1"; }
 
+mkdir -p "$ROOT/var"
+
 log "checking web/.env.local points at :${API_PORT}"
 if ! grep -q "NEXT_PUBLIC_SANCHAY_API_BASE=http://127.0.0.1:${API_PORT}" "$ROOT/web/.env.local" 2>/dev/null; then
   log "FAIL: web/.env.local is missing or doesn't point at ${API_BASE} - fix it before building"
@@ -27,7 +29,7 @@ if lsof -tiTCP:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
 else
   log "starting the backend on :${API_PORT}"
   PYTHONPATH="accelerators/sanchay:." nohup "$ROOT/.venv/bin/uvicorn" api.main:app --port "${API_PORT}" \
-    > "$ROOT/var-uvicorn.log" 2>&1 &
+    > "$ROOT/var/uvicorn.log" 2>&1 &
   disown
 fi
 
@@ -48,7 +50,7 @@ else
     log ".next is up to date, skipping build"
   fi
   log "starting the frontend on :${WEB_PORT}"
-  PORT="${WEB_PORT}" nohup npm run start -- -p "${WEB_PORT}" > "$ROOT/var-web.log" 2>&1 &
+  PORT="${WEB_PORT}" nohup npm run start -- -p "${WEB_PORT}" > "$ROOT/var/web.log" 2>&1 &
   disown
   cd "$ROOT"
 fi

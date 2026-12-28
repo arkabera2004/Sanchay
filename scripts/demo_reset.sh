@@ -31,8 +31,9 @@ log "regenerating the seed-73 dataset (data/sanchay/generate.py) - fails loudly 
 PYTHONPATH="accelerators/sanchay:." "$VENV_PY" data/sanchay/generate.py
 
 log "starting the backend on :${PORT}"
+mkdir -p "$ROOT/var"
 PYTHONPATH="accelerators/sanchay:." nohup "$ROOT/.venv/bin/uvicorn" api.main:app --port "${PORT}" \
-  > "$ROOT/var-uvicorn.log" 2>&1 &
+  > "$ROOT/var/uvicorn.log" 2>&1 &
 UVICORN_PID=$!
 for _ in $(seq 1 30); do
   if curl -s -o /dev/null "${BASE}/sanchay/health" 2>/dev/null || curl -s -o /dev/null "${BASE}/docs" 2>/dev/null; then
@@ -46,7 +47,7 @@ START_TS=$(date +%s)
 curl -s -X POST "${BASE}/sanchay/runs" \
   -H "Content-Type: application/json" -H "X-Role: admin" \
   -d '{"workspace": "default", "params": {}}' \
-  > "$ROOT/var-run-result.json" &
+  > "$ROOT/var/run-result.json" &
 CURL_PID=$!
 
 ELAPSED=0
@@ -71,10 +72,10 @@ done
 wait "$CURL_PID" || true
 RUN_TIME=$(( $(date +%s) - START_TS ))
 
-RUN_STATUS=$("$VENV_PY" -c "import json; print(json.load(open('$ROOT/var-run-result.json'))['status'])" 2>/dev/null || echo "unknown")
+RUN_STATUS=$("$VENV_PY" -c "import json; print(json.load(open('$ROOT/var/run-result.json'))['status'])" 2>/dev/null || echo "unknown")
 if [ "$RUN_STATUS" != "done" ] && [ "$RUN_STATUS" != "paused" ]; then
   log "FAIL: weekly run ended with status '${RUN_STATUS}', expected done or paused"
-  cat "$ROOT/var-run-result.json"
+  cat "$ROOT/var/run-result.json"
   exit 1
 fi
 log "weekly run finished: status=${RUN_STATUS}, ${RUN_TIME}s"
@@ -110,22 +111,27 @@ fi
 
 log "check: every analytics endpoint returns 200 with non-empty tables"
 for page in inventory abc-ved consumption vendors orders impact; do
-  CODE=$(curl -s -o "$ROOT/var-analytics-${page}.json" -w '%{http_code}' "${BASE}/sanchay/analytics/${page}" -H "X-Role: admin")
+  CODE=$(curl -s -o "$ROOT/var/analytics-${page}.json" -w '%{http_code}' "${BASE}/sanchay/analytics/${page}" -H "X-Role: admin")
   if [ "$CODE" != "200" ]; then
     log "FAIL: /sanchay/analytics/${page} returned ${CODE}"
     FAIL=1
     continue
   fi
+  # Any non-empty list anywhere in the response counts as a populated
+  # table - not just ones nested under a `rows` key (impact's by_week/
+  # reject_reasons/accuracy_by_pattern are bare top-level lists, and
+  # right after a reset with zero officer decisions made yet,
+  # by_week/reject_reasons/by_depot are legitimately empty while
+  # accuracy_by_pattern - built from backtest data, not decisions -
+  # still has real rows).
   NONEMPTY=$("$VENV_PY" -c "
 import json
-body = json.load(open('$ROOT/var-analytics-${page}.json'))
+body = json.load(open('$ROOT/var/analytics-${page}.json'))
 def has_rows(obj):
     if isinstance(obj, dict):
-        if 'rows' in obj and isinstance(obj['rows'], list) and len(obj['rows']) > 0:
-            return True
         return any(has_rows(v) for v in obj.values())
     if isinstance(obj, list):
-        return any(has_rows(v) for v in obj)
+        return len(obj) > 0 or any(has_rows(v) for v in obj)
     return False
 print('yes' if has_rows(body) else 'no')
 ")
@@ -135,7 +141,7 @@ print('yes' if has_rows(body) else 'no')
   else
     log "ok: /sanchay/analytics/${page}"
   fi
-  rm -f "$ROOT/var-analytics-${page}.json"
+  rm -f "$ROOT/var/analytics-${page}.json"
 done
 
 log "check: GET /audit/verify returns ok"
@@ -147,7 +153,7 @@ else
   log "ok: /audit/verify ok=True"
 fi
 
-rm -f "$ROOT/var-run-result.json"
+rm -f "$ROOT/var/run-result.json"
 
 log "stopping the backend (demo_start.sh brings it back up cleanly)"
 kill "$UVICORN_PID" 2>/dev/null || true
