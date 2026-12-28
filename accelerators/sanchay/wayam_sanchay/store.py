@@ -318,7 +318,7 @@ def get_connection() -> sqlite3.Connection:
     # readers and a writer proceed together, busy_timeout retries
     # instead of raising on the brief contention WAL doesn't eliminate.
     conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA busy_timeout=15000")
     conn.executescript(SCHEMA)
     return conn
 
