@@ -418,3 +418,143 @@
 | Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/232) | true |
 | Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/233) | true |
 | Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/234) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/235) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/236) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/237) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/239) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/240) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/241) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/242) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/243) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/244) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/245) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/246) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/247) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/248) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/249) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/250) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/251) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/252) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/253) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/254) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/255) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/256) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/257) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/258) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/259) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/260) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/261) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/262) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/263) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/264) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/265) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/266) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/267) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/268) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/269) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/270) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/271) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/272) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/273) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/274) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/275) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/276) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/277) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/278) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/279) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/280) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/281) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/282) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/283) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/284) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/285) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/286) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/287) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/288) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/289) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/290) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/291) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/292) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/293) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/294) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/296) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/297) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/298) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/299) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/300) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/301) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/302) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/303) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/304) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/305) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/307) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/308) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/310) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/311) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/312) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/313) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/314) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/315) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/316) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/317) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/318) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/319) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/320) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/321) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/322) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/323) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/324) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/325) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/326) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/327) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/328) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/329) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/330) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/331) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/332) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/333) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/334) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/335) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/336) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/337) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/338) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/339) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/340) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/342) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/343) | true |
+| Depots | a: Open proposal | URL changed (http://localhost:3020/depots -> http://localhost:3020/proposals/344) | true |
+| Weekly run | a: Home | URL changed (http://localhost:3020/run -> http://localhost:3020/) | true |
+| Weekly run | a: Exceptions 345 | URL changed (http://localhost:3020/run -> http://localhost:3020/exceptions) | true |
+| Weekly run | a: Weekly run Mon | link to the current page - no visible change is correct | true |
+| Weekly run | a: Items 2,840 | URL changed (http://localhost:3020/run -> http://localhost:3020/items) | true |
+| Weekly run | a: Depots 12 | URL changed (http://localhost:3020/run -> http://localhost:3020/depots) | true |
+| Weekly run | a: Proposals 344 | URL changed (http://localhost:3020/run -> http://localhost:3020/proposals) | true |
+| Weekly run | a: Forecast accuracy | URL changed (http://localhost:3020/run -> http://localhost:3020/accuracy) | true |
+| Weekly run | a: Stock policy | URL changed (http://localhost:3020/run -> http://localhost:3020/policy) | true |
+| Weekly run | a: Inventory health | URL changed (http://localhost:3020/run -> http://localhost:3020/analytics/inventory) | true |
+| Weekly run | a: ABC-VED analysis | URL changed (http://localhost:3020/run -> http://localhost:3020/analytics/abc-ved) | true |
+| Weekly run | a: Consumption trends | URL changed (http://localhost:3020/run -> http://localhost:3020/analytics/consumption) | true |
+| Weekly run | a: Vendor performance | URL changed (http://localhost:3020/run -> http://localhost:3020/analytics/vendors) | true |
+| Weekly run | a: Orders and dues | URL changed (http://localhost:3020/run -> http://localhost:3020/analytics/orders) | true |
+| Weekly run | a: Decisions and impact | URL changed (http://localhost:3020/run -> http://localhost:3020/analytics/impact) | true |
+| Weekly run | a: Data sources | URL changed (http://localhost:3020/run -> http://localhost:3020/sources) | true |
+| Weekly run | a: Audit log | URL changed (http://localhost:3020/run -> http://localhost:3020/audit) | true |
+| Weekly run | select: Viewing as | visible state changed | true |
+| Weekly run | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Weekly run | a: Ask Bodham | URL changed (http://localhost:3020/run -> http://localhost:3020/items) | true |
+| Weekly run | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Weekly run | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Forecast accuracy | a: Home | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/) | true |
+| Forecast accuracy | a: Exceptions 345 | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/exceptions) | true |
+| Forecast accuracy | a: Weekly run Mon | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/run) | true |
+| Forecast accuracy | a: Items 2,840 | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items) | true |
+| Forecast accuracy | a: Depots 12 | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/depots) | true |
+| Forecast accuracy | a: Proposals 344 | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/proposals) | true |
+| Forecast accuracy | a: Forecast accuracy | link to the current page - no visible change is correct | true |
+| Forecast accuracy | a: Stock policy | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/policy) | true |
+| Forecast accuracy | a: Inventory health | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/inventory) | true |
+| Forecast accuracy | a: ABC-VED analysis | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/abc-ved) | true |
+| Forecast accuracy | a: Consumption trends | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/consumption) | true |
+| Forecast accuracy | a: Vendor performance | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/vendors) | true |
+| Forecast accuracy | a: Orders and dues | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/orders) | true |
+| Forecast accuracy | a: Decisions and impact | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/impact) | true |
