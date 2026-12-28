@@ -39,7 +39,7 @@ export function BarChart({
   return (
     <div>
       <div role="img" aria-label={title} className="relative">
-        <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true" onMouseLeave={() => setHoverIndex(null)}>
+        <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} onMouseLeave={() => setHoverIndex(null)}>
           {yTicks.map((v) => (
             <g key={v}>
               <text x={PAD_LEFT - 8} y={yFor(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">

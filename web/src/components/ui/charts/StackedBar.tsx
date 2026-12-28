@@ -52,7 +52,7 @@ export function StackedBar({
         ))}
       </div>
       <div role="img" aria-label={title} className="relative">
-        <svg width="100%" viewBox={`0 0 ${WIDTH} ${chartHeight}`} aria-hidden="true">
+        <svg width="100%" viewBox={`0 0 ${WIDTH} ${chartHeight}`}>
           {yTicks.map((v) => (
             <g key={v}>
               <text x={PAD_LEFT - 8} y={yFor(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">

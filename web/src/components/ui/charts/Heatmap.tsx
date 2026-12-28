@@ -66,7 +66,7 @@ export function Heatmap({
   return (
     <div>
       <div role="img" aria-label={title} className="relative">
-        <svg width="100%" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+        <svg width="100%" viewBox={`0 0 ${width} ${height}`}>
           {cols.map((c, j) => (
             <text key={c} x={LABEL_W + j * CELL + CELL / 2} y={LABEL_H - 6} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
               {c}
