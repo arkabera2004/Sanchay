@@ -313,8 +313,19 @@ test.describe("other feature flows", () => {
     await input.waitFor({ state: "visible" });
     await input.click();
     await input.press("ControlOrMeta+a");
-    await input.pressSequentially("92", { delay: 20 });
+    // A saved draft must be one of the 4 service levels this build's
+    // fixed z-score table supports (99/97/95/90) - anything else 422s
+    // on save (api.py's save_policy_draft). 92 looked fine for the
+    // "shows the diff tag" test above (purely client-side, no save),
+    // but silently broke this one's Save step.
+    await input.pressSequentially("90", { delay: 20 });
     await page.keyboard.press("Tab");
+    // "Send for approval" sends whatever draft was last saved - without
+    // an explicit Save first, it has nothing to send (no error, just no
+    // new change-history entry), which only ever went unnoticed because
+    // a leftover draft from an earlier manual run happened to exist.
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByRole("button", { name: "Saving..." })).toHaveCount(0);
     const previewBtn = page.getByRole("button", { name: /Preview/ });
     if (await previewBtn.count()) await previewBtn.click();
     const sendBtn = page.getByRole("button", { name: /Send/ });
