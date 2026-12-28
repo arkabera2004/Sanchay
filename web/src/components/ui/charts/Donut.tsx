@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { ChartDataTable } from "./ChartDataTable";
 
 const SIZE = 160;
@@ -16,6 +19,7 @@ export function Donut({
   title: string;
   centerLabel?: string;
 }) {
+  const [hover, setHover] = useState<number | null>(null);
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   if (total === 0) {
     return <p className="ts-small text-muted">No data for this period.</p>;
@@ -32,9 +36,16 @@ export function Donut({
       <div role="img" aria-label={title} className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
         <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
           <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}>
-            {arcs.map((a) => (
+            {arcs.map((a, i) => (
               <circle
                 key={a.label}
+                tabIndex={0}
+                role="img"
+                aria-label={`${a.label}: ${a.value.toLocaleString("en-IN")} (${Math.round(a.fraction * 100)}%)`}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
                 cx={SIZE / 2}
                 cy={SIZE / 2}
                 r={RADIUS}
@@ -43,11 +54,22 @@ export function Donut({
                 strokeWidth={STROKE}
                 strokeDasharray={`${a.dash} ${CIRCUMFERENCE - a.dash}`}
                 strokeDashoffset={-a.offset}
+                opacity={hover === null || hover === i ? 1 : 0.5}
+                style={{ outline: "none" }}
               />
             ))}
           </g>
         </svg>
-        {centerLabel ? (
+        {hover !== null ? (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="card px-2 py-1.5 ts-small text-center">
+              <div className="font-semibold text-ink">{arcs[hover].label}</div>
+              <div className="text-muted">
+                {arcs[hover].value.toLocaleString("en-IN")} · {Math.round(arcs[hover].fraction * 100)}%
+              </div>
+            </div>
+          </div>
+        ) : centerLabel ? (
           <div className="absolute inset-0 flex items-center justify-center ts-small font-semibold text-ink text-center px-4">{centerLabel}</div>
         ) : null}
       </div>
