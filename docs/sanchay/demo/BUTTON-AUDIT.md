@@ -698,3 +698,143 @@
 | Proposals list | a: Cotter pin set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/296) | true |
 | Proposals list | a: Cotter pin set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/295) | true |
 | Audit log | a: Home | URL changed (http://localhost:3020/audit -> http://localhost:3020/) | true |
+| Audit log | a: Exceptions 345 | URL changed (http://localhost:3020/audit -> http://localhost:3020/exceptions) | true |
+| Audit log | a: Weekly run Mon | URL changed (http://localhost:3020/audit -> http://localhost:3020/run) | true |
+| Audit log | a: Items 2,840 | URL changed (http://localhost:3020/audit -> http://localhost:3020/items) | true |
+| Audit log | a: Depots 12 | URL changed (http://localhost:3020/audit -> http://localhost:3020/depots) | true |
+| Audit log | a: Proposals 344 | URL changed (http://localhost:3020/audit -> http://localhost:3020/proposals) | true |
+| Audit log | a: Forecast accuracy | URL changed (http://localhost:3020/audit -> http://localhost:3020/accuracy) | true |
+| Audit log | a: Stock policy | URL changed (http://localhost:3020/audit -> http://localhost:3020/policy) | true |
+| Audit log | a: Inventory health | URL changed (http://localhost:3020/audit -> http://localhost:3020/analytics/inventory) | true |
+| Audit log | a: ABC-VED analysis | URL changed (http://localhost:3020/audit -> http://localhost:3020/analytics/abc-ved) | true |
+| Audit log | a: Consumption trends | URL changed (http://localhost:3020/audit -> http://localhost:3020/analytics/consumption) | true |
+| Audit log | a: Vendor performance | URL changed (http://localhost:3020/audit -> http://localhost:3020/analytics/vendors) | true |
+| Audit log | a: Orders and dues | URL changed (http://localhost:3020/audit -> http://localhost:3020/analytics/orders) | true |
+| Audit log | a: Decisions and impact | URL changed (http://localhost:3020/audit -> http://localhost:3020/analytics/impact) | true |
+| Audit log | a: Data sources | URL changed (http://localhost:3020/audit -> http://localhost:3020/sources) | true |
+| Audit log | a: Audit log | link to the current page - no visible change is correct | true |
+| Audit log | select: Viewing as | visible state changed | true |
+| Audit log | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Audit log | a: Ask Bodham | URL changed (http://localhost:3020/audit -> http://localhost:3020/items) | true |
+| Audit log | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Analytics: Inventory health | a: Home | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/) | true |
+| Analytics: Inventory health | a: Exceptions 345 | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/exceptions) | true |
+| Analytics: Inventory health | a: Weekly run Mon | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/run) | true |
+| Analytics: Inventory health | a: Items 2,840 | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items) | true |
+| Analytics: Inventory health | a: Depots 12 | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/depots) | true |
+| Analytics: Inventory health | a: Proposals 344 | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Forecast accuracy | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/accuracy) | true |
+| Analytics: Inventory health | a: Stock policy | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/policy) | true |
+| Analytics: Inventory health | a: Inventory health | link to the current page - no visible change is correct | true |
+| Analytics: Inventory health | a: ABC-VED analysis | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/abc-ved) | true |
+| Analytics: Inventory health | a: Consumption trends | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/consumption) | true |
+| Analytics: Inventory health | a: Vendor performance | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/vendors) | true |
+| Analytics: Inventory health | a: Orders and dues | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/orders) | true |
+| Analytics: Inventory health | a: Decisions and impact | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/impact) | true |
+| Analytics: Inventory health | a: Data sources | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/sources) | true |
+| Analytics: Inventory health | a: Audit log | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/audit) | true |
+| Analytics: Inventory health | select: Viewing as | visible state changed | true |
+| Analytics: Inventory health | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Analytics: Inventory health | a: Ask Bodham | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items) | true |
+| Analytics: Inventory health | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Analytics: Inventory health | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/inventory/export?table=top_surplus) - not clicked | true |
+| Analytics: Inventory health | select: Filter by depot | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?depot=WD-A) | true |
+| Analytics: Inventory health | select: Filter by item family | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?family=Bearings) | true |
+| Analytics: Inventory health | select: Filter by criticality | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?criticality=safety) | true |
+| Analytics: Inventory health | select: Filter by period | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?months=12) | true |
+| Analytics: Inventory health | button: Stock value | visible state changed | true |
+| Analytics: Inventory health | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/inventory/export?table=top_surplus) - not clicked | true |
+| Analytics: Inventory health | button: Item | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?sort=description&dir=desc) | true |
+| Analytics: Inventory health | button: Depot | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?sort=depot_code&dir=desc) | true |
+| Analytics: Inventory health | button: Surplus qty | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?sort=surplus_qty&dir=desc) | true |
+| Analytics: Inventory health | button: Value | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?sort=value&dir=desc) | true |
+| Analytics: Inventory health | button: Needy depot | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?sort=needy_depot&dir=desc) | true |
+| Analytics: Inventory health | a: Marker light lamp | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3021%200266/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: High tensile bolt set | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3020%208651/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Bearing adapter | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3011%203132/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Vacuum hose | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3014%201490/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Cotter pin set | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3020%208433/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Liner wear plate | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3016%209800/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Guide wear plate | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3016%201184/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Draft gear rubber | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3013%208231/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Liner wear plate | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3016%203829/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Suspension spring | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3012%209943/WD-A) | true |
+| Analytics: Inventory health | a: Open transfer | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/proposals) | true |
+| Analytics: Inventory health | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/inventory/export?table=non_moving) - not clicked | true |
+| Analytics: Inventory health | button: Item | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?non_moving_sort=description&non_moving_dir=desc) | true |
+| Analytics: Inventory health | button: Depot | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?non_moving_sort=depot_code&non_moving_dir=desc) | true |
+| Analytics: Inventory health | button: Months since issue | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?non_moving_sort=months_since_last_issue&non_moving_dir=desc) | true |
+| Analytics: Inventory health | button: Value | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?non_moving_sort=value&non_moving_dir=desc) | true |
+| Analytics: Inventory health | button: Suggested action | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?non_moving_sort=action&non_moving_dir=desc) | true |
+| Analytics: Inventory health | a: Brake pipe coupling | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3014%205460/WD-A) | true |
+| Analytics: Inventory health | a: Wear plate | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3016%202828/WD-A) | true |
+| Analytics: Inventory health | a: Composition brake block | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3010%209580/WD-A) | true |
+| Analytics: Inventory health | a: Bearing adapter | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3011%204568/WD-A) | true |
+| Analytics: Inventory health | a: Draft gear coupler | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3017%207373/WD-A) | true |
+| Analytics: Inventory health | a: Composition brake block | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3010%200323/WD-A) | true |
+| Analytics: Inventory health | a: Suspension spring | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3012%200051/WD-A) | true |
+| Analytics: Inventory health | a: Brake pipe coupling | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3014%205759/WD-A) | true |
+| Analytics: Inventory health | a: Bolster liner | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3015%206200/WD-A) | true |
+| Analytics: Inventory health | a: Brake pipe coupling | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/items/3014%202742/WD-A) | true |
+| Analytics: Inventory health | a: Next | URL changed (http://localhost:3020/analytics/inventory -> http://localhost:3020/analytics/inventory?page=2) | true |
+| Analytics: ABC-VED | a: Home | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/) | true |
+| Analytics: ABC-VED | a: Exceptions 345 | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/exceptions) | true |
+| Analytics: ABC-VED | a: Weekly run Mon | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/run) | true |
+| Analytics: ABC-VED | a: Items 2,840 | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items) | true |
+| Analytics: ABC-VED | a: Depots 12 | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/depots) | true |
+| Analytics: ABC-VED | a: Proposals 344 | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/proposals) | true |
+| Analytics: ABC-VED | a: Forecast accuracy | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/accuracy) | true |
+| Analytics: ABC-VED | a: Stock policy | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/policy) | true |
+| Analytics: ABC-VED | a: Inventory health | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/inventory) | true |
+| Analytics: ABC-VED | a: ABC-VED analysis | link to the current page - no visible change is correct | true |
+| Analytics: ABC-VED | a: Consumption trends | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/consumption) | true |
+| Analytics: ABC-VED | a: Vendor performance | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/vendors) | true |
+| Analytics: ABC-VED | a: Orders and dues | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/orders) | true |
+| Analytics: ABC-VED | a: Decisions and impact | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/impact) | true |
+| Analytics: ABC-VED | a: Data sources | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/sources) | true |
+| Analytics: ABC-VED | a: Audit log | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/audit) | true |
+| Analytics: ABC-VED | select: Viewing as | visible state changed | true |
+| Analytics: ABC-VED | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Analytics: ABC-VED | a: Ask Bodham | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items) | true |
+| Analytics: ABC-VED | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Analytics: ABC-VED | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/abc-ved/export?table=table) - not clicked | true |
+| Analytics: ABC-VED | select: Filter by depot | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?depot=WD-A) | true |
+| Analytics: ABC-VED | select: Filter by item family | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?family=Bearings) | true |
+| Analytics: ABC-VED | select: Filter by criticality | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?criticality=safety) | true |
+| Analytics: ABC-VED | select: Filter by period | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?months=12) | true |
+| Analytics: ABC-VED | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/abc-ved/export?table=table) - not clicked | true |
+| Analytics: ABC-VED | button: Item | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=description&dir=desc) | true |
+| Analytics: ABC-VED | button: Family | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=family&dir=desc) | true |
+| Analytics: ABC-VED | button: ABC | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=abc_class&dir=desc) | true |
+| Analytics: ABC-VED | button: VED | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=ved_class&dir=desc) | true |
+| Analytics: ABC-VED | button: Annual value | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=annual_value&dir=desc) | true |
+| Analytics: ABC-VED | button: Service level | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=service_level&dir=desc) | true |
+| Analytics: ABC-VED | button: Review cadence | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=review_period&dir=desc) | true |
+| Analytics: ABC-VED | button: Stock value | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?sort=stock_value&dir=desc) | true |
+| Analytics: ABC-VED | a: Side bearer pad | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3015+0039) | true |
+| Analytics: ABC-VED | a: Marker light lamp | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3021+0266) | true |
+| Analytics: ABC-VED | a: Draft gear rubber | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3013+1508) | true |
+| Analytics: ABC-VED | a: Axle box bearing | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3011+1970) | true |
+| Analytics: ABC-VED | a: Coupler knuckle | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3017+8052) | true |
+| Analytics: ABC-VED | a: Bogie frame side member | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3019+3518) | true |
+| Analytics: ABC-VED | a: Composition brake block | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3010+9580) | true |
+| Analytics: ABC-VED | a: Draft gear coupler | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3017+5751) | true |
+| Analytics: ABC-VED | a: Split pin set | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3020+1337) | true |
+| Analytics: ABC-VED | a: Leaf spring | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/items?q=3012+1582) | true |
+| Analytics: ABC-VED | a: Next | URL changed (http://localhost:3020/analytics/abc-ved -> http://localhost:3020/analytics/abc-ved?page=2) | true |
+| Analytics: Consumption trends | a: Home | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/) | true |
+| Analytics: Consumption trends | a: Exceptions 345 | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/exceptions) | true |
+| Analytics: Consumption trends | a: Weekly run Mon | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/run) | true |
+| Analytics: Consumption trends | a: Items 2,840 | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items) | true |
+| Analytics: Consumption trends | a: Depots 12 | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/depots) | true |
+| Analytics: Consumption trends | a: Proposals 344 | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/proposals) | true |
+| Analytics: Consumption trends | a: Forecast accuracy | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/accuracy) | true |
