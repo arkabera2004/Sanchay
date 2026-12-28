@@ -79,7 +79,7 @@ export function LineChart({
               key={s.label}
               type="button"
               onClick={() => toggleSeries(s.label)}
-              className={`flex items-center gap-1 ts-small ${isHidden ? "text-muted opacity-50" : "text-muted"} hover:opacity-100`}
+              className={`flex items-center gap-1 ts-small text-muted ${isHidden ? "line-through" : ""}`}
               aria-pressed={!isHidden}
               title={isHidden ? `Show ${s.label}` : `Hide ${s.label}`}
             >

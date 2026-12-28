@@ -34,7 +34,9 @@ export function SortTh({
   const activeSort = searchParams.get(sortParam);
   const activeDir = (searchParams.get(dirParam) as SortDir | null) ?? "asc";
   const active = activeSort === sortKey;
-  const nextDir: SortDir = active && activeDir === "asc" ? "desc" : "asc";
+  // First click on a column sorts biggest/most-relevant first; a second
+  // click on the same column flips it.
+  const nextDir: SortDir = active ? (activeDir === "desc" ? "asc" : "desc") : "desc";
 
   function onClick() {
     const params = new URLSearchParams(searchParams.toString());
