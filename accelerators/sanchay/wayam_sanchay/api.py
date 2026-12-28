@@ -621,6 +621,9 @@ def get_exceptions(
     )
 
 
+_ITEMS_SORT_FIELDS = {"pl_number", "depot_code", "pattern", "criticality", "safety_stock", "days_of_cover", "aac_proposed"}
+
+
 @router.get("/items")
 def get_items(
     workspace: str,
@@ -683,6 +686,8 @@ def get_items(
 
         reverse = sort.startswith("-")
         sort_key = sort.lstrip("-")
+        if sort_key not in _ITEMS_SORT_FIELDS:
+            raise HTTPException(status_code=422, detail=f"sort must be one of {sorted(_ITEMS_SORT_FIELDS)} (optionally prefixed with '-')")
 
         def _sort_value(entry):
             row, item, item_depot = entry
