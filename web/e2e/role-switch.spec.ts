@@ -4,38 +4,54 @@ import { test, expect } from "@playwright/test";
 // Run against the analytics servers: BASE_URL=http://localhost:3020 npx playwright test e2e/role-switch.spec.ts
 
 async function switchViewer(page: import("@playwright/test").Page, role: "stores_officer" | "controlling_officer") {
+  // Sidebar.tsx does a hard window.location.reload() after setting the
+  // role cookie (router.refresh() didn't reliably re-render server
+  // components with the new identity). page.waitForLoadState("load")
+  // right after selectOption can resolve against the page's EARLIER,
+  // already-fired load event instead of the reload's new one (a race,
+  // not a real wait) - polling the select's own value survives the
+  // reload regardless of timing.
   await page.getByLabel("Viewing as").selectOption(role);
-  await page.waitForTimeout(500); // router.refresh() after the server action resolves
+  await expect(page.getByLabel("Viewing as")).toHaveValue(role, { timeout: 10_000 });
+}
+
+// A freshly-navigated page can resolve "load" before the first card's
+// server-rendered content has actually painted (an empty .card read
+// seen intermittently otherwise) - wait for real text before reading it.
+async function firstCardText(page: import("@playwright/test").Page): Promise<string> {
+  const card = page.locator(".card").first();
+  await expect(card).not.toHaveText("", { timeout: 10_000 });
+  return card.innerText();
 }
 
 test.describe("role switch: analytics scoping", () => {
   test("Controlling officer sees a larger inventory stock value than WD-A, and the depot filter still narrows it", async ({ page }) => {
     await page.goto("/analytics/inventory");
-    const wdaValue = await page.locator(".card").first().innerText();
+    const wdaValue = await firstCardText(page);
 
     await switchViewer(page, "controlling_officer");
     await page.goto("/analytics/inventory");
-    const allDepotsValue = await page.locator(".card").first().innerText();
+    const allDepotsValue = await firstCardText(page);
     expect(allDepotsValue).not.toBe(wdaValue);
 
     await page.getByLabel("Filter by depot").selectOption("WD-A");
     await page.waitForURL(/depot=WD-A/);
-    const filteredBackToWda = await page.locator(".card").first().innerText();
+    const filteredBackToWda = await firstCardText(page);
     expect(filteredBackToWda).toBe(wdaValue);
   });
 
   test("switching back to Stores officer restores WD-A's figures", async ({ page }) => {
     await page.goto("/analytics/inventory");
-    const wdaValue = await page.locator(".card").first().innerText();
+    const wdaValue = await firstCardText(page);
 
     await switchViewer(page, "controlling_officer");
     await page.goto("/analytics/inventory");
-    const allDepotsValue = await page.locator(".card").first().innerText();
+    const allDepotsValue = await firstCardText(page);
     expect(allDepotsValue).not.toBe(wdaValue);
 
     await switchViewer(page, "stores_officer");
     await page.goto("/analytics/inventory");
-    const restored = await page.locator(".card").first().innerText();
+    const restored = await firstCardText(page);
     expect(restored).toBe(wdaValue);
   });
 });

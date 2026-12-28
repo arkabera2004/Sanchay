@@ -27,6 +27,7 @@ export function DecisionPanel({
   const [toast, setToast] = useState<string | null>(
     previewState === "s10" ? `Proposal PR-${String(proposal.id).padStart(4, "0")} approved` : null,
   );
+  const [toastIsError, setToastIsError] = useState(false);
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [lastSaved, setLastSaved] = useState({ transferQty: proposal.transfer_qty, demandQty: proposal.demand_qty });
@@ -44,13 +45,28 @@ export function DecisionPanel({
     }
   }
 
-  function flash(msg: string) {
+  function flash(msg: string, isError = false) {
     setToast(msg);
+    setToastIsError(isError);
     setTimeout(() => setToast(null), 4000);
   }
 
   async function refresh() {
     router.refresh();
+  }
+
+  /** A failed decide/undo/comment call (a transient lock, a rights
+   * check that changed under you, ...) must never look like nothing
+   * happened - D3's button audit found Undo doing exactly that when
+   * the backend call failed, since nothing here ever caught the
+   * rejected promise. */
+  async function runOrFlashError(action: () => Promise<void>, successMessage: string) {
+    try {
+      await action();
+      flash(successMessage);
+    } catch {
+      flash("Something went wrong - please try again", true);
+    }
   }
 
   if (!proposal.rights.can_decide) {
@@ -113,17 +129,18 @@ export function DecisionPanel({
         {withinUndo ? (
           <button
             className="btn-secondary self-start"
-            onClick={async () => {
-              await undoProposal(proposal.id);
-              flash("Decision undone");
-              await refresh();
-            }}
+            onClick={() =>
+              runOrFlashError(async () => {
+                await undoProposal(proposal.id);
+                await refresh();
+              }, "Decision undone")
+            }
           >
             Undo within 30 minutes
           </button>
         ) : null}
         <p className="ts-small text-muted">Recorded in the audit log with your name and time.</p>
-        {toast ? <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-ink text-white px-4 py-2.5 ts-body shadow-lg">{toast}</div> : null}
+        {toast ? <div className={`fixed bottom-5 right-5 z-50 rounded-lg text-white px-4 py-2.5 ts-body shadow-lg ${toastIsError ? "bg-fail" : "bg-ink"}`}>{toast}</div> : null}
         <CommentBox proposalId={proposal.id} onSent={refresh} />
       </div>
     );
@@ -170,11 +187,12 @@ export function DecisionPanel({
         <div className="flex items-center justify-between gap-2">
           <button
             className="btn-secondary"
-            onClick={async () => {
-              await decideProposal(proposal.id, "change", { transferQty, demandQty, note, checked: true });
-              flash("Saved with your changes");
-              await refresh();
-            }}
+            onClick={() =>
+              runOrFlashError(async () => {
+                await decideProposal(proposal.id, "change", { transferQty, demandQty, note, checked: true });
+                await refresh();
+              }, "Saved with your changes")
+            }
           >
             Change and approve
           </button>
@@ -187,7 +205,7 @@ export function DecisionPanel({
         Approval is recorded here. In phase 1 you raise the demand in iMMS yourself.
       </p>
 
-      {toast ? <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-ink text-white px-4 py-2.5 ts-body shadow-lg">{toast}</div> : null}
+      {toast ? <div className={`fixed bottom-5 right-5 z-50 rounded-lg text-white px-4 py-2.5 ts-body shadow-lg ${toastIsError ? "bg-fail" : "bg-ink"}`}>{toast}</div> : null}
 
       {showApprove ? (
         <ConfirmDialog
@@ -200,12 +218,13 @@ export function DecisionPanel({
           confirmLabel="Approve"
           checkboxLabel={`I have checked stock at ${depotName(proposal.depot_code)}`}
           onClose={() => setShowApprove(false)}
-          onConfirm={async () => {
-            await decideProposal(proposal.id, "approve", { transferQty, demandQty, note, checked: true });
-            setShowApprove(false);
-            flash("Approved");
-            await refresh();
-          }}
+          onConfirm={() =>
+            runOrFlashError(async () => {
+              await decideProposal(proposal.id, "approve", { transferQty, demandQty, note, checked: true });
+              setShowApprove(false);
+              await refresh();
+            }, "Approved")
+          }
         />
       ) : null}
 
@@ -214,12 +233,13 @@ export function DecisionPanel({
           title={`Reject proposal PR-${String(proposal.id).padStart(4, "0")}`}
           confirmLabel="Reject proposal"
           onClose={() => setShowReject(false)}
-          onConfirm={async (reason, rejectNote) => {
-            await decideProposal(proposal.id, "reject", { rejectReason: reason, note: rejectNote, checked: true });
-            setShowReject(false);
-            flash("Rejected");
-            await refresh();
-          }}
+          onConfirm={(reason, rejectNote) =>
+            runOrFlashError(async () => {
+              await decideProposal(proposal.id, "reject", { rejectReason: reason, note: rejectNote, checked: true });
+              setShowReject(false);
+              await refresh();
+            }, "Rejected")
+          }
         />
       ) : null}
 
@@ -231,6 +251,7 @@ export function DecisionPanel({
 function CommentBox({ proposalId, onSent }: { proposalId: number; onSent: () => void }) {
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <div className="flex flex-col gap-2 pt-3 border-t border-line">
@@ -242,15 +263,22 @@ function CommentBox({ proposalId, onSent }: { proposalId: number; onSent: () => 
           onChange={(e) => setText(e.target.value)}
         />
       </label>
+      {error ? <p className="ts-small text-fail">{error}</p> : null}
       <button
         className="btn-secondary self-start"
         disabled={!text.trim() || pending}
         onClick={async () => {
           setPending(true);
-          await commentOnProposal(proposalId, text);
-          setText("");
-          setPending(false);
-          onSent();
+          setError(null);
+          try {
+            await commentOnProposal(proposalId, text);
+            setText("");
+            onSent();
+          } catch {
+            setError("Couldn't send - please try again");
+          } finally {
+            setPending(false);
+          }
         }}
       >
         {pending ? "Sending..." : "Comment"}

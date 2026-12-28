@@ -63,6 +63,18 @@ def wape(actuals: list[float], forecasts: list[float]) -> float:
     return sum(abs(a - f) for a, f in zip(actuals, forecasts, strict=True)) / total_actual
 
 
+def accuracy_from_wape(w: float) -> float:
+    """1 - WAPE, floored at 0 (Board 4's rule) - a volatile/Lumpy
+    pattern's pooled WAPE can exceed 100%, which would otherwise show
+    as a negative accuracy percentage on screen. WAPE is never
+    negative, so 1 - WAPE can't exceed 1 and needs no upper cap. The
+    one function every accuracy figure in the app goes through
+    (directly here, or via `accuracy()` below) - home, items, the
+    accuracy page, and analytics' impact page all end up calling this,
+    so a demo never shows a negative or over-100% accuracy."""
+    return max(0.0, 1 - w)
+
+
 def accuracy(actuals: list[float], forecasts: list[float]) -> float:
-    """1 - WAPE (Board 4's accuracy definition)."""
-    return 1 - wape(actuals, forecasts)
+    """1 - WAPE (Board 4's accuracy definition), floored at 0."""
+    return accuracy_from_wape(wape(actuals, forecasts))

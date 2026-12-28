@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { sanchayProduct } from "@/config/products/sanchay";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 import { Logo } from "@/components/brand/Logo";
@@ -14,13 +14,18 @@ import { setViewerRole } from "@/lib/actions";
 const VIEWER_OPTIONS = Object.values(VIEWERS).map((v) => ({ value: v.role, label: `${v.label} · ${v.sublabel}` }));
 
 function ViewerSwitcher({ viewerRole }: { viewerRole: ViewerRole }) {
-  const router = useRouter();
   const viewer = VIEWERS[viewerRole];
 
   async function handleChange(value: string) {
     if (!isViewerRole(value)) return;
     await setViewerRole(value);
-    router.refresh();
+    // router.refresh() re-invalidates the Router Cache, but D3's
+    // button audit (and the existing role-switch.spec.ts test, which
+    // worked around this the same way) found the current page's own
+    // content doesn't reliably pick up the new cookie without a full
+    // reload - a hard reload guarantees every server component on the
+    // page re-reads the identity cookie it just set.
+    window.location.reload();
   }
 
   return (
