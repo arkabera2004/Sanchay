@@ -124,6 +124,28 @@ static chunk references. Switch `.env.local` and rebuild before
 starting a different port, rather than trying to run both at once from
 this one checkout.
 
+## Demo
+
+Three one-command scripts, always on 8020 (backend) / 3020 (frontend) -
+never 8010/3010, which stay reserved for everyday dev work:
+
+```bash
+scripts/demo_reset.sh   # wipe var/, regenerate seed 73, one full weekly
+                         # run (no pairs_limit - a capped run leaves the
+                         # live data wrong), refresh analytics, verify
+                         # the demo's known-good state (2,840 items
+                         # checked, the hero proposal pending, every
+                         # analytics page non-empty, the audit chain
+                         # intact), then stop the backend again
+scripts/demo_start.sh    # start the backend, build+start the frontend
+                         # if needed, pre-warm every page, print the URLs
+scripts/demo_stop.sh     # stop only 8020/3020
+```
+
+Run `demo_reset.sh` once before a demo (or whenever the data looks
+wrong), then `demo_start.sh` right before walking in. See
+`docs/sanchay/demo/` for the full readiness report and its evidence.
+
 ## Analytics (A1-A6)
 
 Six read-only reporting pages at `/analytics/inventory`,
