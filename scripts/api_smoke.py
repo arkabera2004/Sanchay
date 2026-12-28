@@ -187,8 +187,105 @@ def main() -> int:
         "/sanchay/sources/{name}/test", "POST", rights=check("403 for non-admin", res_admin_only.status_code == 403),
     )
 
-    # (mutating endpoints and the report follow in the next commit.)
-    return 0
+    # ---- mutating endpoints: one valid call, one invalid body -> 4xx, then audit/verify
+    mutating_results = []
+
+    def mutate(label: str, method: str, path: str, *, headers: dict, valid_json: dict | None, invalid_json: dict | None, params: dict | None = None) -> None:
+        valid_res = client.request(method, path, headers=headers, json=valid_json, params=params or {})
+        valid_ok = check("2xx", 200 <= valid_res.status_code < 300)
+        invalid_ok = ""
+        if invalid_json is not None:
+            invalid_res = client.request(method, path, headers=headers, json=invalid_json, params=params or {})
+            invalid_ok = check("4xx", 400 <= invalid_res.status_code < 500)
+        audit = client.get("/audit/verify", headers=ADMIN).json()
+        audit_ok = check("audit/verify ok", audit.get("ok") is True)
+        record(path, method, valid=valid_ok, **{"422": invalid_ok}, rights=audit_ok, ok=not any(is_fail(v) for v in (valid_ok, invalid_ok, audit_ok)))
+        mutating_results.append((label, valid_ok, invalid_ok, audit_ok))
+
+    mutate(
+        "reviewed", "POST", f"/sanchay/items/{hero_item['pl_number']}/{hero_item['depot_code']}/reviewed" if hero_item else "/sanchay/items/x/y/reviewed",
+        headers=ADMIN, valid_json={"actor": "api_smoke"}, invalid_json={},
+    )
+    if hero_proposal_id:
+        mutate(
+            f"comments (proposal {hero_proposal_id})", "POST", f"/sanchay/proposals/{hero_proposal_id}/comments",
+            headers=STORES_A, valid_json={"author": "api_smoke", "text": "smoke test comment"}, invalid_json={"author": ""},
+        )
+    mutate(
+        "ask", "POST", "/sanchay/ask", headers=ADMIN,
+        valid_json={"question": "why are we short?", "pl_number": hero_item["pl_number"] if hero_item else "", "depot_code": hero_item["depot_code"] if hero_item else ""},
+        invalid_json={"question": ""},
+    )
+    mutate(
+        "sources test", "POST", "/sanchay/sources/imms/test", headers=ADMIN, valid_json=None, invalid_json=None, params={},
+    )
+    sources_test_bad = client.post("/sanchay/sources/not_a_real_source/test", headers=ADMIN)
+    record("/sanchay/sources/{name}/test", "POST", **{"404": check("404 for unknown source", sources_test_bad.status_code == 404)})
+
+    policy_draft_res = client.request("PUT", "/sanchay/policy/draft", headers=STORES_A, json={"service_level_by_criticality": {"vital": 0.97}, "actor": "api_smoke"})
+    policy_draft_bad = client.request("PUT", "/sanchay/policy/draft", headers=STORES_A, json={"actor": ""})
+    record(
+        "/sanchay/policy/draft", "PUT",
+        valid=check("2xx", 200 <= policy_draft_res.status_code < 300),
+        **{"422": check("422", policy_draft_bad.status_code == 422)},
+    )
+    policy_preview_res = client.post("/sanchay/policy/draft/preview", headers=STORES_A)
+    record("/sanchay/policy/draft/preview", "POST", valid=check("2xx", 200 <= policy_preview_res.status_code < 300))
+    policy_send_res = client.post("/sanchay/policy/draft/send", headers=STORES_A, json={"actor": "api_smoke"})
+    record("/sanchay/policy/draft/send", "POST", valid=check("2xx", 200 <= policy_send_res.status_code < 300))
+
+    wd_a_pending_id = fixtures["wd_a_pending_id"]
+    if wd_a_pending_id:
+        decide_bad = client.post(f"/sanchay/proposals/{wd_a_pending_id}/decide", headers=STORES_A, json={"decision": "not_a_real_decision", "actor": "api_smoke"})
+        decide_res = client.post(
+            f"/sanchay/proposals/{wd_a_pending_id}/decide", headers=STORES_A,
+            json={"decision": "approve", "checked": True, "actor": "api_smoke"},
+        )
+        undo_res = client.post(f"/sanchay/proposals/{wd_a_pending_id}/undo", headers=STORES_A, json={"actor": "api_smoke"})
+        audit_after = client.get("/audit/verify", headers=ADMIN).json()
+        record(
+            "/sanchay/proposals/{proposal_id}/decide", "POST",
+            valid=check("2xx", 200 <= decide_res.status_code < 300),
+            **{"422": check("422 for a bad decision value", decide_bad.status_code == 422)},
+        )
+        record(
+            "/sanchay/proposals/{proposal_id}/undo", "POST",
+            valid=check("2xx", 200 <= undo_res.status_code < 300),
+            rights=check("audit/verify ok", audit_after.get("ok") is True),
+        )
+    else:
+        record("/sanchay/proposals/{proposal_id}/decide", "POST", valid="FAIL (no WD-A pending proposal fixture)", ok=False)
+        record("/sanchay/proposals/{proposal_id}/undo", "POST", valid="FAIL (no WD-A pending proposal fixture)", ok=False)
+
+    extract_res = client.post("/sanchay/sources/extract", headers=ADMIN, json={"actor": "api_smoke"})
+    extract_bad = client.post("/sanchay/sources/extract", headers=ADMIN, json={"actor": ""})
+    record(
+        "/sanchay/sources/extract", "POST",
+        valid=check("2xx", 200 <= extract_res.status_code < 300),
+        **{"422": check("422", extract_bad.status_code == 422)},
+    )
+
+    analytics_refresh_res = client.post("/sanchay/analytics/refresh", headers={"X-Role": "stores_officer"})
+    analytics_refresh_rights = client.post("/sanchay/analytics/refresh", headers={"X-Role": "view_only"})
+    record(
+        "/sanchay/analytics/refresh", "POST",
+        valid=check("2xx", 200 <= analytics_refresh_res.status_code < 300),
+        rights=check("403 for view_only", analytics_refresh_rights.status_code == 403),
+    )
+
+    # ---- write the report
+    cols = ["endpoint", "method", "valid", "404", "422", "rights", "p95_ms", "ok"]
+    lines = ["# D2: API smoke test", "", f"Against `{BASE}`.", "", "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    any_fail = False
+    for r in rows:
+        if not r["ok"]:
+            any_fail = True
+        lines.append("| " + " | ".join(str(r.get(c, "")) for c in cols) + " |")
+    out_path = "docs/sanchay/demo/API-SMOKE.md"
+    with open(out_path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"wrote {out_path} - {len(rows)} rows, {'SOME FAILED' if any_fail else 'all ok'}")
+    return 1 if any_fail else 0
 
 
 if __name__ == "__main__":
