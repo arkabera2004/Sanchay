@@ -642,3 +642,18 @@ the current token values" that were actually the previous build.
 Rule going forward: always `npm run build` in `web/` immediately
 before `npx playwright test` whenever `src/` changed since the last
 build.
+
+## Demo-readiness run: two commits predate the V1 commit-msg hook
+
+Commits `27e49db` ("Add demo_reset.sh, demo_start.sh, demo_stop.sh and
+a README Demo section" - 306 lines, the whole What/Why/Verified/Task
+body crammed into a single commit-title line, no `<type>(<scope>):`
+prefix) and `60c890d` ("Fix demo_reset.sh's analytics-emptiness check
+and move scratch logs into var/" - two distinct fixes bundled into one
+commit) were both made and pushed to `sanchay/demo-ready` *before* the
+V1 version-control rules (commit-msg/pre-push hooks, the
+What/Why/Verified/Task format, the 150-line/one-concern limits) were
+given. They are left as-is, not rewritten or amended, per the explicit
+instruction not to rewrite already-pushed history. Every commit from
+the point the hooks were installed (`1c7c015` onward) follows the new
+format and would be rejected by `.githooks/commit-msg` if it didn't.
