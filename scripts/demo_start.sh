@@ -43,7 +43,7 @@ if lsof -tiTCP:"${WEB_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
   log "frontend already listening on :${WEB_PORT}, leaving it"
 else
   cd "$ROOT/web"
-  if [ ! -d .next ] || find src -newer .next -print -quit 2>/dev/null | grep -q .; then
+  if [ ! -f .next/BUILD_ID ] || find src -newer .next/BUILD_ID -print -quit 2>/dev/null | grep -q .; then
     log "building the frontend (next build)"
     npm run build
   else
