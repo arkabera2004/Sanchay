@@ -59,3 +59,99 @@ async function describeControl(el) {
   });
 }
 
+async function auditOneControl(browser, route, index, label) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const consoleErrors = [];
+  const pageErrors = [];
+  const badResponses = [];
+  let downloadStarted = false;
+
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  page.on("response", (res) => {
+    if (res.status() >= 400) badResponses.push(`${res.status()} ${res.url()}`);
+  });
+  page.on("download", () => {
+    downloadStarted = true;
+  });
+
+  let outcome = "nothing happened";
+  let ok = false;
+  try {
+    await page.goto(`${WEB_BASE}${route.path}`, { waitUntil: "load", timeout: 20_000 });
+    await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+    if (page.url().includes("/404") || (await page.locator("text=/this page could not be found/i").count()) > 0) {
+      await context.close();
+      return { label, outcome: "route itself 404s", ok: false };
+    }
+
+    const controls = page.locator(CONTROL_SELECTOR);
+    let count = await controls.count();
+    if (index >= count) {
+      // A control count taken right after "networkidle" can still be
+      // one short of the eventual, settled DOM (a client component
+      // mounting just after its data fetch resolves) - give it one
+      // more beat before calling this route genuinely unstable.
+      await page.waitForTimeout(1000);
+      count = await controls.count();
+    }
+    if (index >= count) {
+      await context.close();
+      return { label, outcome: "control no longer present on reload", ok: false };
+    }
+    const control = controls.nth(index);
+    const controlLabel = await describeControl(control).catch(() => label);
+    const urlBefore = page.url();
+    const textBefore = await page.locator("body").innerText().catch(() => "");
+    const dialogBefore = await page.locator("[role='dialog']").count();
+
+    const href = await control.getAttribute("href").catch(() => null);
+    const isExternal = href && /^https?:\/\//.test(href) && !href.startsWith(WEB_BASE);
+    if (isExternal) {
+      await context.close();
+      return { label: controlLabel, outcome: `external link (${href}) - not clicked`, ok: true };
+    }
+    const currentPathAndQuery = urlBefore.slice(WEB_BASE.length) || "/";
+    if (href && (href === currentPathAndQuery || href === urlBefore)) {
+      await context.close();
+      return { label: controlLabel, outcome: "link to the current page - no visible change is correct", ok: true };
+    }
+
+    const isDisabled = await control.isDisabled().catch(() => false);
+    if (isDisabled) {
+      // A control this build has honestly disabled (D3's fix rule #2 -
+      // e.g. the Notifications bell, which has no backend to wire to,
+      // CONTRACT-GAPS.md) is a correct outcome, not a dead control.
+      await context.close();
+      return { label: controlLabel, outcome: "intentionally disabled (D3 rule #2)", ok: true };
+    }
+
+    const tagName = await control.evaluate((n) => n.tagName.toLowerCase());
+    try {
+      await control.scrollIntoViewIfNeeded({ timeout: 3000 });
+      if (tagName === "select") {
+        // A plain .click() only opens/focuses a <select> - it never
+        // changes its value, so it can never look like "something
+        // happened". Pick whichever non-empty option isn't already
+        // selected (an empty '' value is usually a placeholder, not a
+        // real, distinct choice).
+        const options = await control.locator("option").all();
+        const values = await Promise.all(options.map((o) => o.getAttribute("value")));
+        const current = await control.inputValue();
+        const next = values.find((v) => v && v !== current) ?? values.find((v) => v !== current) ?? values[0];
+        if (next != null) await control.selectOption(next);
+      } else {
+        await control.click({ timeout: 5000, trial: false });
+      }
+    } catch (err) {
+      await context.close();
+      return { label: controlLabel, outcome: `click failed: ${err.message.split("\n")[0]}`, ok: false };
+    }
+    return { label: controlLabel, outcome: "stub - classification + main() land in the next commit", ok: true };
+  } catch (err) {
+    return { label, outcome: `audit error: ${err.message.split("\n")[0]}`, ok: false };
+  }
+}
