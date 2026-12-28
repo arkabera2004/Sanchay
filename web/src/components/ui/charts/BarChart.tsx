@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { ChartDataTable } from "./ChartDataTable";
 import { resolveValueFormat, type ValueFormat } from "./valueFormat";
 
@@ -6,8 +9,9 @@ const HEIGHT = 200;
 const PAD_LEFT = 80;
 const PAD = 24;
 
-/** Single-series bar chart with axis labels - used for A3's issues per
- * 100 wagons by depot and A5's value due by month. */
+/** Single-series bar chart with axis labels and a hover tooltip showing
+ * the exact value - used for A3's issues per 100 wagons by depot and
+ * A5's value due by month. */
 export function BarChart({
   data,
   title,
@@ -18,6 +22,7 @@ export function BarChart({
   valueFormat?: ValueFormat;
 }) {
   const formatValue = resolveValueFormat(valueFormat);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   if (data.length === 0) {
     return <p className="ts-small text-muted">No data for this period.</p>;
   }
@@ -28,8 +33,8 @@ export function BarChart({
 
   return (
     <div>
-      <div role="img" aria-label={title}>
-        <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+      <div role="img" aria-label={title} className="relative">
+        <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true" onMouseLeave={() => setHoverIndex(null)}>
           {yTicks.map((v) => (
             <g key={v}>
               <text x={PAD_LEFT - 8} y={yFor(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">
@@ -43,8 +48,9 @@ export function BarChart({
             const w = barWidth * 0.7;
             const y = yFor(d.value);
             return (
-              <g key={d.label}>
-                <rect x={x} y={y} width={w} height={HEIGHT - PAD - y} fill="var(--color-action)" rx={2} />
+              <g key={d.label} onMouseEnter={() => setHoverIndex(i)}>
+                <rect x={PAD_LEFT + i * barWidth} y={0} width={barWidth} height={HEIGHT - PAD} fill="transparent" />
+                <rect x={x} y={y} width={w} height={HEIGHT - PAD - y} fill="var(--color-action)" rx={2} opacity={hoverIndex === null || hoverIndex === i ? 1 : 0.5} />
                 <text x={x + w / 2} y={HEIGHT - 4} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
                   {d.label}
                 </text>
@@ -52,6 +58,14 @@ export function BarChart({
             );
           })}
         </svg>
+        {hoverIndex !== null ? (
+          <div
+            className="absolute top-0 card px-2 py-1.5 ts-small pointer-events-none font-semibold text-ink"
+            style={{ left: `${((PAD_LEFT + hoverIndex * barWidth + barWidth / 2) / WIDTH) * 100}%`, transform: "translateX(-50%)" }}
+          >
+            {data[hoverIndex].label}: {formatValue(data[hoverIndex].value)}
+          </div>
+        ) : null}
       </div>
       <ChartDataTable caption={title} columns={["Label", "Value"]} rows={data.map((d) => [d.label, formatValue(d.value)])} />
     </div>
