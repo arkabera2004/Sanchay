@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { ChartDataTable } from "./ChartDataTable";
 import { resolveValueFormat, type ValueFormat } from "./valueFormat";
@@ -40,6 +41,7 @@ export function Heatmap({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const formatValue = resolveValueFormat(valueFormat);
+  const [hoverCell, setHoverCell] = useState<{ row: string; col: string } | null>(null);
   const cellMap = new Map(cells.map((c) => [`${c.row}|${c.col}`, { value: c.value, label: c.label }]));
   const value = (row: string, col: string) => cellMap.get(`${row}|${col}`)?.value ?? null;
   const labelFor = (row: string, col: string) => cellMap.get(`${row}|${col}`)?.label;
@@ -63,7 +65,7 @@ export function Heatmap({
 
   return (
     <div>
-      <div role="img" aria-label={title}>
+      <div role="img" aria-label={title} className="relative">
         <svg width="100%" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
           {cols.map((c, j) => (
             <text key={c} x={LABEL_W + j * CELL + CELL / 2} y={LABEL_H - 6} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
@@ -78,7 +80,18 @@ export function Heatmap({
               {cols.map((c, j) => {
                 const v = value(r, c);
                 return (
-                  <g key={c} style={cellClickParam ? { cursor: "pointer" } : undefined} onClick={() => handleCellClick(r, c)}>
+                  <g
+                    key={c}
+                    style={cellClickParam ? { cursor: "pointer" } : undefined}
+                    onClick={() => handleCellClick(r, c)}
+                    onMouseEnter={() => setHoverCell({ row: r, col: c })}
+                    onMouseLeave={() => setHoverCell(null)}
+                    onFocus={() => setHoverCell({ row: r, col: c })}
+                    onBlur={() => setHoverCell(null)}
+                    tabIndex={0}
+                    role="img"
+                    aria-label={`${r}, ${c}: ${v === null ? "no data" : formatValue(v)}`}
+                  >
                     <rect
                       x={LABEL_W + j * CELL + 2}
                       y={LABEL_H + i * CELL_H + 2}
@@ -87,6 +100,8 @@ export function Heatmap({
                       rx={4}
                       fill="var(--color-action)"
                       opacity={v === null ? 0.05 : opacityFor(v)}
+                      stroke={hoverCell?.row === r && hoverCell?.col === c ? "var(--color-ink)" : "none"}
+                      strokeWidth={1.5}
                     />
                     <text
                       x={LABEL_W + j * CELL + CELL / 2}
@@ -103,6 +118,17 @@ export function Heatmap({
             </g>
           ))}
         </svg>
+        {hoverCell ? (
+          <div
+            className="absolute top-0 card px-2 py-1.5 ts-small pointer-events-none"
+            style={{ left: `${((LABEL_W + cols.indexOf(hoverCell.col) * CELL + CELL / 2) / width) * 100}%`, transform: "translateX(-50%)" }}
+          >
+            <div className="font-semibold text-ink">
+              {hoverCell.row}, {hoverCell.col}
+            </div>
+            <div className="text-muted">{value(hoverCell.row, hoverCell.col) === null ? "No data" : formatValue(value(hoverCell.row, hoverCell.col)!)}</div>
+          </div>
+        ) : null}
       </div>
       <div className="flex items-center gap-2 mt-2 ts-small text-muted">
         <span>Low</span>
