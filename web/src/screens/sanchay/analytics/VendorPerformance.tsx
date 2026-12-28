@@ -8,6 +8,7 @@ import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { LineChart } from "@/components/ui/charts/LineChart";
 import { BarChart } from "@/components/ui/charts/BarChart";
+import { SortTh } from "@/components/ui/SortableTable";
 
 function bandTone(band: string): "pass" | "amber" | "fail" {
   if (band === "Good") return "pass";
@@ -21,6 +22,8 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.sort) params.set("sort", filters.sort);
+  if (filters.dir) params.set("dir", filters.dir);
   params.set("page", String(page));
   return `/analytics/vendors?${params.toString()}`;
 }
@@ -76,14 +79,14 @@ export function VendorPerformance({ data, filters, page }: { data: VendorsOut; f
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Vendor</th>
-                    <th className="py-2 px-2 font-semibold">Group</th>
-                    <th className="py-2 px-2 font-semibold text-right">Orders</th>
-                    <th className="py-2 px-2 font-semibold text-right">Value</th>
-                    <th className="py-2 px-2 font-semibold text-right">Delivered within 15d</th>
-                    <th className="py-2 px-2 font-semibold text-right">Avg delay</th>
-                    <th className="py-2 px-2 font-semibold">Band</th>
-                    <th className="py-2 px-2 font-semibold text-right">Trend</th>
+                    <SortTh label="Vendor" sortKey="vendor_name" />
+                    <SortTh label="Group" sortKey="vendor_group" />
+                    <SortTh label="Orders" align="right" sortKey="orders_count" />
+                    <SortTh label="Value" align="right" sortKey="value" />
+                    <SortTh label="Delivered within 15d" align="right" sortKey="delivered_within_window_pct" />
+                    <SortTh label="Avg delay" align="right" sortKey="avg_delay_days" />
+                    <SortTh label="Band" sortKey="band" />
+                    <SortTh label="Trend" align="right" sortKey="trend_pct" />
                   </tr>
                 </thead>
                 <tbody>

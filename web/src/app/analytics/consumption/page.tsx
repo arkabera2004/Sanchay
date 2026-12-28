@@ -5,7 +5,7 @@ import { getConsumptionAnalytics } from "@/lib/api";
 export default async function ConsumptionAnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ depot?: string; family?: string; criticality?: string; months?: string; page?: string }>;
+  searchParams: Promise<{ depot?: string; family?: string; criticality?: string; months?: string; sort?: string; dir?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const page = Number(params.page ?? "1") || 1;

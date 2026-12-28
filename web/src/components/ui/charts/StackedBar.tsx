@@ -29,6 +29,7 @@ export function StackedBar({
   }
   const totals = data.map((d) => segmentKeys.reduce((sum, k) => sum + (d.segments[k] ?? 0), 0));
   const max = Math.max(...totals, 1) * 1.05;
+  const yTicks = [0, max / 2, max];
   const barWidth = (WIDTH - PAD_LEFT - PAD) / data.length;
   const chartHeight = HEIGHT - LEGEND_H;
   const yFor = (v: number) => chartHeight - PAD - (v / max) * (chartHeight - PAD * 2);
@@ -45,7 +46,14 @@ export function StackedBar({
       </div>
       <div role="img" aria-label={title}>
         <svg width="100%" viewBox={`0 0 ${WIDTH} ${chartHeight}`} aria-hidden="true">
-          <line x1={PAD_LEFT} x2={WIDTH - PAD} y1={yFor(0)} y2={yFor(0)} stroke="var(--color-line)" />
+          {yTicks.map((v) => (
+            <g key={v}>
+              <text x={PAD_LEFT - 8} y={yFor(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">
+                {formatValue(v)}
+              </text>
+              <line x1={PAD_LEFT} x2={WIDTH - PAD} y1={yFor(v)} y2={yFor(v)} stroke="var(--color-line)" strokeDasharray={v === 0 ? undefined : "2,3"} />
+            </g>
+          ))}
           {data.map((d, i) => {
             const x = PAD_LEFT + i * barWidth + barWidth * 0.15;
             const w = barWidth * 0.7;

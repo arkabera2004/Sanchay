@@ -1,3 +1,5 @@
+import csv
+import io
 from pathlib import Path
 
 import pytest
@@ -177,3 +179,92 @@ def test_orders_months_filter_narrows_ageing_but_not_the_open_overdue_headline(s
     assert narrow["open_orders"] == wide["open_orders"]
     assert narrow["overdue"] == wide["overdue"]
     assert narrow["at_risk"]["total"] <= wide["at_risk"]["total"]
+
+
+# Every independently-sortable table: (page, table key in the response,
+# a numeric field on its rows, the sort query param, the dir query param).
+# Inventory's non_moving table uses its own non_moving_sort/non_moving_dir
+# pair (not plain sort/dir) so it doesn't fight top_surplus's sort within
+# the same /analytics/inventory response - see _sort_rows in api.py.
+_SORT_CASES = [
+    ("inventory", "top_surplus", "value", "sort", "dir"),
+    ("inventory", "non_moving", "value", "non_moving_sort", "non_moving_dir"),
+    ("abc-ved", "table", "annual_value", "sort", "dir"),
+    ("consumption", "movers", "last_6mo", "sort", "dir"),
+    ("vendors", "scorecard", "value", "sort", "dir"),
+    ("orders", "at_risk", "days_late", "sort", "dir"),
+    ("impact", "by_depot", "value_approved", "sort", "dir"),
+]
+
+
+@pytest.mark.parametrize(("page", "table", "field", "sort_param", "dir_param"), _SORT_CASES)
+def test_sort_desc_puts_the_global_max_on_page_1_and_pages_dont_overlap(seeded_run, page, table, field, sort_param, dir_param):
+    full = client.get(f"/sanchay/analytics/{page}", params={"page": 1, "page_size": 10_000}).json()[table]["rows"]
+    all_values = [r[field] for r in full if r[field] is not None]
+    if len(all_values) < 2:
+        pytest.skip(f"not enough {table} rows in this seeded run to check ordering")
+
+    res1 = client.get(f"/sanchay/analytics/{page}", params={sort_param: field, dir_param: "desc", "page": 1, "page_size": 5})
+    assert res1.status_code == 200, res1.text
+    rows1 = res1.json()[table]["rows"]
+    values1 = [r[field] for r in rows1 if r[field] is not None]
+    assert values1 == sorted(values1, reverse=True)
+    assert rows1[0][field] == max(all_values)
+
+    total = res1.json()[table]["total"]
+    if total > 5:
+        res2 = client.get(f"/sanchay/analytics/{page}", params={sort_param: field, dir_param: "desc", "page": 2, "page_size": 5})
+        rows2 = res2.json()[table]["rows"]
+        if rows2 and rows2[0][field] is not None and rows1[-1][field] is not None:
+            assert rows2[0][field] <= rows1[-1][field]
+
+
+@pytest.mark.parametrize(("page", "sort_param"), [
+    ("inventory", "sort"), ("inventory", "non_moving_sort"), ("abc-ved", "sort"), ("consumption", "sort"),
+    ("vendors", "sort"), ("orders", "sort"), ("impact", "sort"),
+])
+def test_sort_rejects_a_column_not_on_the_whitelist(seeded_run, page, sort_param):
+    res = client.get(f"/sanchay/analytics/{page}", params={sort_param: "not_a_real_column"})
+    assert res.status_code == 422
+
+
+def test_sort_rejects_an_invalid_dir(seeded_run):
+    res = client.get("/sanchay/analytics/vendors", params={"sort": "value", "dir": "sideways"})
+    assert res.status_code == 422
+
+
+def test_sort_is_a_no_op_when_omitted(seeded_run):
+    """Omitting sort/dir must not 422 - every page's default (hard-coded)
+    ordering stays available."""
+    for page in ("inventory", "abc-ved", "consumption", "vendors", "orders", "impact"):
+        res = client.get(f"/sanchay/analytics/{page}", params={})
+        assert res.status_code == 200, res.text
+
+
+def test_csv_export_follows_the_same_sort_as_the_screen(seeded_run):
+    res = client.get("/sanchay/analytics/vendors", params={"sort": "value", "dir": "desc", "page_size": 10_000})
+    expected_order = [r["vendor_name"] for r in res.json()["scorecard"]["rows"]]
+
+    export_res = client.get("/sanchay/analytics/vendors/export", params={"table": "scorecard", "sort": "value", "dir": "desc"})
+    assert export_res.status_code == 200
+    reader = csv.DictReader(io.StringIO(export_res.text))
+    csv_order = [row["vendor_name"] for row in reader]
+    assert csv_order == expected_order
+
+
+def test_csv_export_sort_is_scoped_to_the_table_being_exported(seeded_run):
+    """`needy_depot` is a top_surplus-only field - inventory's export
+    must accept it when exporting top_surplus and reject it (422) when
+    exporting non_moving, proving the two tables validate sort/dir
+    independently rather than one leaking into the other."""
+    top_surplus_export = client.get(
+        "/sanchay/analytics/inventory/export",
+        params={"table": "top_surplus", "sort": "needy_depot", "dir": "desc"},
+    )
+    assert top_surplus_export.status_code == 200
+
+    non_moving_export = client.get(
+        "/sanchay/analytics/inventory/export",
+        params={"table": "non_moving", "sort": "needy_depot", "dir": "desc"},
+    )
+    assert non_moving_export.status_code == 422
