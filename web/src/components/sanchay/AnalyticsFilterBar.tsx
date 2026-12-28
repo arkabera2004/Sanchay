@@ -123,7 +123,7 @@ export function AnalyticsFilterBar() {
             </button>
           ))}
           <button className="ts-small text-muted hover:text-ink underline" onClick={clearAll}>
-            Clear all
+            Clear filters
           </button>
         </div>
       ) : null}
