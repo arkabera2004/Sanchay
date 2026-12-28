@@ -312,6 +312,13 @@ def get_connection() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    # See core/db.py's get_connection() for why: every request opens
+    # its own connection, and the default rollback-journal mode blocks
+    # every reader while this executescript holds its lock - WAL lets
+    # readers and a writer proceed together, busy_timeout retries
+    # instead of raising on the brief contention WAL doesn't eliminate.
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     conn.executescript(SCHEMA)
     return conn
 

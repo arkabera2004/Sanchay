@@ -66,5 +66,15 @@ def get_connection() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    # FastAPI runs sync route handlers across a threadpool, and every
+    # request opens its own connection (module docstring) - the default
+    # rollback-journal mode blocks every reader while a write (even this
+    # IF NOT EXISTS executescript) holds the lock, which surfaced as
+    # intermittent 500s ("database is locked") under concurrent requests
+    # (D3's button audit). WAL lets readers and a writer proceed
+    # together; busy_timeout retries instead of raising immediately on
+    # the brief contention WAL doesn't fully eliminate.
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     conn.executescript(SCHEMA)
     return conn
