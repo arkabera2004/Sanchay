@@ -60,7 +60,7 @@ async function describeControl(el) {
 }
 
 async function auditOneControl(browser, route, index, label) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
   const consoleErrors = [];
   const pageErrors = [];
