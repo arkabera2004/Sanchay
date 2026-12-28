@@ -558,3 +558,143 @@
 | Forecast accuracy | a: Vendor performance | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/vendors) | true |
 | Forecast accuracy | a: Orders and dues | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/orders) | true |
 | Forecast accuracy | a: Decisions and impact | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/analytics/impact) | true |
+| Forecast accuracy | a: Data sources | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/sources) | true |
+| Forecast accuracy | a: Audit log | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/audit) | true |
+| Forecast accuracy | select: Viewing as | visible state changed | true |
+| Forecast accuracy | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Forecast accuracy | a: Ask Bodham | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items) | true |
+| Forecast accuracy | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Forecast accuracy | select: Last 12 weeks | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/accuracy?weeks=4) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3010%205793/WD-G) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3019%203787/WD-G) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3021%208370/WD-L) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3018%205615/WD-I) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3010%206752/WD-F) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3018%205535/WD-H) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3015%207239/WD-C) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3013%201489/WD-K) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3018%205289/WD-F) | true |
+| Forecast accuracy | a: Open | URL changed (http://localhost:3020/accuracy -> http://localhost:3020/items/3020%206016/WD-D) | true |
+| Stock policy | a: Home | URL changed (http://localhost:3020/policy -> http://localhost:3020/) | true |
+| Stock policy | a: Exceptions 345 | URL changed (http://localhost:3020/policy -> http://localhost:3020/exceptions) | true |
+| Stock policy | a: Weekly run Mon | URL changed (http://localhost:3020/policy -> http://localhost:3020/run) | true |
+| Stock policy | a: Items 2,840 | URL changed (http://localhost:3020/policy -> http://localhost:3020/items) | true |
+| Stock policy | a: Depots 12 | URL changed (http://localhost:3020/policy -> http://localhost:3020/depots) | true |
+| Stock policy | a: Proposals 344 | URL changed (http://localhost:3020/policy -> http://localhost:3020/proposals) | true |
+| Stock policy | a: Forecast accuracy | URL changed (http://localhost:3020/policy -> http://localhost:3020/accuracy) | true |
+| Stock policy | a: Stock policy | link to the current page - no visible change is correct | true |
+| Stock policy | a: Inventory health | URL changed (http://localhost:3020/policy -> http://localhost:3020/analytics/inventory) | true |
+| Stock policy | a: ABC-VED analysis | URL changed (http://localhost:3020/policy -> http://localhost:3020/analytics/abc-ved) | true |
+| Stock policy | a: Consumption trends | URL changed (http://localhost:3020/policy -> http://localhost:3020/analytics/consumption) | true |
+| Stock policy | a: Vendor performance | URL changed (http://localhost:3020/policy -> http://localhost:3020/analytics/vendors) | true |
+| Stock policy | a: Orders and dues | URL changed (http://localhost:3020/policy -> http://localhost:3020/analytics/orders) | true |
+| Stock policy | a: Decisions and impact | URL changed (http://localhost:3020/policy -> http://localhost:3020/analytics/impact) | true |
+| Stock policy | a: Data sources | URL changed (http://localhost:3020/policy -> http://localhost:3020/sources) | true |
+| Stock policy | a: Audit log | URL changed (http://localhost:3020/policy -> http://localhost:3020/audit) | true |
+| Stock policy | select: Viewing as | visible state changed | true |
+| Stock policy | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Stock policy | a: Ask Bodham | URL changed (http://localhost:3020/policy -> http://localhost:3020/items) | true |
+| Stock policy | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Stock policy | button: Save as draft | visible state changed | true |
+| Stock policy | button: Send for approval | visible state changed | true |
+| Data sources | a: Home | URL changed (http://localhost:3020/sources -> http://localhost:3020/) | true |
+| Data sources | a: Exceptions 345 | URL changed (http://localhost:3020/sources -> http://localhost:3020/exceptions) | true |
+| Data sources | a: Weekly run Mon | URL changed (http://localhost:3020/sources -> http://localhost:3020/run) | true |
+| Data sources | a: Items 2,840 | URL changed (http://localhost:3020/sources -> http://localhost:3020/items) | true |
+| Data sources | a: Depots 12 | URL changed (http://localhost:3020/sources -> http://localhost:3020/depots) | true |
+| Data sources | a: Proposals 344 | URL changed (http://localhost:3020/sources -> http://localhost:3020/proposals) | true |
+| Data sources | a: Forecast accuracy | URL changed (http://localhost:3020/sources -> http://localhost:3020/accuracy) | true |
+| Data sources | a: Stock policy | URL changed (http://localhost:3020/sources -> http://localhost:3020/policy) | true |
+| Data sources | a: Inventory health | URL changed (http://localhost:3020/sources -> http://localhost:3020/analytics/inventory) | true |
+| Data sources | a: ABC-VED analysis | URL changed (http://localhost:3020/sources -> http://localhost:3020/analytics/abc-ved) | true |
+| Data sources | a: Consumption trends | URL changed (http://localhost:3020/sources -> http://localhost:3020/analytics/consumption) | true |
+| Data sources | a: Vendor performance | URL changed (http://localhost:3020/sources -> http://localhost:3020/analytics/vendors) | true |
+| Data sources | a: Orders and dues | URL changed (http://localhost:3020/sources -> http://localhost:3020/analytics/orders) | true |
+| Data sources | a: Decisions and impact | URL changed (http://localhost:3020/sources -> http://localhost:3020/analytics/impact) | true |
+| Data sources | a: Data sources | link to the current page - no visible change is correct | true |
+| Data sources | a: Audit log | URL changed (http://localhost:3020/sources -> http://localhost:3020/audit) | true |
+| Data sources | select: Viewing as | visible state changed | true |
+| Data sources | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Data sources | a: Ask Bodham | URL changed (http://localhost:3020/sources -> http://localhost:3020/items) | true |
+| Data sources | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Data sources | button: Run extract now | visible state changed | true |
+| Data sources | button: Test connection | visible state changed | true |
+| Data sources | button: Test connection | visible state changed | true |
+| Data sources | button: Test connection | visible state changed | true |
+| Proposals list | a: Home | URL changed (http://localhost:3020/proposals -> http://localhost:3020/) | true |
+| Proposals list | a: Exceptions 345 | URL changed (http://localhost:3020/proposals -> http://localhost:3020/exceptions) | true |
+| Proposals list | a: Weekly run Mon | URL changed (http://localhost:3020/proposals -> http://localhost:3020/run) | true |
+| Proposals list | a: Items 2,840 | URL changed (http://localhost:3020/proposals -> http://localhost:3020/items) | true |
+| Proposals list | a: Depots 12 | URL changed (http://localhost:3020/proposals -> http://localhost:3020/depots) | true |
+| Proposals list | a: Proposals 344 | link to the current page - no visible change is correct | true |
+| Proposals list | a: Forecast accuracy | URL changed (http://localhost:3020/proposals -> http://localhost:3020/accuracy) | true |
+| Proposals list | a: Stock policy | URL changed (http://localhost:3020/proposals -> http://localhost:3020/policy) | true |
+| Proposals list | a: Inventory health | URL changed (http://localhost:3020/proposals -> http://localhost:3020/analytics/inventory) | true |
+| Proposals list | a: ABC-VED analysis | URL changed (http://localhost:3020/proposals -> http://localhost:3020/analytics/abc-ved) | true |
+| Proposals list | a: Consumption trends | URL changed (http://localhost:3020/proposals -> http://localhost:3020/analytics/consumption) | true |
+| Proposals list | a: Vendor performance | URL changed (http://localhost:3020/proposals -> http://localhost:3020/analytics/vendors) | true |
+| Proposals list | a: Orders and dues | URL changed (http://localhost:3020/proposals -> http://localhost:3020/analytics/orders) | true |
+| Proposals list | a: Decisions and impact | URL changed (http://localhost:3020/proposals -> http://localhost:3020/analytics/impact) | true |
+| Proposals list | a: Data sources | URL changed (http://localhost:3020/proposals -> http://localhost:3020/sources) | true |
+| Proposals list | a: Audit log | URL changed (http://localhost:3020/proposals -> http://localhost:3020/audit) | true |
+| Proposals list | select: Viewing as | visible state changed | true |
+| Proposals list | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Proposals list | a: Ask Bodham | URL changed (http://localhost:3020/proposals -> http://localhost:3020/items) | true |
+| Proposals list | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Proposals list | select: Filter by depot | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals?depot=WD-A) | true |
+| Proposals list | a: All 345 | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals?status=all) | true |
+| Proposals list | a: Pending 344 | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals?status=pending) | true |
+| Proposals list | a: Approved 1 | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals?status=approved) | true |
+| Proposals list | a: Rejected 0 | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals?status=rejected) | true |
+| Proposals list | a: Brake beam | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/345) | true |
+| Proposals list | a: Brake beam | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/344) | true |
+| Proposals list | a: Centre pivot liner | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/343) | true |
+| Proposals list | a: Centre pivot liner | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/342) | true |
+| Proposals list | a: Centre pivot liner | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/341) | true |
+| Proposals list | a: Air brake hose | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/340) | true |
+| Proposals list | a: Air brake hose | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/339) | true |
+| Proposals list | a: Side bearer pad | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/338) | true |
+| Proposals list | a: Elastomeric pad | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/337) | true |
+| Proposals list | a: Elastomeric pad | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/336) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/335) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/334) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/333) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/332) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/331) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/330) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/329) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/328) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/327) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/326) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/325) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/324) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/323) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/322) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/321) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/320) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/319) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/318) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/317) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/316) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/315) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/314) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/313) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/312) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/311) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/310) | true |
+| Proposals list | a: Axle generator brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/309) | true |
+| Proposals list | a: Axle generator brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/308) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/307) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/306) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/305) | true |
+| Proposals list | a: Earth brush | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/304) | true |
+| Proposals list | a: Marker light lamp | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/303) | true |
+| Proposals list | a: Split pin set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/302) | true |
+| Proposals list | a: Split pin set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/301) | true |
+| Proposals list | a: High tensile bolt set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/300) | true |
+| Proposals list | a: High tensile bolt set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/299) | true |
+| Proposals list | a: High tensile bolt set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/298) | true |
+| Proposals list | a: High tensile bolt set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/297) | true |
+| Proposals list | a: Cotter pin set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/296) | true |
+| Proposals list | a: Cotter pin set | URL changed (http://localhost:3020/proposals -> http://localhost:3020/proposals/295) | true |
+| Audit log | a: Home | URL changed (http://localhost:3020/audit -> http://localhost:3020/) | true |
