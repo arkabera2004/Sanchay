@@ -389,6 +389,7 @@ export type AnalyticsFilters = {
   family?: string;
   criticality?: string;
   months?: string;
+  q?: string;
   sort?: string;
   dir?: string;
 };
@@ -480,7 +481,7 @@ export type ConsumptionOut = {
 export function getConsumptionAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<ConsumptionOut>("/sanchay/analytics/consumption", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    q: filters.q, page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
   });
 }
 

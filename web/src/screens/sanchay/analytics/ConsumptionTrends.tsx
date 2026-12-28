@@ -18,6 +18,7 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.q) params.set("q", filters.q);
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.dir) params.set("dir", filters.dir);
   params.set("page", String(page));
