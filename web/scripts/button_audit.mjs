@@ -17,6 +17,15 @@ const API_BASE = process.env.SANCHAY_API_BASE ?? "http://127.0.0.1:8020";
 const CONTROL_SELECTOR = "button, a[href], select, [role='tab'], input[type='checkbox'], input[type='radio']";
 const SETTLE_MS = 1200;
 
+// RunNowButton lives in AppShell, not just the Weekly Run screen - it
+// renders on every route. Auditing "every control on every route"
+// would click it once per route, each time kicking off a real,
+// several-minute weekly run - by the 4th or 5th route there'd be
+// several of these racing each other against the same SQLite file.
+// Exercise it for real once; every later encounter short-circuits.
+const GLOBAL_SINGLE_EXERCISE_LABELS = new Set(["button: Run now"]);
+const alreadyExercisedGlobally = new Set();
+
 async function resolveFixtures() {
   const proposals = await fetch(`${API_BASE}/sanchay/proposals?workspace=default&status=pending&depot=WD-A&page_size=1`, { headers: { "X-Role": "admin" } }).then((r) => r.json());
   const heroProposalId = proposals.rows?.[0]?.id ?? null;
@@ -104,6 +113,15 @@ async function auditOneControl(browser, route, index, label) {
     }
     const control = controls.nth(index);
     const controlLabel = await describeControl(control).catch(() => label);
+
+    if (GLOBAL_SINGLE_EXERCISE_LABELS.has(controlLabel)) {
+      if (alreadyExercisedGlobally.has(controlLabel)) {
+        await context.close();
+        return { label: controlLabel, outcome: "already exercised for real from an earlier route (AppShell chrome, not route-specific)", ok: true };
+      }
+      alreadyExercisedGlobally.add(controlLabel);
+    }
+
     const urlBefore = page.url();
     const textBefore = await page.locator("body").innerText().catch(() => "");
     const dialogBefore = await page.locator("[role='dialog']").count();
