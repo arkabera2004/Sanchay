@@ -13,7 +13,7 @@ from pathlib import Path
 from core import Ctx, Workflow, step
 from wayam_sanchay.analysis import DataIntakeError, check_freshness, store_reference_tables
 from wayam_sanchay.backtest import accuracy as backtest_accuracy_score
-from wayam_sanchay.backtest import rolling_origin_forecasts
+from wayam_sanchay.backtest import accuracy_from_wape, rolling_origin_forecasts
 from wayam_sanchay.cleaning import build_monthly_totals, cap_outliers, dedupe_issues, monthly_series_for_range, repair_stockout_months
 from wayam_sanchay.confidence import confidence_band
 from wayam_sanchay.forecasters.seasonal_categories import load_item_categories
@@ -185,7 +185,7 @@ def _forecast_one_pair(key: tuple[str, str], label: str, series: list[float]) ->
         )
         is_fallback = result.model.startswith("fallback")
         winner_wape = (scores["lightgbm_wape"] if scores["winner"] == "lightgbm_quantile" else scores["sarima_wape"]) if scores else 1.0
-        pair_accuracy = max(0.0, 1 - winner_wape)
+        pair_accuracy = accuracy_from_wape(winner_wape)
         backtest_rows = [] if scores is None else scores["backtest_rows"]
     else:
         kwargs = {}

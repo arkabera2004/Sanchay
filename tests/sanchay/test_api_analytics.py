@@ -268,3 +268,26 @@ def test_csv_export_sort_is_scoped_to_the_table_being_exported(seeded_run):
         params={"table": "non_moving", "sort": "needy_depot", "dir": "desc"},
     )
     assert non_moving_export.status_code == 422
+
+
+def test_impact_accuracy_by_pattern_is_never_negative_or_over_100(seeded_run):
+    """X1: a Lumpy pattern's pooled WAPE can exceed 100%, which without
+    the floor in backtest.accuracy_from_wape() would show as a
+    negative accuracy percentage here (observed: Lumpy -31%/-41%)."""
+    body = client.get("/sanchay/analytics/impact", params={}).json()
+    for row in body["accuracy_by_pattern"]:
+        assert 0.0 <= row["sanchay_accuracy_pct"] <= 100.0, row
+        assert 0.0 <= row["aac_accuracy_pct"] <= 100.0, row
+
+
+def test_impact_accuracy_by_pattern_matches_the_accuracy_pages_own_numbers(seeded_run):
+    """X2: both pages read the same get_accuracy() call - they must
+    agree exactly for the same `months`/`weeks` window."""
+    impact = client.get("/sanchay/analytics/impact", params={"months": 12}).json()
+    accuracy = client.get("/sanchay/accuracy", params={"weeks": 12}).json()
+    by_pattern = {p["pattern"]: p for p in accuracy["by_pattern"]}
+    for row in impact["accuracy_by_pattern"]:
+        match = by_pattern.get(row["pattern"])
+        assert match is not None, row
+        assert row["sanchay_accuracy_pct"] == pytest.approx(match["accuracy_pct"])
+        assert row["aac_accuracy_pct"] == pytest.approx(match["aac_accuracy_pct"])

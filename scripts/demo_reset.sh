@@ -18,6 +18,8 @@ POLL_SECONDS=60
 
 log() { printf '[demo_reset] %s\n' "$1"; }
 
+FAIL=0
+
 log "stopping anything on :${PORT}"
 if lsof -tiTCP:"${PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
   kill "$(lsof -tiTCP:"${PORT}" -sTCP:LISTEN)" 2>/dev/null || true
@@ -29,6 +31,16 @@ rm -rf "$ROOT/var"
 
 log "regenerating the seed-73 dataset (data/sanchay/generate.py) - fails loudly on any self-check FAIL"
 PYTHONPATH="accelerators/sanchay:." "$VENV_PY" data/sanchay/generate.py
+
+log "check: regenerating left the tracked generated files (policy.json, as_of.json) byte-identical to what's committed"
+GEN_DIFF=$(git -C "$ROOT" status --porcelain -- data/sanchay/policy.json data/sanchay/as_of.json)
+if [ -n "$GEN_DIFF" ]; then
+  log "FAIL: generate.py produced a different policy.json/as_of.json than what's committed - git status:"
+  echo "$GEN_DIFF"
+  FAIL=1
+else
+  log "ok: policy.json/as_of.json match the committed version"
+fi
 
 log "starting the backend on :${PORT}"
 mkdir -p "$ROOT/var"
@@ -82,8 +94,6 @@ log "weekly run finished: status=${RUN_STATUS}, ${RUN_TIME}s"
 
 log "refreshing analytics"
 curl -sf -X POST "${BASE}/sanchay/analytics/refresh" -H "X-Role: stores_officer" > /dev/null
-
-FAIL=0
 
 log "check: GET /sanchay/home items_checked == 2840"
 ITEMS_CHECKED=$(curl -s "${BASE}/sanchay/home" -H "X-Role: admin" | "$VENV_PY" -c "import json,sys; print(json.load(sys.stdin)['items_checked'])")

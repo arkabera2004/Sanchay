@@ -1,6 +1,6 @@
 import datetime as dt
 
-from wayam_sanchay.backtest import accuracy, aggregate_quarterly, rolling_origin_forecasts, wape
+from wayam_sanchay.backtest import accuracy, accuracy_from_wape, aggregate_quarterly, rolling_origin_forecasts, wape
 
 AS_OF = dt.date(2026, 12, 7)
 
@@ -22,6 +22,20 @@ def test_wape_is_zero_for_a_perfect_forecast():
 
 def test_accuracy_is_one_minus_wape():
     assert abs(accuracy([100.0, 100.0], [90.0, 120.0]) - 0.85) < 1e-9
+
+
+def test_accuracy_is_floored_at_zero_not_negative():
+    """X1: a WAPE over 100% (a bad Lumpy-pattern forecast badly
+    over/under-shooting) must read as 0% accuracy on screen, never a
+    negative percentage - Board 4's rule."""
+    assert accuracy([10.0, 10.0], [1000.0, 1000.0]) == 0.0
+    assert accuracy_from_wape(1.5) == 0.0
+    assert accuracy_from_wape(3.1) == 0.0
+
+
+def test_accuracy_never_exceeds_one():
+    assert accuracy([100.0, 100.0], [100.0, 100.0]) == 1.0
+    assert accuracy_from_wape(0.0) == 1.0
 
 
 def test_rolling_origin_forecasts_never_sees_the_future():
