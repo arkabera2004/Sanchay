@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+const API_BASE = process.env.SANCHAY_API_BASE ?? "http://127.0.0.1:8020";
+
 // S8.05: link checker - every sidebar nav link loads with no console error.
 // S8.07: one screenshot per screen.
 // S8.06: one feature-checklist assertion per screen's core job.
@@ -153,13 +155,21 @@ test.describe("accessibility", () => {
 });
 
 test.describe("decision flows", () => {
-  test("Approve: confirm dialog gates on the checkbox, then records the decision", async ({ page }) => {
-    await page.goto("/proposals?status=pending");
-    const row = page.locator("tbody tr a").first();
-    if ((await row.count()) === 0) test.skip(true, "no pending proposals to approve");
-    await row.click();
+  test("Approve: confirm dialog gates on the checkbox, then records the decision", async ({ page, request }) => {
+    // The default viewer identity only has decision rights at WD-A -
+    // looking up a WD-A pending proposal directly (rather than
+    // whichever proposal happens to render first on the list, which
+    // after a demo_reset.sh could be at any depot) makes this
+    // deterministic instead of skipping whenever that first row isn't
+    // decidable.
+    const res = await request.get(`${API_BASE}/sanchay/proposals?status=pending&workspace=default&depot=WD-A&page_size=5`, {
+      headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
+    });
+    const rows = (await res.json()).rows as { id: number }[];
+    if (rows.length === 0) test.skip(true, "no decidable pending proposal at WD-A");
+    await page.goto(`/proposals/${rows[0].id}`);
     const approveBtn = page.getByRole("button", { name: "Approve", exact: true });
-    if ((await approveBtn.count()) === 0) test.skip(true, "current viewer cannot decide this proposal");
+    if ((await approveBtn.count()) === 0) test.skip(true, "proposal is no longer decidable");
     await approveBtn.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -176,7 +186,7 @@ test.describe("decision flows", () => {
     // Only a proposal at the officer's own depot (WD-A, the default
     // identity) can be decided - looking it up directly avoids clicking
     // through up to 345 pending rows on other depots to find one.
-    const res = await request.get("http://127.0.0.1:8010/sanchay/proposals?status=pending&workspace=default&depot=WD-A&page_size=5", {
+    const res = await request.get(`${API_BASE}/sanchay/proposals?status=pending&workspace=default&depot=WD-A&page_size=5`, {
       headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
     });
     const rows = (await res.json()).rows as { id: number }[];
@@ -197,7 +207,7 @@ test.describe("decision flows", () => {
   test("View-only: a comment can be sent without decision rights", async ({ page, request }) => {
     // The default identity (WD-A) only has decision rights at WD-A, so
     // any pending proposal at a different depot is view-only for it.
-    const res = await request.get("http://127.0.0.1:8010/sanchay/proposals?status=pending&workspace=default&depot=WD-B&page_size=5", {
+    const res = await request.get(`${API_BASE}/sanchay/proposals?status=pending&workspace=default&depot=WD-B&page_size=5`, {
       headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
     });
     const rows = (await res.json()).rows as { id: number }[];
@@ -212,11 +222,18 @@ test.describe("decision flows", () => {
 });
 
 test.describe("other feature flows", () => {
-  test("Item detail: a low-confidence forecast can be marked reviewed", async ({ page }) => {
-    await page.goto("/items");
-    const lowConfidenceRow = page.locator("tbody tr", { hasText: "Low" }).first();
-    if ((await lowConfidenceRow.count()) === 0) test.skip(true, "no low-confidence item-depot pair");
-    await lowConfidenceRow.locator("a").first().click();
+  test("Item detail: a low-confidence forecast can be marked reviewed", async ({ page, request }) => {
+    // A low-confidence pair might not be on page 1 of Items' default
+    // sort/filter (page_size 10 of 2,840) - looking one up directly
+    // makes this deterministic instead of skipping whenever it isn't.
+    const res = await request.get(`${API_BASE}/sanchay/items?workspace=default&page_size=2840`, { headers: { "X-Role": "admin" } });
+    const rows = (await res.json()).rows as { pl_number: string; depot_code: string; confidence_band: string }[];
+    const lowConfidence = rows.find((r) => r.confidence_band === "Low");
+    if (!lowConfidence) {
+      test.skip(true, "no low-confidence item-depot pair");
+      return;
+    }
+    await page.goto(`/items/${encodeURIComponent(lowConfidence.pl_number)}/${lowConfidence.depot_code}`);
     const markButton = page.getByRole("button", { name: "Mark as reviewed" });
     if ((await markButton.count()) === 0) test.skip(true, "this pair's forecast tab isn't Low confidence");
     await markButton.click();
