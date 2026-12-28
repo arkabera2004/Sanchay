@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from core.db import DB_PATH as CORE_DB_PATH
 from fastapi.testclient import TestClient
 from wayam_sanchay.store import DB_PATH
 
@@ -15,9 +16,13 @@ ADMIN = {"X-Role": "admin"}
 def fresh_db():
     if DB_PATH.exists():
         DB_PATH.unlink()
+    if CORE_DB_PATH.exists():
+        CORE_DB_PATH.unlink()
     yield
     if DB_PATH.exists():
         DB_PATH.unlink()
+    if CORE_DB_PATH.exists():
+        CORE_DB_PATH.unlink()
 
 
 def test_post_runs_requires_a_workspace(fresh_db):
@@ -68,3 +73,32 @@ def test_post_runs_nightly_kind_runs_the_shorter_workflow(fresh_db):
     )
     assert res.status_code == 200
     assert res.json()["status"] in ("done", "paused", "failed")
+
+
+def test_retry_reuses_the_same_run_id_and_params_instead_of_500ing(fresh_db):
+    """The retry lookup reads runs/node_runs, which live in core's own
+    db (core/db.py) - looking them up through wayam_sanchay.store's
+    get_connection (a different db file entirely) 500'd with "no such
+    table: runs" every time, so Retry never worked. Confirmed by
+    tracing the actual HTTP request/response, not assumed from
+    reading the code."""
+    missing_dir = "/tmp/sanchay-pytest-missing-data-dir"
+    failed = client.post(
+        "/sanchay/runs?kind=weekly",
+        json={"workspace": "default", "params": {"data_dir": missing_dir, "as_of": "2026-12-07"}},
+        headers=ADMIN,
+    )
+    assert failed.status_code == 200
+    assert failed.json()["status"] == "failed"
+    run_id = failed.json()["run_id"]
+
+    retried = client.post(
+        "/sanchay/runs?kind=weekly",
+        json={"workspace": "default", "params": {}, "run_id": run_id},
+        headers=ADMIN,
+    )
+    assert retried.status_code == 200
+    body = retried.json()
+    assert body["run_id"] == run_id
+    assert body["status"] == "failed"
+    assert body["step"] == "data_intake"

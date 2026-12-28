@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 
 from core.api import list_runs
 from core.audit import list_audit, write_audit
+from core.db import get_connection as get_core_connection
 from core.llm import call_llm
 from wayam_sanchay.analytics import run_analytics_rollup
 from wayam_sanchay.backtest import accuracy as backtest_accuracy
@@ -209,7 +210,12 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
     retry_run_id = None
     retry_start_from = None
     if body.run_id:
-        conn = get_connection()
+        # runs/node_runs live in core's own db (core/db.py), not this
+        # module's sanchay business db - using the wrong get_connection
+        # here 500'd every retry with "no such table: runs" (found by
+        # tracing the Retry button's actual request/response directly,
+        # not assumed from reading alone).
+        conn = get_core_connection()
         try:
             run_row = conn.execute("SELECT params_json FROM runs WHERE id = ?", (body.run_id,)).fetchone()
             failed_row = conn.execute(
