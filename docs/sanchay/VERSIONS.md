@@ -8,6 +8,7 @@ Never moved or force-pushed once created.
 | Tag | Date | Branch | What it contains | How to restore |
 |---|---|---|---|---|
 | `checkpoint/demo-d1` | 2026-12-28 | `sanchay/demo-ready` | D0 (disk freed 2.7GiB->32GiB) + D1 (`demo_reset.sh`/`demo_start.sh`/`demo_stop.sh`, both verified end to end) + X1/X2/X3 (accuracy floored at 0%, impact/accuracy consistency confirmed, policy.json drift fixed) + V1-V3 (commit-msg/pre-push hooks installed and enabled) | `git checkout checkpoint/demo-d1 && scripts/demo_reset.sh` |
+| `checkpoint/demo-d2` | 2026-12-28 | `sanchay/demo-ready` | D2 (`scripts/api_smoke.py` exercising all 36 routes, `docs/sanchay/demo/API-SMOKE.md` - 36/36 ok) + two real bugs found and fixed along the way: `/sanchay/items`' `sort` silently ignored an unknown column instead of 422ing, and `/analytics/consumption`'s p95 regressed past 300ms from building a Pydantic row for every one of ~1,300 movers just to slice to 20 | `git checkout checkpoint/demo-d2 && scripts/demo_reset.sh` |
 
 ## How to go back
 
