@@ -126,6 +126,56 @@ test.describe("analytics: accessibility", () => {
   }
 });
 
+test.describe("analytics: server-side sort", () => {
+  test("clicking Value on Top surplus items sorts largest-first and updates the URL", async ({ page }) => {
+    await page.goto("/analytics/inventory");
+    const section = page.locator("div.card", { hasText: "Top surplus items" });
+    await section.getByRole("button", { name: "Value" }).click();
+    await page.waitForURL(/sort=value&dir=desc/);
+
+    const values = await section.locator("tbody tr td:nth-child(4)").allTextContents();
+    expect(values.length).toBeGreaterThan(0);
+    const parsed = values.map((v) => parseFloat(v.replace(/[^0-9.]/g, "")));
+    const sorted = [...parsed].sort((a, b) => b - a);
+    expect(parsed).toEqual(sorted);
+
+    // clicking again flips to ascending
+    await section.getByRole("button", { name: "Value" }).click();
+    await page.waitForURL(/sort=value&dir=asc/);
+  });
+
+  test("the inventory page's two sortable tables use independent sort params", async ({ page }) => {
+    await page.goto("/analytics/inventory");
+    await page.locator("div.card", { hasText: "Top surplus items" }).getByRole("button", { name: "Value" }).click();
+    await page.waitForURL(/sort=value&dir=desc/);
+
+    await page.locator("div.card", { hasText: "Non-moving and slow-moving" }).getByRole("button", { name: "Value" }).click();
+    await page.waitForURL(/non_moving_sort=value&non_moving_dir=desc/);
+    const url = new URL(page.url());
+    expect(url.searchParams.get("sort")).toBe("value"); // top_surplus's sort untouched
+  });
+});
+
+test.describe("analytics: chart interactions", () => {
+  test("hovering a bar in Orders and dues shows its value in a tooltip", async ({ page }) => {
+    await page.goto("/analytics/orders");
+    const chart = page.getByRole("img", { name: "Overdue value by ageing bucket" });
+    const firstBar = chart.locator("rect").nth(1); // index 0 is the hover-capture strip
+    await firstBar.hover();
+    await expect(page.locator("div.card.pointer-events-none")).toBeVisible();
+  });
+
+  test("clicking a legend entry on Monthly issues by family toggles that line", async ({ page }) => {
+    await page.goto("/analytics/consumption");
+    const legendButtons = page.locator("button[aria-pressed]");
+    const first = legendButtons.first();
+    await expect(first).toHaveAttribute("aria-pressed", /true|false/);
+    const before = await first.getAttribute("aria-pressed");
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+  });
+});
+
 test.describe("analytics: keyboard navigation", () => {
   test("filter selects and Export CSV are reachable and operable by keyboard", async ({ page }) => {
     await page.goto("/analytics/inventory");

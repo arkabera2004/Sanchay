@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/ui/icons";
 import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { BarChart } from "@/components/ui/charts/BarChart";
+import { SortTh } from "@/components/ui/SortableTable";
 
 function hrefForPage(filters: AnalyticsFilters, page: number): string {
   const params = new URLSearchParams();
@@ -13,6 +14,8 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.sort) params.set("sort", filters.sort);
+  if (filters.dir) params.set("dir", filters.dir);
   params.set("page", String(page));
   return `/analytics/orders?${params.toString()}`;
 }
@@ -93,14 +96,14 @@ export function OrdersAndDues({ data, filters, page }: { data: OrdersOut; filter
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">PO</th>
-                    <th className="py-2 px-2 font-semibold">Item</th>
-                    <th className="py-2 px-2 font-semibold">Depot</th>
-                    <th className="py-2 px-2 font-semibold">Vendor</th>
-                    <th className="py-2 px-2 font-semibold">Due</th>
-                    <th className="py-2 px-2 font-semibold text-right">Days late</th>
-                    <th className="py-2 px-2 font-semibold text-right">Cover left</th>
-                    <th className="py-2 px-2 font-semibold text-right">Gap days</th>
+                    <SortTh label="PO" sortKey="po_no" />
+                    <SortTh label="Item" sortKey="description" />
+                    <SortTh label="Depot" sortKey="depot_code" />
+                    <SortTh label="Vendor" sortKey="vendor_name" />
+                    <SortTh label="Due" sortKey="due_on" />
+                    <SortTh label="Days late" align="right" sortKey="days_late" />
+                    <SortTh label="Cover left" align="right" sortKey="days_of_cover" />
+                    <SortTh label="Gap days" align="right" sortKey="gap_days" />
                     <th className="py-2 px-2 font-semibold"></th>
                   </tr>
                 </thead>

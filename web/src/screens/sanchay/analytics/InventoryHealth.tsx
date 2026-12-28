@@ -8,6 +8,7 @@ import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { LineChart } from "@/components/ui/charts/LineChart";
 import { StackedBar } from "@/components/ui/charts/StackedBar";
 import { Donut } from "@/components/ui/charts/Donut";
+import { SortTh } from "@/components/ui/SortableTable";
 
 const CRITICALITY_COLORS: Record<string, string> = {
   safety: "var(--color-fail)",
@@ -16,12 +17,18 @@ const CRITICALITY_COLORS: Record<string, string> = {
   desirable: "var(--color-amber)",
 };
 
-function hrefForPage(filters: AnalyticsFilters, page: number): string {
+type InventoryFilters = AnalyticsFilters & { non_moving_sort?: string; non_moving_dir?: string };
+
+function hrefForPage(filters: InventoryFilters, page: number): string {
   const params = new URLSearchParams();
   if (filters.depot) params.set("depot", filters.depot);
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.sort) params.set("sort", filters.sort);
+  if (filters.dir) params.set("dir", filters.dir);
+  if (filters.non_moving_sort) params.set("non_moving_sort", filters.non_moving_sort);
+  if (filters.non_moving_dir) params.set("non_moving_dir", filters.non_moving_dir);
   params.set("page", String(page));
   return `/analytics/inventory?${params.toString()}`;
 }
@@ -40,7 +47,7 @@ function EmptyState() {
   );
 }
 
-export function InventoryHealth({ data, filters, page }: { data: InventoryOut; filters: AnalyticsFilters; page: number }) {
+export function InventoryHealth({ data, filters, page }: { data: InventoryOut; filters: InventoryFilters; page: number }) {
   const noData = data.stock_value === 0 && data.top_surplus.total === 0 && data.non_moving.total === 0;
 
   return (
@@ -117,11 +124,11 @@ export function InventoryHealth({ data, filters, page }: { data: InventoryOut; f
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Item</th>
-                    <th className="py-2 px-2 font-semibold">Depot</th>
-                    <th className="py-2 px-2 font-semibold text-right">Surplus qty</th>
-                    <th className="py-2 px-2 font-semibold text-right">Value</th>
-                    <th className="py-2 px-2 font-semibold">Needy depot</th>
+                    <SortTh label="Item" sortKey="description" />
+                    <SortTh label="Depot" sortKey="depot_code" />
+                    <SortTh label="Surplus qty" align="right" sortKey="surplus_qty" />
+                    <SortTh label="Value" align="right" sortKey="value" />
+                    <SortTh label="Needy depot" sortKey="needy_depot" />
                     <th className="py-2 px-2 font-semibold"></th>
                   </tr>
                 </thead>
@@ -152,7 +159,7 @@ export function InventoryHealth({ data, filters, page }: { data: InventoryOut; f
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="ts-section font-semibold">Non-moving and slow-moving</h2>
-              <ExportCsvButton page="inventory" table="non_moving" filters={filters} />
+              <ExportCsvButton page="inventory" table="non_moving" filters={filters} sortParamPrefix="non_moving" />
             </div>
             {data.non_moving.rows.length === 0 ? (
               <p className="ts-small text-muted">No non-moving or slow-moving items match these filters.</p>
@@ -160,11 +167,11 @@ export function InventoryHealth({ data, filters, page }: { data: InventoryOut; f
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Item</th>
-                    <th className="py-2 px-2 font-semibold">Depot</th>
-                    <th className="py-2 px-2 font-semibold text-right">Months since issue</th>
-                    <th className="py-2 px-2 font-semibold text-right">Value</th>
-                    <th className="py-2 px-2 font-semibold">Suggested action</th>
+                    <SortTh label="Item" sortKey="description" paramPrefix="non_moving" />
+                    <SortTh label="Depot" sortKey="depot_code" paramPrefix="non_moving" />
+                    <SortTh label="Months since issue" align="right" sortKey="months_since_last_issue" paramPrefix="non_moving" />
+                    <SortTh label="Value" align="right" sortKey="value" paramPrefix="non_moving" />
+                    <SortTh label="Suggested action" sortKey="action" paramPrefix="non_moving" />
                   </tr>
                 </thead>
                 <tbody>

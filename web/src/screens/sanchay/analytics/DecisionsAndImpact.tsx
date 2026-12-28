@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/ui/icons";
 import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { StackedBar } from "@/components/ui/charts/StackedBar";
+import { SortTh } from "@/components/ui/SortableTable";
 
 const STATUS_COLORS: Record<string, string> = {
   approved: "var(--color-pass)",
@@ -19,6 +20,8 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.sort) params.set("sort", filters.sort);
+  if (filters.dir) params.set("dir", filters.dir);
   params.set("page", String(page));
   return `/analytics/impact?${params.toString()}`;
 }
@@ -138,11 +141,11 @@ export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; f
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Depot</th>
-                    <th className="py-2 px-2 font-semibold text-right">Proposals</th>
-                    <th className="py-2 px-2 font-semibold text-right">Approval %</th>
-                    <th className="py-2 px-2 font-semibold text-right">Median time</th>
-                    <th className="py-2 px-2 font-semibold text-right">Value approved</th>
+                    <SortTh label="Depot" sortKey="depot_code" />
+                    <SortTh label="Proposals" align="right" sortKey="proposals" />
+                    <SortTh label="Approval %" align="right" sortKey="approval_pct" />
+                    <SortTh label="Median time" align="right" sortKey="median_decide_hours" />
+                    <SortTh label="Value approved" align="right" sortKey="value_approved" />
                   </tr>
                 </thead>
                 <tbody>
