@@ -1258,3 +1258,131 @@
 | State S09 | a: Decisions and impact | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/analytics/impact) | true |
 | State S09 | a: Data sources | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/sources) | true |
 | State S09 | a: Audit log | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/audit) | true |
+| State S09 | select: Viewing as | visible state changed | true |
+| State S09 | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| State S09 | a: Ask Bodham | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/items) | true |
+| State S09 | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| State S09 | a: 0 DAYS Composition brake block PL 3010 9580 Safety item Revi | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/29) | true |
+| State S09 | button: Review proposal | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/29) | true |
+| State S09 | a: 0 DAYS Roller bearing, cartridge type PL 3011 8616 Safety it | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/54) | true |
+| State S09 | button: Review | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/54) | true |
+| State S09 | a: 0 DAYS Bearing adapter PL 3011 8658 Safety item Review | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/56) | true |
+| State S09 | button: Review | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/56) | true |
+| State S09 | a: 0 DAYS Suspension spring PL 3012 1292 Safety item Review | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/66) | true |
+| State S09 | button: Review | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/66) | true |
+| State S09 | a: 0 DAYS Rubber buffer pad PL 3013 4210 Safety item Review | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/98) | true |
+| State S09 | button: Review | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/proposals/98) | true |
+| State S09 | a: Open the exception queue | URL changed (http://localhost:3020/?state=s09 -> http://localhost:3020/exceptions) | true |
+| State S10 | a: Home | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/) | true |
+| State S10 | a: Exceptions 345 | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/exceptions) | true |
+| State S10 | a: Weekly run Mon | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/run) | true |
+| State S10 | a: Items 2,840 | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/items) | true |
+| State S10 | a: Depots 12 | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/depots) | true |
+| State S10 | a: Proposals 344 | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals) | true |
+| State S10 | a: Forecast accuracy | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/accuracy) | true |
+| State S10 | a: Stock policy | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/policy) | true |
+| State S10 | a: Inventory health | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/analytics/inventory) | true |
+| State S10 | a: ABC-VED analysis | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/analytics/abc-ved) | true |
+| State S10 | a: Consumption trends | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/analytics/consumption) | true |
+| State S10 | a: Vendor performance | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/analytics/vendors) | true |
+| State S10 | a: Orders and dues | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/analytics/orders) | true |
+| State S10 | a: Decisions and impact | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/analytics/impact) | true |
+| State S10 | a: Data sources | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/sources) | true |
+| State S10 | a: Audit log | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/audit) | true |
+| State S10 | select: Viewing as | visible state changed | true |
+| State S10 | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| State S10 | a: Ask Bodham | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/items) | true |
+| State S10 | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| State S10 | a: 0 DAYS Composition brake block PL 3010 9580 Safety item Revi | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/29) | true |
+| State S10 | button: Review proposal | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/29) | true |
+| State S10 | a: 0 DAYS Roller bearing, cartridge type PL 3011 8616 Safety it | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/54) | true |
+| State S10 | button: Review | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/54) | true |
+| State S10 | a: 0 DAYS Bearing adapter PL 3011 8658 Safety item Review | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/56) | true |
+| State S10 | button: Review | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/56) | true |
+| State S10 | a: 0 DAYS Suspension spring PL 3012 1292 Safety item Review | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/66) | true |
+| State S10 | button: Review | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/66) | true |
+| State S10 | a: 0 DAYS Rubber buffer pad PL 3013 4210 Safety item Review | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/98) | true |
+| State S10 | button: Review | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/proposals/98) | true |
+| State S10 | a: Open the exception queue | URL changed (http://localhost:3020/?state=s10 -> http://localhost:3020/exceptions) | true |
+| State S11 | a: Home | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/) | true |
+| State S11 | a: Exceptions 345 | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/exceptions) | true |
+| State S11 | a: Weekly run Mon | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/run) | true |
+| State S11 | a: Items 2,840 | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/items) | true |
+| State S11 | a: Depots 12 | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/depots) | true |
+| State S11 | a: Proposals 344 | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals) | true |
+| State S11 | a: Forecast accuracy | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/accuracy) | true |
+| State S11 | a: Stock policy | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/policy) | true |
+| State S11 | a: Inventory health | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/analytics/inventory) | true |
+| State S11 | a: ABC-VED analysis | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/analytics/abc-ved) | true |
+| State S11 | a: Consumption trends | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/analytics/consumption) | true |
+| State S11 | a: Vendor performance | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/analytics/vendors) | true |
+| State S11 | a: Orders and dues | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/analytics/orders) | true |
+| State S11 | a: Decisions and impact | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/analytics/impact) | true |
+| State S11 | a: Data sources | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/sources) | true |
+| State S11 | a: Audit log | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/audit) | true |
+| State S11 | select: Viewing as | visible state changed | true |
+| State S11 | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| State S11 | a: Ask Bodham | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/items) | true |
+| State S11 | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| State S11 | a: 0 DAYS Composition brake block PL 3010 9580 Safety item Revi | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/29) | true |
+| State S11 | button: Review proposal | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/29) | true |
+| State S11 | a: 0 DAYS Roller bearing, cartridge type PL 3011 8616 Safety it | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/54) | true |
+| State S11 | button: Review | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/54) | true |
+| State S11 | a: 0 DAYS Bearing adapter PL 3011 8658 Safety item Review | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/56) | true |
+| State S11 | button: Review | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/56) | true |
+| State S11 | a: 0 DAYS Suspension spring PL 3012 1292 Safety item Review | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/66) | true |
+| State S11 | button: Review | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/66) | true |
+| State S11 | a: 0 DAYS Rubber buffer pad PL 3013 4210 Safety item Review | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/98) | true |
+| State S11 | button: Review | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/proposals/98) | true |
+| State S11 | a: Open the exception queue | URL changed (http://localhost:3020/?state=s11 -> http://localhost:3020/exceptions) | true |
+| State S12 | a: Home | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/) | true |
+| State S12 | a: Exceptions 345 | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/exceptions) | true |
+| State S12 | a: Weekly run Mon | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/run) | true |
+| State S12 | a: Items 2,840 | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/items) | true |
+| State S12 | a: Depots 12 | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/depots) | true |
+| State S12 | a: Proposals 344 | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals) | true |
+| State S12 | a: Forecast accuracy | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/accuracy) | true |
+| State S12 | a: Stock policy | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/policy) | true |
+| State S12 | a: Inventory health | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/analytics/inventory) | true |
+| State S12 | a: ABC-VED analysis | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/analytics/abc-ved) | true |
+| State S12 | a: Consumption trends | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/analytics/consumption) | true |
+| State S12 | a: Vendor performance | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/analytics/vendors) | true |
+| State S12 | a: Orders and dues | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/analytics/orders) | true |
+| State S12 | a: Decisions and impact | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/analytics/impact) | true |
+| State S12 | a: Data sources | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/sources) | true |
+| State S12 | a: Audit log | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/audit) | true |
+| State S12 | select: Viewing as | visible state changed | true |
+| State S12 | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| State S12 | a: Ask Bodham | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/items) | true |
+| State S12 | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| State S12 | a: 0 DAYS Composition brake block PL 3010 9580 Safety item Revi | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/29) | true |
+| State S12 | button: Review proposal | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/29) | true |
+| State S12 | a: 0 DAYS Roller bearing, cartridge type PL 3011 8616 Safety it | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/54) | true |
+| State S12 | button: Review | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/54) | true |
+| State S12 | a: 0 DAYS Bearing adapter PL 3011 8658 Safety item Review | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/56) | true |
+| State S12 | button: Review | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/56) | true |
+| State S12 | a: 0 DAYS Suspension spring PL 3012 1292 Safety item Review | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/66) | true |
+| State S12 | button: Review | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/66) | true |
+| State S12 | a: 0 DAYS Rubber buffer pad PL 3013 4210 Safety item Review | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/98) | true |
+| State S12 | button: Review | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/proposals/98) | true |
+| State S12 | a: Open the exception queue | URL changed (http://localhost:3020/?state=s12 -> http://localhost:3020/exceptions) | true |
+| State S13 | a: Home | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/) | true |
+| State S13 | a: Exceptions 345 | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/exceptions) | true |
+| State S13 | a: Weekly run Mon | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/run) | true |
+| State S13 | a: Items 2,840 | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/items) | true |
+| State S13 | a: Depots 12 | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/depots) | true |
+| State S13 | a: Proposals 344 | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/proposals) | true |
+| State S13 | a: Forecast accuracy | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/accuracy) | true |
+| State S13 | a: Stock policy | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/policy) | true |
+| State S13 | a: Inventory health | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/analytics/inventory) | true |
+| State S13 | a: ABC-VED analysis | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/analytics/abc-ved) | true |
+| State S13 | a: Consumption trends | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/analytics/consumption) | true |
+| State S13 | a: Vendor performance | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/analytics/vendors) | true |
+| State S13 | a: Orders and dues | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/analytics/orders) | true |
+| State S13 | a: Decisions and impact | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/analytics/impact) | true |
+| State S13 | a: Data sources | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/sources) | true |
+| State S13 | a: Audit log | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/audit) | true |
+| State S13 | select: Viewing as | visible state changed | true |
+| State S13 | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| State S13 | a: Ask Bodham | URL changed (http://localhost:3020/?state=s13 -> http://localhost:3020/items) | true |
+| State S13 | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
