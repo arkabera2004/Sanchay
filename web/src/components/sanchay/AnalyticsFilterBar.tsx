@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Select } from "@/components/ui/Select";
 import { depotName } from "@/lib/format";
@@ -16,13 +17,25 @@ const PERIODS = [
   { value: "36", label: "Last 36 months" },
 ];
 
-/** Shared Depot/Family/Criticality/Period filter bar for every
+const CHIP_LABELS: Record<string, (v: string) => string> = {
+  depot: (v) => `Depot: ${depotName(v)}`,
+  family: (v) => `Family: ${v}`,
+  criticality: (v) => `Criticality: ${v.charAt(0).toUpperCase() + v.slice(1)}`,
+  months: (v) => `Period: last ${v} months`,
+  q: (v) => `Search: "${v}"`,
+};
+const CHIP_KEYS = ["q", "depot", "family", "criticality", "months"];
+
+/** Shared Depot/Family/Criticality/Period/Search filter bar for every
  * analytics page - kept in the URL so a filtered view is a plain
- * shareable link, same pattern as ItemsFilterBar. */
+ * shareable link. Sticks to the top of the content while scrolling
+ * (U2) so filters stay reachable on a long page. */
 export function AnalyticsFilterBar() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [q, setQ] = useState(searchParams.get("q") ?? "");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function updateParam(key: string, value: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -32,42 +45,87 @@ export function AnalyticsFilterBar() {
     router.push(`${pathname}?${params.toString()}`);
   }
 
-  const hasFilters = searchParams.get("depot") || searchParams.get("family") || searchParams.get("criticality") || searchParams.get("months");
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      if (q !== (searchParams.get("q") ?? "")) updateParam("q", q);
+    }, 250);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  const activeChips = CHIP_KEYS.map((key) => {
+    const value = searchParams.get(key);
+    return value ? { key, value, label: CHIP_LABELS[key](value) } : null;
+  }).filter((c): c is { key: string; value: string; label: string } => c !== null);
+
+  function removeChip(key: string) {
+    if (key === "q") setQ("");
+    updateParam(key, "");
+  }
+
+  function clearAll() {
+    setQ("");
+    router.push(pathname);
+  }
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <Select
-        placeholder="Depot: All"
-        ariaLabel="Filter by depot"
-        value={searchParams.get("depot") ?? ""}
-        onChange={(v) => updateParam("depot", v)}
-        options={DEPOTS.map((d) => ({ value: d, label: depotName(d) }))}
-      />
-      <Select
-        placeholder="Family: All"
-        ariaLabel="Filter by item family"
-        value={searchParams.get("family") ?? ""}
-        onChange={(v) => updateParam("family", v)}
-        options={FAMILIES.map((f) => ({ value: f, label: f }))}
-      />
-      <Select
-        placeholder="Criticality: All"
-        ariaLabel="Filter by criticality"
-        value={searchParams.get("criticality") ?? ""}
-        onChange={(v) => updateParam("criticality", v)}
-        options={CRITICALITIES.map((c) => ({ value: c, label: c.charAt(0).toUpperCase() + c.slice(1) }))}
-      />
-      <Select
-        placeholder="Last 12 months"
-        ariaLabel="Filter by period"
-        value={searchParams.get("months") ?? ""}
-        onChange={(v) => updateParam("months", v)}
-        options={PERIODS}
-      />
-      {hasFilters ? (
-        <button className="btn-secondary" onClick={() => router.push(pathname)}>
-          Clear filters
-        </button>
+    <div className="sticky top-0 z-10 bg-surface -mx-8 px-8 pt-1 pb-2 flex flex-col gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        <input
+          placeholder="PL number or item name"
+          aria-label="Search by PL number or item name"
+          className="h-9 px-3 rounded-md border border-line ts-body w-56"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Select
+          placeholder="Depot: All"
+          ariaLabel="Filter by depot"
+          value={searchParams.get("depot") ?? ""}
+          onChange={(v) => updateParam("depot", v)}
+          options={DEPOTS.map((d) => ({ value: d, label: depotName(d) }))}
+        />
+        <Select
+          placeholder="Family: All"
+          ariaLabel="Filter by item family"
+          value={searchParams.get("family") ?? ""}
+          onChange={(v) => updateParam("family", v)}
+          options={FAMILIES.map((f) => ({ value: f, label: f }))}
+        />
+        <Select
+          placeholder="Criticality: All"
+          ariaLabel="Filter by criticality"
+          value={searchParams.get("criticality") ?? ""}
+          onChange={(v) => updateParam("criticality", v)}
+          options={CRITICALITIES.map((c) => ({ value: c, label: c.charAt(0).toUpperCase() + c.slice(1) }))}
+        />
+        <Select
+          placeholder="Last 12 months"
+          ariaLabel="Filter by period"
+          value={searchParams.get("months") ?? ""}
+          onChange={(v) => updateParam("months", v)}
+          options={PERIODS}
+        />
+      </div>
+      {activeChips.length > 0 ? (
+        <div className="flex items-center gap-2 flex-wrap">
+          {activeChips.map((chip) => (
+            <button
+              key={chip.key}
+              onClick={() => removeChip(chip.key)}
+              className="flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-action-bg text-action ts-small font-medium hover:opacity-80"
+            >
+              {chip.label}
+              <span aria-hidden="true">✕</span>
+            </button>
+          ))}
+          <button className="ts-small text-muted hover:text-ink underline" onClick={clearAll}>
+            Clear all
+          </button>
+        </div>
       ) : null}
     </div>
   );
