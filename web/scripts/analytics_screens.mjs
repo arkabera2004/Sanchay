@@ -20,16 +20,20 @@ async function main() {
   // AppShell's content lives in a <main overflow-y-auto> sized to the
   // viewport, not the document body - a plain fullPage screenshot only
   // captures what's painted within that inner scroll container, so a
-  // page taller than one screen gets silently clipped. A tall viewport
-  // means <main> never needs to scroll internally, so a plain
-  // (non-fullPage) screenshot shows everything.
-  const page = await browser.newPage({ viewport: { width: 1440, height: 4000 } });
+  // page taller than one screen gets silently clipped. Resizing the
+  // whole viewport to dodge this instead stretches <main> itself (via
+  // flex-1) to the new, oversized height regardless of content, which
+  // pushes the sidebar's bottom-pinned footer and the topbar far down
+  // the page and makes them reappear in the screenshot. Screenshotting
+  // the <main> element directly sidesteps both problems - Playwright
+  // captures its full content regardless of the surrounding layout.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   for (const p of PAGES) {
     await page.goto(`${WEB_BASE}${p.path}`, { waitUntil: "load", timeout: 20_000 });
     await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(500);
     const out = path.join(REPO_ROOT, "docs", "sanchay", "analytics", "v2", OUT_DIR, `${p.name}.png`);
-    await page.screenshot({ path: out });
+    await page.locator("main").screenshot({ path: out });
     console.log(`captured ${p.name} -> ${out}`);
   }
   await browser.close();

@@ -88,3 +88,65 @@ export function IssuesPerMonth({
         />
       </div>
       <div role="img" aria-label="Issues per month" className="relative">
+        <svg
+          width="100%"
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          aria-hidden="true"
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const relX = ((e.clientX - rect.left) / rect.width) * WIDTH;
+            const idx = Math.round(((relX - PAD_LEFT) / (WIDTH - PAD_LEFT - PAD)) * (months.length - 1));
+            setHoverIndex(Math.min(Math.max(idx, 0), months.length - 1));
+          }}
+          onMouseLeave={() => setHoverIndex(null)}
+        >
+          {yTicks.map((v) => (
+            <g key={v}>
+              <text x={PAD_LEFT - 8} y={yFor(v) + 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">
+                {formatY(v)}
+              </text>
+              <line x1={PAD_LEFT} x2={WIDTH - PAD} y1={yFor(v)} y2={yFor(v)} stroke="var(--color-line)" strokeDasharray={v === min ? undefined : "2,3"} />
+            </g>
+          ))}
+          {comparePoints ? (
+            <polyline points={comparePoints.map((v, i) => `${xFor(i)},${yFor(v)}`).join(" ")} fill="none" stroke="var(--color-violet)" strokeWidth={2} strokeDasharray="5,4" />
+          ) : null}
+          <polyline points={mainPoints.map((v, i) => `${xFor(i)},${yFor(v)}`).join(" ")} fill="none" stroke="var(--color-action)" strokeWidth={2.5} />
+          <circle cx={xFor(lastIdx)} cy={yFor(mainPoints[lastIdx])} r={4} fill="var(--color-action)" />
+          <text x={xFor(lastIdx) - 6} y={yFor(mainPoints[lastIdx]) - 10} textAnchor="end" fontSize={11} fontWeight={600} fill="var(--color-ink)">
+            {formatY(mainPoints[lastIdx])}
+          </text>
+          {xTickIndices.map((i) => (
+            <text key={i} x={xFor(i)} y={HEIGHT - 4} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
+              {months[i]}
+            </text>
+          ))}
+          {hoverIndex !== null ? <line x1={xFor(hoverIndex)} x2={xFor(hoverIndex)} y1={0} y2={HEIGHT - PAD} stroke="var(--color-line-strong)" /> : null}
+        </svg>
+        {hoverIndex !== null ? (
+          <div
+            className="absolute top-0 card px-2 py-1.5 ts-small pointer-events-none"
+            style={{ left: `${(xFor(hoverIndex) / WIDTH) * 100}%`, transform: "translateX(-50%)" }}
+          >
+            <div className="font-semibold text-ink">{months[hoverIndex]}</div>
+            <div className="flex items-center gap-1.5 text-muted">
+              <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: "var(--color-action)" }} />
+              {mainLabel}: {formatY(mainPoints[hoverIndex])}
+            </div>
+            {comparePoints ? (
+              <div className="flex items-center gap-1.5 text-muted">
+                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: "var(--color-violet)" }} />
+                {compareWith === ALL ? "All families" : compareWith}: {formatY(comparePoints[hoverIndex])}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      <ChartDataTable
+        caption="Issues per month"
+        columns={["Month", mainLabel, ...(comparePoints ? [compareWith === ALL ? "All families" : compareWith] : [])]}
+        rows={months.map((m, i) => [m, formatY(mainPoints[i]), ...(comparePoints ? [formatY(comparePoints[i])] : [])])}
+      />
+    </div>
+  );
+}
