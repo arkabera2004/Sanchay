@@ -462,6 +462,7 @@ export type ConsumptionOut = {
   by_family_month: { family: string; month: string; qty: number }[];
   seasonality: { family: string; calendar_month: number; index: number }[];
   issues_per_100_wagons: { depot_code: string; value: number }[];
+  families_summary: { family: string; issues_12mo: number; share_pct: number; change_pct: number; peak_month: string | null; sparkline: number[] }[];
   movers: {
     total: number;
     page: number;
