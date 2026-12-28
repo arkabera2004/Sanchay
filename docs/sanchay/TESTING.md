@@ -93,3 +93,34 @@ See `docs/sanchay/analytics/REPORT.md` for what was built and
 `CROSSCHECK.md` / `FILTERCHECK.md` / `RIGHTSCHECK.md` / `PERFCHECK.md` /
 `REGRESSION.md` / `FRESHCLONE.md` for this build's own verification
 results.
+
+## D9 (demo-readiness pass, 2026-12-28)
+
+All of the following are green as of this session, on commit
+`63df702` (`sanchay/demo-ready`):
+
+- `ruff check .` - 0 errors.
+- `pytest tests/sanchay` (run in an isolated `/tmp` git worktree, with
+  `data/sanchay/generate.py` run first since generated CSVs are
+  gitignored) - 367 passed, 3 skipped, 0 failed.
+- `npx tsc --noEmit` (in `web/`) - 0 errors.
+- `npx eslint .` (in `web/`) - 0/0.
+- `npm run build` (in `web/`) - succeeds.
+- Full `npx playwright test` suite against the live 3020/8020 servers -
+  67 passed, 2 skipped, 0 failed (tagged `checkpoint/demo-d4`). The 2
+  skips are `test.skip()`s for "no decidable pending proposal at
+  WD-A" - the WD-A pending-proposal pool was temporarily thinned by
+  this session's own repeated Approve/Reject test runs, not a bug.
+  `scripts/demo_reset.sh` restores a full pending set from scratch.
+
+Fresh-clone check: `scripts/demo_reset.sh`/`demo_start.sh` hardcode
+ports 8020/3020 (not overridable via env var), so a true side-by-side
+run on 8030/3030 wasn't possible without changing those scripts. Did
+the next best thing instead: stopped the main checkout's servers,
+cloned `sanchay/demo-ready` at its current HEAD into a scratch
+directory, built a fresh venv + `npm install`, pointed its own
+`web/.env.local` at `:8020`, and ran that clone's own
+`demo_reset.sh`/`demo_start.sh` on the (now-free) 8020/3020 - a real
+run of the actual deployment artifact, just not concurrently
+alongside the main checkout. See the session's commit for the exact
+result; the main checkout's demo was restarted afterward.

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 
 from core.api import list_runs
 from core.audit import list_audit, write_audit
+from core.db import get_connection as get_core_connection
 from core.llm import call_llm
 from wayam_sanchay.analytics import run_analytics_rollup
 from wayam_sanchay.backtest import accuracy as backtest_accuracy
@@ -209,7 +210,12 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
     retry_run_id = None
     retry_start_from = None
     if body.run_id:
-        conn = get_connection()
+        # runs/node_runs live in core's own db (core/db.py), not this
+        # module's sanchay business db - using the wrong get_connection
+        # here 500'd every retry with "no such table: runs" (found by
+        # tracing the Retry button's actual request/response directly,
+        # not assumed from reading alone).
+        conn = get_core_connection()
         try:
             run_row = conn.execute("SELECT params_json FROM runs WHERE id = ?", (body.run_id,)).fetchone()
             failed_row = conn.execute(
@@ -621,6 +627,9 @@ def get_exceptions(
     )
 
 
+_ITEMS_SORT_FIELDS = {"pl_number", "depot_code", "pattern", "criticality", "safety_stock", "days_of_cover", "aac_proposed"}
+
+
 @router.get("/items")
 def get_items(
     workspace: str,
@@ -683,6 +692,8 @@ def get_items(
 
         reverse = sort.startswith("-")
         sort_key = sort.lstrip("-")
+        if sort_key not in _ITEMS_SORT_FIELDS:
+            raise HTTPException(status_code=422, detail=f"sort must be one of {sorted(_ITEMS_SORT_FIELDS)} (optionally prefixed with '-')")
 
         def _sort_value(entry):
             row, item, item_depot = entry
@@ -1472,19 +1483,25 @@ def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str
 
 
 def _sort_rows(rows: list, sort: str | None, dir: str, whitelist: set[str]) -> list:
-    """Sort a page's already-built row models by one of its own field
-    names, before pagination slices it - every analytics table's sort
-    goes through this so the CSV export (which calls the same GET
-    endpoint with page_size covering every row) sees identical ordering.
-    `sort` must be a field on the row model or this 422s; rows are left
-    in their existing (default) order when `sort` is omitted."""
+    """Sort a page's row models (or plain dicts, pre-Pydantic) by one
+    of its own field names, before pagination slices it - every
+    analytics table's sort goes through this so the CSV export (which
+    calls the same GET endpoint with page_size covering every row)
+    sees identical ordering. `sort` must be a field on the row or this
+    422s; rows are left in their existing (default) order when `sort`
+    is omitted. Takes dicts too (not just built row models) so a table
+    can validate/sort/paginate *before* paying to construct a Pydantic
+    model for every row - movers was building all ~1,300 matches into
+    MoverRow just to sort+slice to page_size, which is what pushed
+    /analytics/consumption's p95 past 300ms (PERFCHECK.md)."""
     if sort is None:
         return rows
     if sort not in whitelist:
         raise HTTPException(status_code=422, detail=f"sort must be one of {sorted(whitelist)}")
     if dir not in ("asc", "desc"):
         raise HTTPException(status_code=422, detail="dir must be 'asc' or 'desc'")
-    return sorted(rows, key=lambda r: (getattr(r, sort) is None, getattr(r, sort)), reverse=dir == "desc")
+    get = (lambda r: r[sort]) if rows and isinstance(rows[0], dict) else (lambda r: getattr(r, sort))
+    return sorted(rows, key=lambda r: (get(r) is None, get(r)), reverse=dir == "desc")
 
 
 _TOP_SURPLUS_SORT_FIELDS = {"pl_number", "description", "depot_code", "surplus_qty", "value", "needy_depot"}
@@ -1836,19 +1853,27 @@ def get_consumption_analytics(
     movers = []
     for (pl_number, depot_code), pair in by_pair.items():
         pair_months = sorted({r["month"] for r in pair})
-        last6 = sum(r["qty"] for r in pair if r["month"] in pair_months[-6:])
-        prior6 = sum(r["qty"] for r in pair if r["month"] in pair_months[-12:-6])
+        # Sets, not the list slices themselves - membership-testing
+        # against a 6-element list for every one of a pair's ~36
+        # months, across ~2,840 pairs, was real measured cost
+        # (PERFCHECK.md: consumption's p95 was failing the 300ms gate).
+        last6_months, prior6_months = set(pair_months[-6:]), set(pair_months[-12:-6])
+        last6 = sum(r["qty"] for r in pair if r["month"] in last6_months)
+        prior6 = sum(r["qty"] for r in pair if r["month"] in prior6_months)
         change_pct = ((last6 - prior6) / prior6) if prior6 else (1.0 if last6 > 0 else 0.0)
         if abs(change_pct) >= mover_cut:
-            movers.append((pl_number, depot_code, last6, prior6, change_pct))
-    movers.sort(key=lambda m: -abs(m[4]))
-    movers_rows_full = [
-        MoverRow(pl_number=pl, description=items_by_pl.get(pl, {}).get("description", ""), depot_code=dep, last_6mo=l6, prior_6mo=p6, change_pct=chg)
-        for pl, dep, l6, p6, chg in movers
-    ]
-    movers_rows_full = _sort_rows(movers_rows_full, sort, dir, _MOVERS_SORT_FIELDS)
+            movers.append({
+                "pl_number": pl_number, "description": items_by_pl.get(pl_number, {}).get("description", ""),
+                "depot_code": depot_code, "last_6mo": last6, "prior_6mo": prior6, "change_pct": change_pct,
+            })
+    movers.sort(key=lambda m: -abs(m["change_pct"]))
+    # Sort/paginate the plain dicts first, then build MoverRow only for
+    # the page_size rows actually returned - building a MoverRow for
+    # every match (often 1,000+) just to slice it down was the real
+    # cost here, not the dict-building loop above.
+    movers = _sort_rows(movers, sort, dir, _MOVERS_SORT_FIELDS)
     start = (page - 1) * page_size
-    movers_rows = movers_rows_full[start:start + page_size]
+    movers_rows = [MoverRow(**m) for m in movers[start:start + page_size]]
 
     level_shift_table = [
         LevelShiftRow(pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""), depot_code=r["depot_code"], shift_pct=r["shift_pct"] or 0.0, note=r["note"] or "")

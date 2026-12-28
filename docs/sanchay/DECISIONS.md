@@ -642,3 +642,70 @@ the current token values" that were actually the previous build.
 Rule going forward: always `npm run build` in `web/` immediately
 before `npx playwright test` whenever `src/` changed since the last
 build.
+
+## Demo-readiness run: two commits predate the V1 commit-msg hook
+
+Commits `27e49db` ("Add demo_reset.sh, demo_start.sh, demo_stop.sh and
+a README Demo section" - 306 lines, the whole What/Why/Verified/Task
+body crammed into a single commit-title line, no `<type>(<scope>):`
+prefix) and `60c890d` ("Fix demo_reset.sh's analytics-emptiness check
+and move scratch logs into var/" - two distinct fixes bundled into one
+commit) were both made and pushed to `sanchay/demo-ready` *before* the
+V1 version-control rules (commit-msg/pre-push hooks, the
+What/Why/Verified/Task format, the 150-line/one-concern limits) were
+given. They are left as-is, not rewritten or amended, per the explicit
+instruction not to rewrite already-pushed history. Every commit from
+the point the hooks were installed (`1c7c015` onward) follows the new
+format and would be rejected by `.githooks/commit-msg` if it didn't.
+
+## Home's figures don't re-scope on role switch - only Analytics does
+
+D4's checklist read "Role switch (Stores⇄Controlling changes figures
+on Home and analytics)." `GET /sanchay/home` (api.py) takes no
+identity/depot parameter at all - every figure it returns (items at
+risk, decisions needed, exceptions by depot, etc.) is global,
+regardless of which officer is viewing. Only the Analytics pages
+(`/analytics/*`) actually scope their figures to the viewer's depot.
+Confirmed by reading `get_home()` and `Home.tsx` (neither touches
+`viewerRole`/`X-Depot`), not assumed. Not changed here - re-scoping
+Home per officer is a product decision about which of its figures
+(if any) should narrow to one depot, not a bug fix, and is out of
+scope for this pass. Logged instead of writing a test for behavior
+that doesn't exist; the Analytics role-scoping tests already in
+`web/e2e/role-switch.spec.ts` cover the part of D4's wording that is
+actually implemented.
+
+## D3 button audit: two FAILs that are audit-methodology artifacts, not app bugs
+
+`docs/sanchay/demo/BUTTON-AUDIT.md`'s full clean run found exactly two
+failing rows, both investigated and confirmed not to be dead controls:
+
+1. **Proposal PR-0341 control #30: "control no longer present on
+   reload."** The audit takes one control count per route, then
+   clicks each index in its own fresh page - but a lower-index control
+   on this same route ("Change and approve") genuinely decides the
+   proposal (confirmed via `GET /sanchay/proposals/341`, now
+   `status: "change"`). Every fresh page load of `/proposals/341`
+   after that point renders the shorter "Decision recorded" layout
+   instead of the pending-decision form, so index 30 (which existed
+   under the pending layout) is legitimately gone. This is the audit
+   script's own methodology colliding with a real, intended, one-way
+   state change - not a control that silently does nothing.
+
+2. **State S05 control #20: "button: Run extract now: nothing visibly
+   happened."** `ExtractNowButton` on Home (`Home.tsx`) only renders
+   inside the "stale source" banner, and `/?state=s05` is exactly the
+   design fixture for that banner. Clicking it does call the real
+   `extractSourcesNow()` action, but `?state=s05` always serves the
+   same frozen `HomeOut`/`SnapshotOut` fixture regardless of what the
+   backend actually did, so refreshing shows the identical frozen
+   screen - the same limitation already logged for `?state=s13`
+   (api.py's `get_home` docstring). The same button has real,
+   verified e2e coverage on `/sources` (`web/e2e/sanchay.spec.ts`,
+   "Run extract now adds a fresh row"), so this is the state-fixture
+   mechanism's known staticness, not a dead control.
+
+Neither needed a code change; both are recorded here instead of being
+"fixed" in a way that would either weaken the audit's fresh-page
+methodology or make a frozen design fixture dynamically reactive
+(defeating its purpose).

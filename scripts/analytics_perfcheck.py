@@ -4,7 +4,6 @@ just be a read, never recompute inline - see DESIGN.md).
 """
 from __future__ import annotations
 
-import json
 import sys
 import time
 import urllib.request
@@ -25,7 +24,7 @@ def timed_get(path: str) -> float:
 
 def p95(values: list[float]) -> float:
     s = sorted(values)
-    idx = int(round(0.95 * (len(s) - 1)))
+    idx = round(0.95 * (len(s) - 1))
     return s[idx]
 
 

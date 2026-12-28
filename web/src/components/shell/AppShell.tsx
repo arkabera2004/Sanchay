@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Sidebar } from "./Sidebar";
 import { Breadcrumb } from "./Breadcrumb";
 import { RunNowButton } from "@/components/sanchay/RunNowButton";
@@ -34,15 +35,19 @@ export async function AppShell({
             {breadcrumb ?? <Breadcrumb />}
           </div>
           <div className="flex items-center gap-2">
-            <IconButton icon="bell" label="Notifications" />
-            <button className="btn-secondary inline-flex items-center gap-1.5">
+            <IconButton icon="bell" label="Notifications" disabledReason="Not available in this phase" />
+            <Link
+              href="/items"
+              title="Ask Bodham answers questions about one item - pick an item first"
+              className="btn-secondary inline-flex items-center gap-1.5"
+            >
               <AppIcon name="ask-bodham" />
               Ask Bodham
-            </button>
+            </Link>
             <RunNowButton />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto px-8 py-7">
+        <main className="flex-1 overflow-y-auto px-8 py-7" tabIndex={0} aria-label="Main content">
           {title ? <h1 className="ts-title mb-1">{title}</h1> : null}
           {children}
         </main>

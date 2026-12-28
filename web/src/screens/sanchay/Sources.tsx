@@ -4,6 +4,7 @@ import { TestConnectionButton } from "@/components/sanchay/SourceCardActions";
 import { ExtractNowButton } from "@/components/sanchay/ExtractNowButton";
 import { AppIcon, type IconName } from "@/components/ui/icons";
 import { formatExtractDate } from "@/lib/format";
+import { formatDecisionTime } from "@/lib/time";
 
 const SOURCE_ICON: Record<string, { icon: IconName; tileClass: string }> = {
   imms: { icon: "source-imms", tileClass: "source-tile-imms" },
@@ -92,7 +93,7 @@ export function Sources({ data }: { data: SourcesOut }) {
           <tbody>
             {data.extract_history.map((h, i) => (
               <tr key={i} className="border-t border-line">
-                <td className="py-2.5 px-2">{h.ts}</td>
+                <td className="py-2.5 px-2">{formatDecisionTime(h.ts)}</td>
                 <td className="py-2.5 px-2">{h.source}</td>
                 <td className="py-2.5 px-2 text-right">{h.rows.toLocaleString("en-IN")}</td>
                 <td className="py-2.5 px-2 text-right">{h.duration_sec.toFixed(0)}s</td>
