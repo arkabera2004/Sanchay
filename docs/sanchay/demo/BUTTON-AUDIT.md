@@ -838,3 +838,143 @@
 | Analytics: Consumption trends | a: Depots 12 | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/depots) | true |
 | Analytics: Consumption trends | a: Proposals 344 | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/proposals) | true |
 | Analytics: Consumption trends | a: Forecast accuracy | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/accuracy) | true |
+| Analytics: Consumption trends | a: Stock policy | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/policy) | true |
+| Analytics: Consumption trends | a: Inventory health | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/inventory) | true |
+| Analytics: Consumption trends | a: ABC-VED analysis | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/abc-ved) | true |
+| Analytics: Consumption trends | a: Consumption trends | link to the current page - no visible change is correct | true |
+| Analytics: Consumption trends | a: Vendor performance | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/vendors) | true |
+| Analytics: Consumption trends | a: Orders and dues | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/orders) | true |
+| Analytics: Consumption trends | a: Decisions and impact | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/impact) | true |
+| Analytics: Consumption trends | a: Data sources | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/sources) | true |
+| Analytics: Consumption trends | a: Audit log | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/audit) | true |
+| Analytics: Consumption trends | select: Viewing as | visible state changed | true |
+| Analytics: Consumption trends | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Analytics: Consumption trends | a: Ask Bodham | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items) | true |
+| Analytics: Consumption trends | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Analytics: Consumption trends | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/consumption/export?table=movers) - not clicked | true |
+| Analytics: Consumption trends | select: Filter by depot | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?depot=WD-A) | true |
+| Analytics: Consumption trends | select: Filter by item family | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?family=Bearings) | true |
+| Analytics: Consumption trends | select: Filter by criticality | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?criticality=safety) | true |
+| Analytics: Consumption trends | select: Filter by period | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?months=12) | true |
+| Analytics: Consumption trends | button: Bearings | visible state changed | true |
+| Analytics: Consumption trends | button: Bogie frames | visible state changed | true |
+| Analytics: Consumption trends | button: Brake gear | visible state changed | true |
+| Analytics: Consumption trends | button: Couplers | visible state changed | true |
+| Analytics: Consumption trends | button: Elastomeric parts | visible state changed | true |
+| Analytics: Consumption trends | button: Electrical parts | visible state changed | true |
+| Analytics: Consumption trends | button: Fasteners | visible state changed | true |
+| Analytics: Consumption trends | button: Hoses and pipes | visible state changed | true |
+| Analytics: Consumption trends | button: Pivot and liner parts | visible state changed | true |
+| Analytics: Consumption trends | button: Springs | visible state changed | true |
+| Analytics: Consumption trends | button: Underframe parts | visible state changed | true |
+| Analytics: Consumption trends | button: Wear parts | visible state changed | true |
+| Analytics: Consumption trends | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/consumption/export?table=movers) - not clicked | true |
+| Analytics: Consumption trends | button: Item | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?sort=description&dir=desc) | true |
+| Analytics: Consumption trends | button: Depot | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?sort=depot_code&dir=desc) | true |
+| Analytics: Consumption trends | button: Last 6 months | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?sort=last_6mo&dir=desc) | true |
+| Analytics: Consumption trends | button: Prior 6 months | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?sort=prior_6mo&dir=desc) | true |
+| Analytics: Consumption trends | button: Change | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?sort=change_pct&dir=desc) | true |
+| Analytics: Consumption trends | a: Composition brake block | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%200248/WD-A) | true |
+| Analytics: Consumption trends | a: Earth brush | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3021%208042/WD-A) | true |
+| Analytics: Consumption trends | a: Suspension spring | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3012%201292/WD-A) | true |
+| Analytics: Consumption trends | a: Composition brake block | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%200323/WD-A) | true |
+| Analytics: Consumption trends | a: Liner wear plate | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3016%204737/WD-A) | true |
+| Analytics: Consumption trends | a: Earth brush | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3021%208370/WD-A) | true |
+| Analytics: Consumption trends | a: Brake pipe coupling | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3014%205759/WD-A) | true |
+| Analytics: Consumption trends | a: Brake pipe coupling | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3014%200047/WD-A) | true |
+| Analytics: Consumption trends | a: Bogie bolster | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3019%208520/WD-A) | true |
+| Analytics: Consumption trends | a: Centre pivot liner | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3015%201810/WD-A) | true |
+| Analytics: Consumption trends | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/consumption/export?table=level_shifts) - not clicked | true |
+| Analytics: Consumption trends | a: Brake beam | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%200132/WD-A) | true |
+| Analytics: Consumption trends | a: Brake cylinder piston | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%200262/WD-A) | true |
+| Analytics: Consumption trends | a: Composition brake block | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%200323/WD-A) | true |
+| Analytics: Consumption trends | a: Composition brake block | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%202217/WD-A) | true |
+| Analytics: Consumption trends | a: Brake shoe key | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%203654/WD-A) | true |
+| Analytics: Consumption trends | a: Brake shoe key | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%205793/WD-A) | true |
+| Analytics: Consumption trends | a: Composition brake block | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%207098/WD-A) | true |
+| Analytics: Consumption trends | a: Brake cylinder piston | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%209275/WD-A) | true |
+| Analytics: Consumption trends | a: Composition brake block | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3010%209580/WD-A) | true |
+| Analytics: Consumption trends | a: Roller bearing, cartridge type | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/items/3011%201693/WD-A) | true |
+| Analytics: Consumption trends | a: Next | URL changed (http://localhost:3020/analytics/consumption -> http://localhost:3020/analytics/consumption?page=2) | true |
+| Analytics: Vendor performance | a: Home | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/) | true |
+| Analytics: Vendor performance | a: Exceptions 345 | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/exceptions) | true |
+| Analytics: Vendor performance | a: Weekly run Mon | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/run) | true |
+| Analytics: Vendor performance | a: Items 2,840 | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items) | true |
+| Analytics: Vendor performance | a: Depots 12 | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/depots) | true |
+| Analytics: Vendor performance | a: Proposals 344 | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/proposals) | true |
+| Analytics: Vendor performance | a: Forecast accuracy | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/accuracy) | true |
+| Analytics: Vendor performance | a: Stock policy | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/policy) | true |
+| Analytics: Vendor performance | a: Inventory health | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/inventory) | true |
+| Analytics: Vendor performance | a: ABC-VED analysis | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/abc-ved) | true |
+| Analytics: Vendor performance | a: Consumption trends | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/consumption) | true |
+| Analytics: Vendor performance | a: Vendor performance | link to the current page - no visible change is correct | true |
+| Analytics: Vendor performance | a: Orders and dues | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/orders) | true |
+| Analytics: Vendor performance | a: Decisions and impact | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/impact) | true |
+| Analytics: Vendor performance | a: Data sources | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/sources) | true |
+| Analytics: Vendor performance | a: Audit log | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/audit) | true |
+| Analytics: Vendor performance | select: Viewing as | visible state changed | true |
+| Analytics: Vendor performance | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Analytics: Vendor performance | a: Ask Bodham | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items) | true |
+| Analytics: Vendor performance | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Analytics: Vendor performance | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/vendors/export?table=scorecard) - not clicked | true |
+| Analytics: Vendor performance | select: Filter by depot | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?depot=WD-A) | true |
+| Analytics: Vendor performance | select: Filter by item family | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?family=Bearings) | true |
+| Analytics: Vendor performance | select: Filter by criticality | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?criticality=safety) | true |
+| Analytics: Vendor performance | select: Filter by period | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?months=12) | true |
+| Analytics: Vendor performance | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/vendors/export?table=scorecard) - not clicked | true |
+| Analytics: Vendor performance | button: Vendor | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=vendor_name&dir=desc) | true |
+| Analytics: Vendor performance | button: Group | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=vendor_group&dir=desc) | true |
+| Analytics: Vendor performance | button: Orders | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=orders_count&dir=desc) | true |
+| Analytics: Vendor performance | button: Value | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=value&dir=desc) | true |
+| Analytics: Vendor performance | button: Delivered within 15d | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=delivered_within_window_pct&dir=desc) | true |
+| Analytics: Vendor performance | button: Avg delay | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=avg_delay_days&dir=desc) | true |
+| Analytics: Vendor performance | button: Band | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=band&dir=desc) | true |
+| Analytics: Vendor performance | button: Trend | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?sort=trend_pct&dir=desc) | true |
+| Analytics: Vendor performance | button: Delivered within 15d | visible state changed | true |
+| Analytics: Vendor performance | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/vendors/export?table=single_source) - not clicked | true |
+| Analytics: Vendor performance | a: Bogie bolster | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3019+3739) | true |
+| Analytics: Vendor performance | a: Draft gear rubber | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3013+9562) | true |
+| Analytics: Vendor performance | a: Bearing adapter | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3011+3132) | true |
+| Analytics: Vendor performance | a: Elastomeric pad | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3013+9455) | true |
+| Analytics: Vendor performance | a: Bolster liner | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3015+1335) | true |
+| Analytics: Vendor performance | a: Underframe bracket | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3018+7432) | true |
+| Analytics: Vendor performance | a: Rubber buffer pad | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3013+7049) | true |
+| Analytics: Vendor performance | a: Brake pipe coupling | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3014+5460) | true |
+| Analytics: Vendor performance | a: Coupler knuckle | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3017+2856) | true |
+| Analytics: Vendor performance | a: Split pin set | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/items?q=3020+1337) | true |
+| Analytics: Vendor performance | a: Next | URL changed (http://localhost:3020/analytics/vendors -> http://localhost:3020/analytics/vendors?page=2) | true |
+| Analytics: Orders and dues | a: Home | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/) | true |
+| Analytics: Orders and dues | a: Exceptions 345 | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/exceptions) | true |
+| Analytics: Orders and dues | a: Weekly run Mon | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/run) | true |
+| Analytics: Orders and dues | a: Items 2,840 | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/items) | true |
+| Analytics: Orders and dues | a: Depots 12 | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/depots) | true |
+| Analytics: Orders and dues | a: Proposals 344 | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/proposals) | true |
+| Analytics: Orders and dues | a: Forecast accuracy | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/accuracy) | true |
+| Analytics: Orders and dues | a: Stock policy | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/policy) | true |
+| Analytics: Orders and dues | a: Inventory health | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/inventory) | true |
+| Analytics: Orders and dues | a: ABC-VED analysis | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/abc-ved) | true |
+| Analytics: Orders and dues | a: Consumption trends | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/consumption) | true |
+| Analytics: Orders and dues | a: Vendor performance | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/vendors) | true |
+| Analytics: Orders and dues | a: Orders and dues | link to the current page - no visible change is correct | true |
+| Analytics: Orders and dues | a: Decisions and impact | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/impact) | true |
+| Analytics: Orders and dues | a: Data sources | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/sources) | true |
+| Analytics: Orders and dues | a: Audit log | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/audit) | true |
+| Analytics: Orders and dues | select: Viewing as | visible state changed | true |
+| Analytics: Orders and dues | button: Notifications (Not available in this phase) | intentionally disabled (D3 rule #2) | true |
+| Analytics: Orders and dues | a: Ask Bodham | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/items) | true |
+| Analytics: Orders and dues | button: Run now | already exercised for real from an earlier route (AppShell chrome, not route-specific) | true |
+| Analytics: Orders and dues | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/orders/export?table=at_risk) - not clicked | true |
+| Analytics: Orders and dues | select: Filter by depot | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?depot=WD-A) | true |
+| Analytics: Orders and dues | select: Filter by item family | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?family=Bearings) | true |
+| Analytics: Orders and dues | select: Filter by criticality | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?criticality=safety) | true |
+| Analytics: Orders and dues | select: Filter by period | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?months=12) | true |
+| Analytics: Orders and dues | a: Export CSV | external link (http://127.0.0.1:8020/sanchay/analytics/orders/export?table=at_risk) - not clicked | true |
+| Analytics: Orders and dues | button: PO | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=po_no&dir=desc) | true |
+| Analytics: Orders and dues | button: Item | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=description&dir=desc) | true |
+| Analytics: Orders and dues | button: Depot | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=depot_code&dir=desc) | true |
+| Analytics: Orders and dues | button: Vendor | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=vendor_name&dir=desc) | true |
+| Analytics: Orders and dues | button: Due | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=due_on&dir=desc) | true |
+| Analytics: Orders and dues | button: Days late | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=days_late&dir=desc) | true |
+| Analytics: Orders and dues | button: Cover left | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=days_of_cover&dir=desc) | true |
+| Analytics: Orders and dues | button: Gap days | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/analytics/orders?sort=gap_days&dir=desc) | true |
+| Analytics: Orders and dues | a: Coil spring, outer | URL changed (http://localhost:3020/analytics/orders -> http://localhost:3020/items/3012%205850/WD-A) | true |
