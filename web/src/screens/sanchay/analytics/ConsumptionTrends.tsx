@@ -5,7 +5,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { AppIcon } from "@/components/ui/icons";
 import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
-import { LineChart } from "@/components/ui/charts/LineChart";
+import { IssuesPerMonthSection } from "@/components/sanchay/IssuesPerMonthSection";
 import { Heatmap } from "@/components/ui/charts/Heatmap";
 import { BarChart } from "@/components/ui/charts/BarChart";
 import { SortTh } from "@/components/ui/SortableTable";
@@ -27,7 +27,6 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
 export function ConsumptionTrends({ data, filters, page }: { data: ConsumptionOut; filters: AnalyticsFilters; page: number }) {
   const noData = data.by_family_month.length === 0 && data.movers.total === 0 && data.level_shifts.total === 0;
   const families = [...new Set(data.by_family_month.map((p) => p.family))];
-  const months = [...new Set(data.by_family_month.map((p) => p.month))].sort();
 
   return (
     <div className="flex flex-col gap-4">
@@ -64,17 +63,7 @@ export function ConsumptionTrends({ data, filters, page }: { data: ConsumptionOu
             <StatCard label="Lumpy items" value={formatQtyIndian(data.pattern_counts.Lumpy)} subtext={`${formatQtyIndian(data.pattern_counts.New)} new`} />
           </div>
 
-          <div className="card p-5">
-            <h2 className="ts-section font-semibold mb-3">Monthly issues by family</h2>
-            <LineChart
-              title="Monthly issues by family"
-              series={families.map((f) => ({
-                label: f,
-                points: months.map((m) => ({ x: m.slice(0, 7), y: data.by_family_month.find((p) => p.family === f && p.month === m)?.qty ?? 0 })),
-              }))}
-              valueFormat="qty"
-            />
-          </div>
+          <IssuesPerMonthSection byFamilyMonth={data.by_family_month} familiesSummary={data.families_summary} />
 
           <div className="grid grid-cols-[3fr_2fr] gap-4">
             <div className="card p-5">
