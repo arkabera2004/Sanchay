@@ -137,10 +137,57 @@ def main() -> int:
     for page in ("inventory", "abc-ved", "consumption", "vendors", "orders", "impact"):
         check_simple_get(f"/sanchay/analytics/{page}", bad_param=("sort", "not_a_real_column"), depot_pin_param="depot")
 
+    # ---- GETs with a path param: 404 on a bad id
+    if hero_item:
+        pl, depot = hero_item["pl_number"], hero_item["depot_code"]
+        res, _ms = timed_get(f"/sanchay/items/{pl}/{depot}")
+        res404, _ = timed_get("/sanchay/items/0000 0000/WD-Z")
+        record(
+            "/sanchay/items/{pl}/{depot}", "GET",
+            valid=check("200", res.status_code == 200), **{"404": check("404", res404.status_code == 404)},
+            p95_ms=round(speed_check(f"/sanchay/items/{pl}/{depot}", ADMIN), 1),
+        )
+    else:
+        record("/sanchay/items/{pl}/{depot}", "GET", valid="FAIL (no item fixture resolved)", ok=False)
 
-    # (path-param 404s, CSV export, rights, mutating endpoints, and the
-    # report follow in a later commit - this one just gets the simple
-    # read-only GET checks running.)
+    if hero_proposal_id:
+        res, _ms = timed_get(f"/sanchay/proposals/{hero_proposal_id}")
+        res404, _ = timed_get("/sanchay/proposals/999999999")
+        record(
+            "/sanchay/proposals/{proposal_id}", "GET",
+            valid=check("200", res.status_code == 200), **{"404": check("404", res404.status_code == 404)},
+            p95_ms=round(speed_check(f"/sanchay/proposals/{hero_proposal_id}", ADMIN), 1),
+        )
+    else:
+        record("/sanchay/proposals/{proposal_id}", "GET", valid="FAIL (no pending proposal fixture)", ok=False)
+
+    if fixtures["run_id"]:
+        res, _ms = timed_get(f"/runs/{fixtures['run_id']}")
+        res_bad, _ = timed_get("/runs/not-a-real-run-id")
+        record(
+            "/runs/{run_id}", "GET",
+            valid=check("200", res.status_code == 200),
+            # core/api.py's run_detail returns {"run": None, "steps": []} for an unknown id rather than 404ing -
+            # logged as a known gap, not faked as a pass.
+            **{"404": check("200-with-null (known gap, not a 404)", res_bad.status_code == 200)},
+        )
+
+    # ---- CSV export: a real table name (200) and an unknown one (404)
+    res, _ = timed_get("/sanchay/analytics/vendors/export", headers=ADMIN, params={"table": "scorecard"})
+    res404, _ = timed_get("/sanchay/analytics/vendors/export", headers=ADMIN, params={"table": "not_a_real_table"})
+    record(
+        "/sanchay/analytics/{page}/export", "GET",
+        valid=check("200 csv", res.status_code == 200 and res.headers.get("content-type", "").startswith("text/csv")),
+        **{"404": check("404", res404.status_code == 404)},
+    )
+
+    # ---- rights: non-admin may not hit admin-only routes
+    res_admin_only = client.post("/sanchay/sources/imms/test", headers=STORES_A)
+    record(
+        "/sanchay/sources/{name}/test", "POST", rights=check("403 for non-admin", res_admin_only.status_code == 403),
+    )
+
+    # (mutating endpoints and the report follow in the next commit.)
     return 0
 
 
