@@ -1,11 +1,11 @@
 from pathlib import Path
 
 import pytest
-from core.db import DB_PATH as CORE_DB_PATH
 from fastapi.testclient import TestClient
 from wayam_sanchay.store import DB_PATH
 
 from api.main import app
+from core.db import DB_PATH as CORE_DB_PATH
 
 client = TestClient(app)
 DATA_DIR = str(Path(__file__).parent.parent.parent / "data" / "sanchay")
