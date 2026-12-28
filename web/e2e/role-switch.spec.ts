@@ -4,8 +4,15 @@ import { test, expect } from "@playwright/test";
 // Run against the analytics servers: BASE_URL=http://localhost:3020 npx playwright test e2e/role-switch.spec.ts
 
 async function switchViewer(page: import("@playwright/test").Page, role: "stores_officer" | "controlling_officer") {
+  // Sidebar.tsx does a hard window.location.reload() after setting the
+  // role cookie (router.refresh() didn't reliably re-render server
+  // components with the new identity). page.waitForLoadState("load")
+  // right after selectOption can resolve against the page's EARLIER,
+  // already-fired load event instead of the reload's new one (a race,
+  // not a real wait) - polling the select's own value survives the
+  // reload regardless of timing.
   await page.getByLabel("Viewing as").selectOption(role);
-  await page.waitForTimeout(500); // router.refresh() after the server action resolves
+  await expect(page.getByLabel("Viewing as")).toHaveValue(role, { timeout: 10_000 });
 }
 
 test.describe("role switch: analytics scoping", () => {

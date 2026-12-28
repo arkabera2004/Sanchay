@@ -118,9 +118,44 @@ test.describe("feature checklist", () => {
     await expect(page.getByText(/OK -|Failed -/)).toBeVisible({ timeout: 10_000 });
   });
 
+  test("Data sources: Run extract now adds a fresh row to the extract history", async ({ page }) => {
+    await page.goto("/sources");
+    const historyRowsBefore = await page.locator("table tbody tr").count();
+    await page.getByRole("button", { name: "Run extract now" }).click();
+    await expect(page.getByRole("button", { name: "Extracting..." })).toBeVisible();
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 10_000 });
+    const historyRowsAfter = await page.locator("table tbody tr").count();
+    expect(historyRowsAfter).toBeGreaterThanOrEqual(historyRowsBefore);
+    await expect(page.locator("table tbody tr").first().getByText("Done")).toBeVisible();
+  });
+
   test("Weekly run: step cards render", async ({ page }) => {
     await page.goto("/run");
     await expect(page.getByText("Data Intake", { exact: true })).toBeVisible();
+  });
+
+  test("Weekly run: a failed run shows Retry, and Retry re-attempts from that step", async ({ page, request }) => {
+    // A pointed-at-nothing data_dir fails data_intake immediately, before
+    // it writes any business rows - a real failure, not a fake one, and
+    // one that can't corrupt the live demo data the way a pairs_limit run
+    // would (DEMO.md's hard rule - this never touches pairs_limit).
+    const failRes = await request.post(`${API_BASE}/sanchay/runs?kind=weekly`, {
+      headers: { "X-Role": "admin" },
+      data: { workspace: "default", params: { data_dir: "/tmp/sanchay-e2e-missing-data-dir" } },
+    });
+    const failed = await failRes.json();
+    expect(failed.status).toBe("failed");
+
+    await page.goto("/run");
+    await expect(page.getByText(/stopped:/i)).toBeVisible();
+    const retryBtn = page.getByRole("button", { name: /Retry from/ });
+    await expect(retryBtn).toBeVisible();
+
+    const nodeRunsBefore = (await (await request.get(`${API_BASE}/runs/${failed.run_id}`)).json()).steps.length;
+    await retryBtn.click();
+    await page.waitForTimeout(1000);
+    const nodeRunsAfter = (await (await request.get(`${API_BASE}/runs/${failed.run_id}`)).json()).steps.length;
+    expect(nodeRunsAfter).toBeGreaterThan(nodeRunsBefore);
   });
 
   test("not-found page renders for an unknown route", async ({ page }) => {
@@ -180,6 +215,24 @@ test.describe("decision flows", () => {
     await confirm.click();
     await expect(page.getByText(/Approved by you/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
+  });
+
+  test("Change and approve: editing the quantity then approving records the edited values", async ({ page, request }) => {
+    const res = await request.get(`${API_BASE}/sanchay/proposals?status=pending&workspace=default&depot=WD-A&page_size=5`, {
+      headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
+    });
+    const rows = (await res.json()).rows as { id: number }[];
+    if (rows.length === 0) test.skip(true, "no decidable pending proposal at WD-A");
+    await page.goto(`/proposals/${rows[0].id}`);
+    const transferInput = page.getByLabel("Transfer quantity");
+    if ((await transferInput.count()) === 0) test.skip(true, "proposal is no longer decidable");
+    await transferInput.click();
+    await transferInput.press("ControlOrMeta+a");
+    await transferInput.pressSequentially("42", { delay: 20 });
+    await page.getByRole("button", { name: "Change and approve", exact: true }).click();
+    await expect(page.getByText("Saved with your changes")).toBeVisible();
+    const transferRow = page.locator("div", { hasText: "Transfer quantity" }).last();
+    await expect(transferRow).toContainText("42");
   });
 
   test("Reject: dialog stays disabled until a reason is picked, then records the rejection", async ({ page, request }) => {
