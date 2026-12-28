@@ -47,7 +47,7 @@ export async function AppShell({
             <RunNowButton />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto px-8 py-7">
+        <main className="flex-1 overflow-y-auto px-8 py-7" tabIndex={0} aria-label="Main content">
           {title ? <h1 className="ts-title mb-1">{title}</h1> : null}
           {children}
         </main>
