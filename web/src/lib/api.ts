@@ -262,10 +262,11 @@ export type ProposalListRow = {
 
 export type ProposalsOut = { total: number; page: number; page_size: number; rows: ProposalListRow[] };
 
-export function getProposals(opts: { status?: string; page?: number; page_size?: number } = {}) {
+export function getProposals(opts: { status?: string; depot?: string; page?: number; page_size?: number } = {}) {
   return apiGet<ProposalsOut>("/sanchay/proposals", {
     workspace: sanchayProduct.workspace,
     status: opts.status,
+    depot: opts.depot,
     page: opts.page,
     page_size: opts.page_size,
   });
@@ -388,6 +389,8 @@ export type AnalyticsFilters = {
   family?: string;
   criticality?: string;
   months?: string;
+  sort?: string;
+  dir?: string;
 };
 
 export type InventoryOut = {
@@ -415,10 +418,13 @@ export type InventoryOut = {
 /** The backend applies one page/page_size to every table section in a
  * single response (no per-table pagination) - top_surplus and
  * non_moving advance together under one `page` param. */
-export function getInventoryAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+export function getInventoryAnalytics(
+  filters: AnalyticsFilters & { page?: number; non_moving_sort?: string; non_moving_dir?: string } = {},
+) {
   return apiGet<InventoryOut>("/sanchay/analytics/inventory", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10,
+    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    non_moving_sort: filters.non_moving_sort, non_moving_dir: filters.non_moving_dir,
   });
 }
 
@@ -445,7 +451,7 @@ export type AbcVedOut = {
 export function getAbcVedAnalytics(filters: AnalyticsFilters & { cell?: string; page?: number } = {}) {
   return apiGet<AbcVedOut>("/sanchay/analytics/abc-ved", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    cell: filters.cell, page: filters.page, page_size: 10,
+    cell: filters.cell, page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
   });
 }
 
@@ -473,7 +479,7 @@ export type ConsumptionOut = {
 export function getConsumptionAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<ConsumptionOut>("/sanchay/analytics/consumption", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10,
+    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
   });
 }
 
@@ -504,7 +510,7 @@ export type VendorsOut = {
 export function getVendorsAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<VendorsOut>("/sanchay/analytics/vendors", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10,
+    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
   });
 }
 
@@ -529,7 +535,7 @@ export type OrdersOut = {
 export function getOrdersAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<OrdersOut>("/sanchay/analytics/orders", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10,
+    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
   });
 }
 
@@ -553,7 +559,7 @@ export type ImpactOut = {
 export function getImpactAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<ImpactOut>("/sanchay/analytics/impact", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10,
+    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
   });
 }
 

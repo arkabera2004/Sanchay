@@ -65,6 +65,20 @@ test.describe("feature checklist", () => {
     await page.waitForURL(/tab=safety/);
   });
 
+  test("Proposals: depot filter narrows the rows", async ({ page }) => {
+    await page.goto("/proposals?status=pending");
+    const before = await page.locator("tbody tr").count();
+    await page.getByLabel("Filter by depot").selectOption("WD-A");
+    await page.waitForURL(/depot=WD-A/);
+    const rows = page.locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    const count = await rows.count();
+    expect(count).toBeLessThanOrEqual(before);
+    for (const row of await rows.all()) {
+      await expect(row.getByText("Wagon depot A", { exact: true })).toBeVisible();
+    }
+  });
+
   test("Proposal review: Approve opens the confirm dialog", async ({ page }) => {
     await page.goto("/proposals?status=pending");
     await page.locator("tbody tr a").first().click();

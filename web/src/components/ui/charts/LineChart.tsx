@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChartDataTable } from "./ChartDataTable";
 import { seriesColor } from "./palette";
 import { resolveValueFormat, type ValueFormat } from "./valueFormat";
@@ -11,10 +11,15 @@ const WIDTH = 760;
 const HEIGHT = 220;
 const PAD_LEFT = 80;
 const PAD = 24;
+const MAX_VISIBLE_BY_DEFAULT = 6;
 
 /** Multi-series line chart - legend, axis labels, hover value, a
  * screen-reader data table fallback. Used for A1's 36-month stock
- * value and A3's monthly issues by family. */
+ * value and A3's monthly issues by family.
+ *
+ * When there are more series than fit cleanly on one chart, only the
+ * top ones by total volume are shown by default; the rest are in the
+ * legend, dimmed, and a click brings any of them back. */
 export function LineChart({
   series,
   title,
@@ -26,8 +31,30 @@ export function LineChart({
 }) {
   const formatY = resolveValueFormat(valueFormat);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+
+  const seriesKey = series.map((s) => s.label).join("|");
+  const defaultHidden = useMemo(() => {
+    if (series.length <= MAX_VISIBLE_BY_DEFAULT) return new Set<string>();
+    const totals = series.map((s) => ({ label: s.label, total: s.points.reduce((sum, p) => sum + p.y, 0) }));
+    totals.sort((a, b) => b.total - a.total);
+    return new Set(totals.slice(MAX_VISIBLE_BY_DEFAULT).map((t) => t.label));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesKey]);
+
+  const [hidden, setHidden] = useState(defaultHidden);
+  const visibleSeries = series.filter((s) => !hidden.has(s.label));
+
+  function toggleSeries(label: string) {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  }
+
   const pointCount = Math.max(...series.map((s) => s.points.length), 1);
-  const values = series.flatMap((s) => s.points.map((p) => p.y));
+  const values = visibleSeries.flatMap((s) => s.points.map((p) => p.y));
   const min = values.length ? Math.min(0, Math.floor(Math.min(...values))) : 0;
   const max = values.length ? Math.ceil(Math.max(...values) * 1.05) || 1 : 1;
 
@@ -38,20 +65,36 @@ export function LineChart({
   const xTickIndices = pointCount > 1 ? [...new Set([0, Math.round((pointCount - 1) / 2), pointCount - 1])] : [0];
   const yTicks = [min, (min + max) / 2, max];
 
-  if (values.length === 0) {
+  if (series.flatMap((s) => s.points).length === 0) {
     return <p className="ts-small text-muted">No data for this period.</p>;
   }
 
   return (
     <div>
-      <div className="flex items-center gap-4 mb-2 flex-wrap">
-        {series.map((s, i) => (
-          <span key={s.label} className="flex items-center gap-1 ts-small text-muted">
-            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: seriesColor(i) }} />
-            {s.label}
-          </span>
-        ))}
+      <div className="flex items-center gap-3 mb-2 flex-wrap">
+        {series.map((s, i) => {
+          const isHidden = hidden.has(s.label);
+          return (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => toggleSeries(s.label)}
+              className={`flex items-center gap-1 ts-small text-muted ${isHidden ? "line-through" : ""}`}
+              aria-pressed={!isHidden}
+              title={isHidden ? `Show ${s.label}` : `Hide ${s.label}`}
+            >
+              <span
+                className="w-2 h-2 rounded-full inline-block"
+                style={{ backgroundColor: isHidden ? "var(--color-line-strong)" : seriesColor(i) }}
+              />
+              {s.label}
+            </button>
+          );
+        })}
       </div>
+      {series.length > MAX_VISIBLE_BY_DEFAULT ? (
+        <p className="ts-small text-muted mb-2">Showing top {visibleSeries.length} of {series.length} by volume - click a name above to show or hide it.</p>
+      ) : null}
       <div role="img" aria-label={title} className="relative">
         <svg
           width="100%"
@@ -73,15 +116,18 @@ export function LineChart({
               <line x1={PAD_LEFT} x2={WIDTH - PAD} y1={yFor(v)} y2={yFor(v)} stroke="var(--color-line)" strokeDasharray={v === min ? undefined : "2,3"} />
             </g>
           ))}
-          {series.map((s, i) => (
-            <polyline
-              key={s.label}
-              points={s.points.map((p, j) => `${xFor(j)},${yFor(p.y)}`).join(" ")}
-              fill="none"
-              stroke={seriesColor(i)}
-              strokeWidth={2}
-            />
-          ))}
+          {visibleSeries.map((s) => {
+            const i = series.indexOf(s);
+            return (
+              <polyline
+                key={s.label}
+                points={s.points.map((p, j) => `${xFor(j)},${yFor(p.y)}`).join(" ")}
+                fill="none"
+                stroke={seriesColor(i)}
+                strokeWidth={2}
+              />
+            );
+          })}
           {xTickIndices.map((i) => (
             <text key={i} x={xFor(i)} y={HEIGHT - 4} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
               {xLabels[i]}
@@ -95,12 +141,15 @@ export function LineChart({
             style={{ left: `${(xFor(hoverIndex) / WIDTH) * 100}%`, transform: "translateX(-50%)" }}
           >
             <div className="font-semibold text-ink">{xLabels[hoverIndex]}</div>
-            {series.map((s, i) => (
-              <div key={s.label} className="flex items-center gap-1.5 text-muted">
-                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: seriesColor(i) }} />
-                {s.label}: {s.points[hoverIndex] ? formatY(s.points[hoverIndex].y) : "-"}
-              </div>
-            ))}
+            {visibleSeries.map((s) => {
+              const i = series.indexOf(s);
+              return (
+                <div key={s.label} className="flex items-center gap-1.5 text-muted">
+                  <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: seriesColor(i) }} />
+                  {s.label}: {s.points[hoverIndex] ? formatY(s.points[hoverIndex].y) : "-"}
+                </div>
+              );
+            })}
           </div>
         ) : null}
       </div>

@@ -7,6 +7,7 @@ import { AppIcon } from "@/components/ui/icons";
 import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { Heatmap } from "@/components/ui/charts/Heatmap";
+import { SortTh } from "@/components/ui/SortableTable";
 
 const ABC_ROWS = ["A", "B", "C"];
 const VED_COLS = ["V", "E", "D"];
@@ -18,6 +19,8 @@ function hrefForPage(filters: AnalyticsFilters & { cell?: string }, page: number
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
   if (filters.cell) params.set("cell", filters.cell);
+  if (filters.sort) params.set("sort", filters.sort);
+  if (filters.dir) params.set("dir", filters.dir);
   params.set("page", String(page));
   return `/analytics/abc-ved?${params.toString()}`;
 }
@@ -99,14 +102,14 @@ export function AbcVed({ data, filters, page }: { data: AbcVedOut; filters: Anal
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Item</th>
-                    <th className="py-2 px-2 font-semibold">Family</th>
-                    <th className="py-2 px-2 font-semibold">ABC</th>
-                    <th className="py-2 px-2 font-semibold">VED</th>
-                    <th className="py-2 px-2 font-semibold text-right">Annual value</th>
-                    <th className="py-2 px-2 font-semibold text-right">Service level</th>
-                    <th className="py-2 px-2 font-semibold">Review cadence</th>
-                    <th className="py-2 px-2 font-semibold text-right">Stock value</th>
+                    <SortTh label="Item" sortKey="description" />
+                    <SortTh label="Family" sortKey="family" />
+                    <SortTh label="ABC" sortKey="abc_class" />
+                    <SortTh label="VED" sortKey="ved_class" />
+                    <SortTh label="Annual value" align="right" sortKey="annual_value" />
+                    <SortTh label="Service level" align="right" sortKey="service_level" />
+                    <SortTh label="Review cadence" sortKey="review_period" />
+                    <SortTh label="Stock value" align="right" sortKey="stock_value" />
                   </tr>
                 </thead>
                 <tbody>

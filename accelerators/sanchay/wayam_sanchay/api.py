@@ -887,16 +887,26 @@ def _proposal_row(conn, proposal_id: int) -> dict:
 
 
 @router.get("/proposals")
-def list_proposals(workspace: str, status: str | None = None, page: int = 1, page_size: int = 20) -> ProposalsOut:
-    """List + detail (Board 3 S6.08 · screen 05/list)."""
+def list_proposals(workspace: str, status: str | None = None, depot: str | None = None, page: int = 1, page_size: int = 20) -> ProposalsOut:
+    """List + detail (Board 3 S6.08 · screen 05/list). `depot` is a plain
+    filter, not a rights check - view rights are intentionally
+    unrestricted (see _proposal_rights: anyone can view/comment, only
+    the proposal's own stores officer can decide), so this accepts any
+    depot regardless of the caller's X-Role/X-Depot."""
     conn = get_connection()
     try:
         items_by_pl = {r["pl_number"]: r["description"] for r in conn.execute("SELECT pl_number, description FROM sanchay_items")}
         query = "SELECT * FROM sanchay_proposal"
-        params: tuple = ()
+        conditions: list[str] = []
+        params: list = []
         if status:
-            query += " WHERE status = ?"
-            params = (status,)
+            conditions.append("status = ?")
+            params.append(status)
+        if depot:
+            conditions.append("depot_code = ?")
+            params.append(depot)
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
         query += " ORDER BY id DESC"
         rows = [dict(r) for r in conn.execute(query, params)]
     finally:
@@ -1461,10 +1471,32 @@ def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str
     return not (criticality and item.get("criticality") != criticality)
 
 
+def _sort_rows(rows: list, sort: str | None, dir: str, whitelist: set[str]) -> list:
+    """Sort a page's already-built row models by one of its own field
+    names, before pagination slices it - every analytics table's sort
+    goes through this so the CSV export (which calls the same GET
+    endpoint with page_size covering every row) sees identical ordering.
+    `sort` must be a field on the row model or this 422s; rows are left
+    in their existing (default) order when `sort` is omitted."""
+    if sort is None:
+        return rows
+    if sort not in whitelist:
+        raise HTTPException(status_code=422, detail=f"sort must be one of {sorted(whitelist)}")
+    if dir not in ("asc", "desc"):
+        raise HTTPException(status_code=422, detail="dir must be 'asc' or 'desc'")
+    return sorted(rows, key=lambda r: (getattr(r, sort) is None, getattr(r, sort)), reverse=dir == "desc")
+
+
+_TOP_SURPLUS_SORT_FIELDS = {"pl_number", "description", "depot_code", "surplus_qty", "value", "needy_depot"}
+_NON_MOVING_SORT_FIELDS = {"pl_number", "description", "depot_code", "months_since_last_issue", "value", "action"}
+
+
 @router.get("/analytics/inventory")
 def get_inventory_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20,
+    sort: str | None = None, dir: str = "asc",
+    non_moving_sort: str | None = None, non_moving_dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> InventoryOut:
     """A1 - stock value, surplus/non-moving bands, top surplus and
@@ -1546,39 +1578,34 @@ def get_inventory_analytics(
         non_moving=sum(1 for r in inv_rows if r["band"] == "non_moving"),
     )
 
-    surplus_rows = sorted((r for r in inv_rows if r["surplus_value"] > 0), key=lambda r: -r["surplus_value"])
-    surplus_total = len(surplus_rows)
+    surplus_rows_full = [
+        SurplusRow(
+            pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+            depot_code=r["depot_code"],
+            surplus_qty=(r["surplus_value"] / items_by_pl[r["pl_number"]]["unit_rate_rs"]) if items_by_pl.get(r["pl_number"], {}).get("unit_rate_rs") else 0.0,
+            value=r["surplus_value"], needy_depot=r["needy_depot"],
+        )
+        for r in inv_rows if r["surplus_value"] > 0
+    ]
+    surplus_rows_full.sort(key=lambda r: -r.value)
+    surplus_rows_full = _sort_rows(surplus_rows_full, sort, dir, _TOP_SURPLUS_SORT_FIELDS)
+    surplus_total = len(surplus_rows_full)
     start = (page - 1) * page_size
-    top_surplus = TopSurplusOut(
-        total=surplus_total, page=page, page_size=page_size,
-        rows=[
-            SurplusRow(
-                pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
-                depot_code=r["depot_code"],
-                surplus_qty=(r["surplus_value"] / items_by_pl[r["pl_number"]]["unit_rate_rs"]) if items_by_pl.get(r["pl_number"], {}).get("unit_rate_rs") else 0.0,
-                value=r["surplus_value"], needy_depot=r["needy_depot"],
-            )
-            for r in surplus_rows[start:start + page_size]
-        ],
-    )
+    top_surplus = TopSurplusOut(total=surplus_total, page=page, page_size=page_size, rows=surplus_rows_full[start:start + page_size])
 
     slow_max = policy_analytics_thresholds()["slow_moving_max_months_with_issues"]["value"]
-    non_moving_candidates = sorted(
-        (r for r in inv_rows if r["band"] == "non_moving" or (0 < r["issue_months_12mo"] <= slow_max)),
-        key=lambda r: -(r["months_since_last_issue"] or 0),
-    )
-    non_moving_total = len(non_moving_candidates)
-    non_moving = NonMovingOut(
-        total=non_moving_total, page=page, page_size=page_size,
-        rows=[
-            NonMovingRow(
-                pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
-                depot_code=r["depot_code"], months_since_last_issue=r["months_since_last_issue"], value=r["non_moving_value"] or 0.0,
-                action="Transfer" if r["needy_depot"] else "Review for disposal",
-            )
-            for r in non_moving_candidates[start:start + page_size]
-        ],
-    )
+    non_moving_rows_full = [
+        NonMovingRow(
+            pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+            depot_code=r["depot_code"], months_since_last_issue=r["months_since_last_issue"], value=r["non_moving_value"] or 0.0,
+            action="Transfer" if r["needy_depot"] else "Review for disposal",
+        )
+        for r in inv_rows if r["band"] == "non_moving" or (0 < r["issue_months_12mo"] <= slow_max)
+    ]
+    non_moving_rows_full.sort(key=lambda r: -(r.months_since_last_issue or 0))
+    non_moving_rows_full = _sort_rows(non_moving_rows_full, non_moving_sort, non_moving_dir, _NON_MOVING_SORT_FIELDS)
+    non_moving_total = len(non_moving_rows_full)
+    non_moving = NonMovingOut(total=non_moving_total, page=page, page_size=page_size, rows=non_moving_rows_full[start:start + page_size])
 
     return InventoryOut(
         stock_value=stock_value, stock_turns=stock_turns, surplus_value=surplus_value, non_moving_value=non_moving_value,
@@ -1598,10 +1625,15 @@ _CONTROL_GUIDE = {
 }
 
 
+_ABC_VED_TABLE_SORT_FIELDS = {
+    "pl_number", "description", "family", "abc_class", "ved_class", "annual_value", "service_level", "review_period", "stock_value",
+}
+
+
 @router.get("/analytics/abc-ved")
 def get_abc_ved_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: int = 12, cell: str | None = None, page: int = 1, page_size: int = 20,
+    months: int = 12, cell: str | None = None, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> AbcVedOut:
     """A2 - the ABC x VED matrix, stat cards and the item table. ABC/VED
@@ -1658,29 +1690,34 @@ def get_abc_ved_analytics(
         pairs = [(pl_number, depot)] if depot else [(pl_number, d) for d in depots_by_pl.get(pl_number, set())]
         return sum(stock_value_by_pair.get(p, 0.0) for p in pairs) * unit_rate
 
-    total = len(abc_rows)
-    start = (page - 1) * page_size
-    table_rows = []
-    for r in sorted(abc_rows, key=lambda r: -r["annual_value"])[start:start + page_size]:
+    table_rows_full = []
+    for r in abc_rows:
         item = items_by_pl.get(r["pl_number"], {})
-        table_rows.append(AbcVedRow(
+        table_rows_full.append(AbcVedRow(
             pl_number=r["pl_number"], description=item.get("description", ""), family=item.get("family", ""),
             abc_class=r["abc_class"], ved_class=r["ved_class"], annual_value=r["annual_value"],
             service_level=policy["service_level_by_criticality"].get(item.get("criticality", ""), {}).get("value"),
             review_period=policy["review_period_by_criticality"].get(item.get("criticality", ""), {}).get("value"),
             stock_value=row_stock_value(r["pl_number"]),
         ))
+    table_rows_full.sort(key=lambda r: -r.annual_value)
+    table_rows_full = _sort_rows(table_rows_full, sort, dir, _ABC_VED_TABLE_SORT_FIELDS)
+    total = len(table_rows_full)
+    start = (page - 1) * page_size
 
     return AbcVedOut(
         matrix=matrix, stat_cards=stat_cards, control_guide=_CONTROL_GUIDE,
-        table=AbcVedTableOut(total=total, page=page, page_size=page_size, rows=table_rows),
+        table=AbcVedTableOut(total=total, page=page, page_size=page_size, rows=table_rows_full[start:start + page_size]),
     )
+
+
+_MOVERS_SORT_FIELDS = {"pl_number", "description", "depot_code", "last_6mo", "prior_6mo", "change_pct"}
 
 
 @router.get("/analytics/consumption")
 def get_consumption_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: int = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> ConsumptionOut:
     """A3 - monthly issues by family, seasonality, fleet-normalised
@@ -1805,11 +1842,13 @@ def get_consumption_analytics(
         if abs(change_pct) >= mover_cut:
             movers.append((pl_number, depot_code, last6, prior6, change_pct))
     movers.sort(key=lambda m: -abs(m[4]))
-    start = (page - 1) * page_size
-    movers_rows = [
+    movers_rows_full = [
         MoverRow(pl_number=pl, description=items_by_pl.get(pl, {}).get("description", ""), depot_code=dep, last_6mo=l6, prior_6mo=p6, change_pct=chg)
-        for pl, dep, l6, p6, chg in movers[start:start + page_size]
+        for pl, dep, l6, p6, chg in movers
     ]
+    movers_rows_full = _sort_rows(movers_rows_full, sort, dir, _MOVERS_SORT_FIELDS)
+    start = (page - 1) * page_size
+    movers_rows = movers_rows_full[start:start + page_size]
 
     level_shift_table = [
         LevelShiftRow(pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""), depot_code=r["depot_code"], shift_pct=r["shift_pct"] or 0.0, note=r["note"] or "")
@@ -1824,10 +1863,15 @@ def get_consumption_analytics(
     )
 
 
+_SCORECARD_SORT_FIELDS = {
+    "vendor_name", "vendor_group", "orders_count", "value", "delivered_within_window_pct", "avg_delay_days", "real_lt_vs_promised", "band", "trend_pct",
+}
+
+
 @router.get("/analytics/vendors")
 def get_vendors_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: int = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> VendorsOut:
     """A4 - on-time/delay/real-lead-time stat cards, the vendor
@@ -1910,6 +1954,7 @@ def get_vendors_analytics(
             quarter = f"{m[:4]}-Q{(int(m[5:7]) - 1) // 3 + 1}"
             quarter_buckets.setdefault(quarter, []).extend(flags)
     scorecard_rows.sort(key=lambda r: -r.orders_count)
+    scorecard_rows = _sort_rows(scorecard_rows, sort, dir, _SCORECARD_SORT_FIELDS)
 
     start = (page - 1) * page_size
     on_time_by_quarter = [OnTimeQuarterPoint(quarter=q, delivered_within_window_pct=(sum(f) / len(f)) if f else 0.0) for q, f in sorted(quarter_buckets.items())]
@@ -1941,10 +1986,15 @@ def get_vendors_analytics(
 _AGEING_ORDER = ["0-30", "31-60", "61-90", "90+"]
 
 
+_AT_RISK_SORT_FIELDS = {
+    "po_no", "pl_number", "description", "depot_code", "vendor_name", "due_on", "days_late", "days_of_cover", "gap_days", "proposal_id",
+}
+
+
 @router.get("/analytics/orders")
 def get_orders_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: int = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> OrdersOut:
     """A5 - open/overdue/lands-after-stockout stat cards, ageing
@@ -2003,23 +2053,22 @@ def get_orders_analytics(
             value_by_month[month_label] = value_by_month.get(month_label, 0.0) + r["value"]
     value_due_by_month = [ValueDueMonthPoint(month=m, value=value_by_month.get(m, 0.0)) for m in sorted(next6_labels)]
 
-    at_risk_rows = sorted(
+    at_risk_candidates = sorted(
         (r for r in period_rows if r["bucket"] != "current" or (r["gap_days"] is not None and r["gap_days"] > 0)),
         key=lambda r: (-r["days_late"], -(r["gap_days"] or 0)),
     )
+    at_risk_rows_full = [
+        AtRiskRow(
+            po_no=r["po_no"], pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
+            depot_code=r["depot_code"], vendor_name=r["vendor_name"], due_on=r["due_on"], days_late=r["days_late"],
+            days_of_cover=cover_by_pair.get((r["pl_number"], r["depot_code"])), gap_days=r["gap_days"],
+            proposal_id=proposal_by_pair.get((r["pl_number"], r["depot_code"])),
+        )
+        for r in at_risk_candidates
+    ]
+    at_risk_rows_full = _sort_rows(at_risk_rows_full, sort, dir, _AT_RISK_SORT_FIELDS)
     start = (page - 1) * page_size
-    at_risk = AtRiskOut(
-        total=len(at_risk_rows), page=page, page_size=page_size,
-        rows=[
-            AtRiskRow(
-                po_no=r["po_no"], pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""),
-                depot_code=r["depot_code"], vendor_name=r["vendor_name"], due_on=r["due_on"], days_late=r["days_late"],
-                days_of_cover=cover_by_pair.get((r["pl_number"], r["depot_code"])), gap_days=r["gap_days"],
-                proposal_id=proposal_by_pair.get((r["pl_number"], r["depot_code"])),
-            )
-            for r in at_risk_rows[start:start + page_size]
-        ],
-    )
+    at_risk = AtRiskOut(total=len(at_risk_rows_full), page=page, page_size=page_size, rows=at_risk_rows_full[start:start + page_size])
 
     funnel = OrdersFunnel(
         drafted=len(proposals),
@@ -2033,10 +2082,13 @@ def get_orders_analytics(
     )
 
 
+_BY_DEPOT_SORT_FIELDS = {"depot_code", "proposals", "approval_pct", "median_decide_hours", "value_approved"}
+
+
 @router.get("/analytics/impact")
 def get_impact_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: int = 12, page: int = 1, page_size: int = 20,
+    months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> ImpactOut:
     """A6 - decided/approval-rate/median-time/moved-out-of-30d stat
@@ -2107,14 +2159,15 @@ def get_impact_analytics(
             agg["value"] += r["value"]
         if r["decide_seconds"] is not None:
             agg["hours"].append(r["decide_seconds"] / 3600)
-    start = (page - 1) * page_size
-    by_depot_rows = [
+    by_depot_rows_full = [
         ByDepotImpactRow(
             depot_code=d, proposals=agg["n"], approval_pct=(agg["approved"] / agg["n"]) if agg["n"] else 0.0,
             median_decide_hours=statistics.median(agg["hours"]) if agg["hours"] else None, value_approved=agg["value"],
         )
         for d, agg in sorted(by_depot_agg.items())
     ]
+    by_depot_rows_full = _sort_rows(by_depot_rows_full, sort, dir, _BY_DEPOT_SORT_FIELDS)
+    start = (page - 1) * page_size
 
     accuracy = get_accuracy(weeks=months)
 
@@ -2123,7 +2176,7 @@ def get_impact_analytics(
         moved_out_of_30d_count=moved_out_of_30d_count, by_week=by_week, reject_reasons=reject_reasons,
         accuracy_by_pattern=[ImpactAccuracyByPattern(pattern=p.pattern, sanchay_accuracy_pct=p.accuracy_pct, aac_accuracy_pct=p.aac_accuracy_pct) for p in accuracy.by_pattern],
         aac_change_value=AacChangeValue(buy_more=buy_more, buy_less=buy_less),
-        by_depot=ByDepotImpactOut(total=len(by_depot_rows), page=page, page_size=page_size, rows=by_depot_rows[start:start + page_size]),
+        by_depot=ByDepotImpactOut(total=len(by_depot_rows_full), page=page, page_size=page_size, rows=by_depot_rows_full[start:start + page_size]),
     )
 
 
@@ -2135,35 +2188,43 @@ def export_analytics_csv(
     page: Literal["inventory", "abc-ved", "consumption", "vendors", "orders", "impact"],
     table: str,
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
-    months: int = 12,
+    months: int = 12, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> Response:
     """B5 - same filters, same rows as the page's own table section, as
     text/csv. Calls straight into that page's own GET endpoint with a
-    page_size covering every matching row, so a mismatch between the
-    export and the screen can't happen by construction."""
+    page_size covering every matching row (and the same sort/dir), so a
+    mismatch between the export and the screen can't happen by
+    construction."""
     kwargs = {
         "depot": depot, "family": family, "criticality": criticality, "months": months,
         "page": 1, "page_size": _EXPORT_ROWS_LIMIT, "identity": identity,
     }
     rows: list | None = None
     if page == "inventory":
+        # top_surplus and non_moving are sorted independently (see
+        # get_inventory_analytics) - route the export's one sort/dir
+        # pair to whichever table this export is actually for.
+        if table == "non_moving":
+            kwargs["non_moving_sort"], kwargs["non_moving_dir"] = sort, dir
+        else:
+            kwargs["sort"], kwargs["dir"] = sort, dir
         data = get_inventory_analytics(**kwargs)
         rows = {"top_surplus": data.top_surplus.rows, "non_moving": data.non_moving.rows}.get(table)
     elif page == "abc-ved":
-        data = get_abc_ved_analytics(**kwargs)
+        data = get_abc_ved_analytics(sort=sort, dir=dir, **kwargs)
         rows = {"table": data.table.rows}.get(table)
     elif page == "consumption":
-        data = get_consumption_analytics(**kwargs)
+        data = get_consumption_analytics(sort=sort, dir=dir, **kwargs)
         rows = {"movers": data.movers.rows, "level_shifts": data.level_shifts.rows}.get(table)
     elif page == "vendors":
-        data = get_vendors_analytics(**kwargs)
+        data = get_vendors_analytics(sort=sort, dir=dir, **kwargs)
         rows = {"scorecard": data.scorecard.rows, "single_source": data.single_source.rows}.get(table)
     elif page == "orders":
-        data = get_orders_analytics(**kwargs)
+        data = get_orders_analytics(sort=sort, dir=dir, **kwargs)
         rows = {"at_risk": data.at_risk.rows}.get(table)
     elif page == "impact":
-        data = get_impact_analytics(**kwargs)
+        data = get_impact_analytics(sort=sort, dir=dir, **kwargs)
         rows = {"by_depot": data.by_depot.rows}.get(table)
 
     if rows is None:

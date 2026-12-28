@@ -46,6 +46,28 @@ def test_proposals_list_and_filter_by_status(seeded_run):
     assert all(r["status"] == "pending" for r in pending["rows"])
 
 
+def test_proposals_depot_filter_only_returns_that_depot(seeded_run):
+    all_rows = client.get("/sanchay/proposals", params={"workspace": "default", "page_size": 500}).json()["rows"]
+    depots_present = {r["depot_code"] for r in all_rows}
+    if len(depots_present) < 2:
+        pytest.skip("sample only has one depot represented")
+    target = next(iter(depots_present))
+    expected_count = sum(1 for r in all_rows if r["depot_code"] == target)
+
+    filtered = client.get("/sanchay/proposals", params={"workspace": "default", "depot": target, "page_size": 500}).json()
+    assert filtered["total"] == expected_count
+    assert all(r["depot_code"] == target for r in filtered["rows"])
+
+    # a controlling_officer (no rights restriction on viewing) still
+    # gets the same depot-filtered result - depot= is a plain filter,
+    # not a rights check (_proposal_rights only gates deciding)
+    as_controlling = client.get(
+        "/sanchay/proposals", params={"workspace": "default", "depot": target, "page_size": 500},
+        headers={"X-Role": "controlling_officer"},
+    ).json()
+    assert as_controlling["total"] == expected_count
+
+
 def test_proposal_detail_has_options_reasons_and_rights(seeded_run):
     proposal = _a_pending_proposal()
     if proposal is None:

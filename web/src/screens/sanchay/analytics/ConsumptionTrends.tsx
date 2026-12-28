@@ -8,6 +8,7 @@ import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { LineChart } from "@/components/ui/charts/LineChart";
 import { Heatmap } from "@/components/ui/charts/Heatmap";
 import { BarChart } from "@/components/ui/charts/BarChart";
+import { SortTh } from "@/components/ui/SortableTable";
 
 const CALENDAR_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -17,6 +18,8 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.sort) params.set("sort", filters.sort);
+  if (filters.dir) params.set("dir", filters.dir);
   params.set("page", String(page));
   return `/analytics/consumption?${params.toString()}`;
 }
@@ -105,11 +108,11 @@ export function ConsumptionTrends({ data, filters, page }: { data: ConsumptionOu
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Item</th>
-                    <th className="py-2 px-2 font-semibold">Depot</th>
-                    <th className="py-2 px-2 font-semibold text-right">Last 6 months</th>
-                    <th className="py-2 px-2 font-semibold text-right">Prior 6 months</th>
-                    <th className="py-2 px-2 font-semibold text-right">Change</th>
+                    <SortTh label="Item" sortKey="description" />
+                    <SortTh label="Depot" sortKey="depot_code" />
+                    <SortTh label="Last 6 months" align="right" sortKey="last_6mo" />
+                    <SortTh label="Prior 6 months" align="right" sortKey="prior_6mo" />
+                    <SortTh label="Change" align="right" sortKey="change_pct" />
                   </tr>
                 </thead>
                 <tbody>
