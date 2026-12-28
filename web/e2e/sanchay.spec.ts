@@ -221,18 +221,22 @@ test.describe("decision flows", () => {
     const res = await request.get(`${API_BASE}/sanchay/proposals?status=pending&workspace=default&depot=WD-A&page_size=5`, {
       headers: { "X-Role": "stores_officer", "X-Depot": "WD-A" },
     });
-    const rows = (await res.json()).rows as { id: number }[];
+    const rows = (await res.json()).rows as { id: number; transfer_qty: number }[];
     if (rows.length === 0) test.skip(true, "no decidable pending proposal at WD-A");
+    // Doubling the drafted quantity, instead of a hardcoded number, stays
+    // a multiple of the item's own pack size (the save rejects anything
+    // that isn't) no matter which pending proposal happens to be picked.
+    const newQty = rows[0].transfer_qty * 2;
     await page.goto(`/proposals/${rows[0].id}`);
     const transferInput = page.getByLabel("Transfer quantity");
     if ((await transferInput.count()) === 0) test.skip(true, "proposal is no longer decidable");
     await transferInput.click();
     await transferInput.press("ControlOrMeta+a");
-    await transferInput.pressSequentially("42", { delay: 20 });
+    await transferInput.pressSequentially(String(newQty), { delay: 20 });
     await page.getByRole("button", { name: "Change and approve", exact: true }).click();
     await expect(page.getByText("Saved with your changes")).toBeVisible();
     const transferRow = page.locator("div", { hasText: "Transfer quantity" }).last();
-    await expect(transferRow).toContainText("42");
+    await expect(transferRow).toContainText(newQty.toLocaleString("en-IN"));
   });
 
   test("Reject: dialog stays disabled until a reason is picked, then records the rejection", async ({ page, request }) => {
@@ -316,7 +320,10 @@ test.describe("other feature flows", () => {
     const sendBtn = page.getByRole("button", { name: /Send/ });
     if (await sendBtn.count()) {
       await sendBtn.click();
-      await expect(page.getByText(/Sent|sent/)).toBeVisible();
+      // Scoped to the history card - a bare /Sent|sent/ regex also
+      // matches "Essential" (the criticality label elsewhere on this
+      // page) as a substring, a pre-existing false-positive match.
+      await expect(page.getByText("Change history").locator("..").getByText("Policy sent for approval")).toBeVisible();
     }
   });
 });

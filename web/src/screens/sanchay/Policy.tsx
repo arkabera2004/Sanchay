@@ -4,7 +4,11 @@ import { useState } from "react";
 import type { PolicyOut } from "@/lib/api";
 import { savePolicyDraft, sendPolicyDraft, previewPolicyDraft, type PolicyPreview } from "@/lib/actions";
 import { RadioDot } from "@/components/ui/RadioDot";
-import { formatMoneyIndian } from "@/lib/format";
+import { formatMoneyIndian, formatShortDate } from "@/lib/format";
+
+function humanizeAction(action: string): string {
+  return action.charAt(0).toUpperCase() + action.slice(1).replace(/_/g, " ");
+}
 
 const CRITICALITY_META: Record<string, { label: string; description: string; review: string }> = {
   safety: { label: "Safety", description: "A shortage stops a wagon", review: "Weekly" },
@@ -179,8 +183,8 @@ export function Policy({ data }: { data: PolicyOut }) {
             <div className="flex flex-col divide-y divide-line">
               {data.change_history.map((h, i) => (
                 <div key={i} className="py-2 ts-body">
-                  <div className="text-muted ts-small">{String(h.ts).slice(0, 10)}</div>
-                  <div>{h.action as string}</div>
+                  <div className="text-muted ts-small">{formatShortDate(h.ts as string)}</div>
+                  <div>{humanizeAction(h.action as string)}</div>
                 </div>
               ))}
               {data.change_history.length === 0 ? <p className="text-muted ts-body py-2">No changes yet.</p> : null}
