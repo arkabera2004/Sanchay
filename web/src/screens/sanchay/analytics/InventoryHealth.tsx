@@ -20,21 +20,6 @@ const CRITICALITY_COLORS: Record<string, string> = {
 
 type InventoryFilters = AnalyticsFilters & { non_moving_sort?: string; non_moving_dir?: string };
 
-function hrefForPage(filters: InventoryFilters, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  if (filters.non_moving_sort) params.set("non_moving_sort", filters.non_moving_sort);
-  if (filters.non_moving_dir) params.set("non_moving_dir", filters.non_moving_dir);
-  params.set("page", String(page));
-  return `/analytics/inventory?${params.toString()}`;
-}
-
 function EmptyState() {
   return (
     <div className="card p-10 flex flex-col items-center gap-2 text-center">
@@ -168,7 +153,7 @@ export function InventoryHealth({
             )}
           </div>
 
-          <Pagination total={data.top_surplus.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.top_surplus.total} page={page} pageSize={pageSize} />
 
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
@@ -207,7 +192,7 @@ export function InventoryHealth({
             )}
           </div>
 
-          <Pagination total={data.non_moving.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.non_moving.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>

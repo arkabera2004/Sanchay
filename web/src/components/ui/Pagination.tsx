@@ -12,22 +12,23 @@ const PAGE_SIZE_OPTIONS = [
 
 /** U9 - every paginated table shows "Showing 1-10 of 1,915" (Indian
  * number format) and a rows-per-page Select (10/25/50), both kept in
- * the URL; Previous/Next (built via `hrefForPage`, same helper each
- * screen already uses for its own filters/sort/search) keep every
- * other param untouched. `pageSizeParam` namespaces the rows-per-page
- * URL param for a page with more than one independently-paginated
- * table, same convention as SortTh's `paramPrefix`. */
+ * the URL. Builds Previous/Next/page-size hrefs itself straight off
+ * the current URL's own searchParams (same approach as SortTh) -
+ * a function prop here would cross the Server->Client Component
+ * boundary and 500 ("Functions cannot be passed directly to Client
+ * Components", React error #441). `pageSizeParam` namespaces the
+ * rows-per-page URL param for a page with more than one
+ * independently-paginated table, same convention as SortTh's
+ * `paramPrefix`. */
 export function Pagination({
   total,
   page,
   pageSize,
-  hrefForPage,
   pageSizeParam = "page_size",
 }: {
   total: number;
   page: number;
   pageSize: number;
-  hrefForPage: (page: number) => string;
   pageSizeParam?: string;
 }) {
   const router = useRouter();
@@ -37,6 +38,12 @@ export function Pagination({
   if (total === 0) return null;
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
+
+  function hrefForPage(targetPage: number): string {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", String(targetPage));
+    return `${pathname}?${params.toString()}`;
+  }
 
   function changePageSize(value: string) {
     const params = new URLSearchParams(searchParams.toString());

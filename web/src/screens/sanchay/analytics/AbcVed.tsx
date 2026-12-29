@@ -13,20 +13,6 @@ import { Pagination } from "@/components/ui/Pagination";
 const ABC_ROWS = ["A", "B", "C"];
 const VED_COLS = ["V", "E", "D"];
 
-function hrefForPage(filters: AnalyticsFilters & { cell?: string }, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.cell) params.set("cell", filters.cell);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  params.set("page", String(page));
-  return `/analytics/abc-ved?${params.toString()}`;
-}
-
 export function AbcVed({
   data,
   filters,
@@ -153,7 +139,7 @@ export function AbcVed({
             )}
           </div>
 
-          <Pagination total={data.table.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.table.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>

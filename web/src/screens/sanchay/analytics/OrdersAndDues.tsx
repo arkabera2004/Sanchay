@@ -9,19 +9,6 @@ import { BarChart } from "@/components/ui/charts/BarChart";
 import { SortTh } from "@/components/ui/SortableTable";
 import { Pagination } from "@/components/ui/Pagination";
 
-function hrefForPage(filters: AnalyticsFilters, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  params.set("page", String(page));
-  return `/analytics/orders?${params.toString()}`;
-}
-
 export function OrdersAndDues({ data, filters, page, pageSize }: { data: OrdersOut; filters: AnalyticsFilters; page: number; pageSize: number }) {
   const noData = data.open_orders.count === 0 && data.at_risk.total === 0;
 
@@ -140,7 +127,7 @@ export function OrdersAndDues({ data, filters, page, pageSize }: { data: OrdersO
             )}
           </div>
 
-          <Pagination total={data.at_risk.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.at_risk.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>

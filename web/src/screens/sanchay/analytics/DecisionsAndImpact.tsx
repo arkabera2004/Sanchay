@@ -19,21 +19,6 @@ const STATUS_COLORS: Record<string, string> = {
   rejected: "var(--color-fail)",
 };
 
-function hrefForPage(filters: AnalyticsFilters, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  if (filters.pattern_sort) params.set("pattern_sort", filters.pattern_sort);
-  if (filters.pattern_dir) params.set("pattern_dir", filters.pattern_dir);
-  params.set("page", String(page));
-  return `/analytics/impact?${params.toString()}`;
-}
-
 export function DecisionsAndImpact({
   data,
   filters,
@@ -182,7 +167,7 @@ export function DecisionsAndImpact({
             )}
           </div>
 
-          <Pagination total={data.by_depot.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.by_depot.total} page={page} pageSize={pageSize} />
         </>
     </div>
   );

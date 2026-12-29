@@ -17,21 +17,6 @@ function bandTone(band: string): "pass" | "amber" | "fail" {
   return "fail";
 }
 
-function hrefForPage(filters: AnalyticsFilters & { single_source_sort?: string; single_source_dir?: string }, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  if (filters.single_source_sort) params.set("single_source_sort", filters.single_source_sort);
-  if (filters.single_source_dir) params.set("single_source_dir", filters.single_source_dir);
-  params.set("page", String(page));
-  return `/analytics/vendors?${params.toString()}`;
-}
-
 export function VendorPerformance({
   data,
   filters,
@@ -126,7 +111,7 @@ export function VendorPerformance({
             )}
           </div>
 
-          <Pagination total={data.scorecard.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.scorecard.total} page={page} pageSize={pageSize} />
 
           <div className="grid grid-cols-2 gap-4">
             <div className="card p-5">
@@ -183,7 +168,7 @@ export function VendorPerformance({
             )}
           </div>
 
-          <Pagination total={data.single_source.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.single_source.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>

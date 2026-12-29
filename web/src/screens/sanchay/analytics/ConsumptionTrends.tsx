@@ -13,21 +13,6 @@ import { Pagination } from "@/components/ui/Pagination";
 
 const CALENDAR_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function hrefForPage(filters: AnalyticsFilters, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  if (filters.level_shift_sort) params.set("level_shift_sort", filters.level_shift_sort);
-  if (filters.level_shift_dir) params.set("level_shift_dir", filters.level_shift_dir);
-  params.set("page", String(page));
-  return `/analytics/consumption?${params.toString()}`;
-}
-
 export function ConsumptionTrends({
   data,
   filters,
@@ -140,7 +125,7 @@ export function ConsumptionTrends({
             )}
           </div>
 
-          <Pagination total={data.movers.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.movers.total} page={page} pageSize={pageSize} />
 
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
@@ -180,7 +165,7 @@ export function ConsumptionTrends({
             )}
           </div>
 
-          <Pagination total={data.level_shifts.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+          <Pagination total={data.level_shifts.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>
