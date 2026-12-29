@@ -83,7 +83,7 @@ test.describe("analytics: CSV export", () => {
 test.describe("analytics: ABC-VED heatmap cell click", () => {
   test("clicking a matrix cell filters the items table to that cell", async ({ page }) => {
     await page.goto("/analytics/abc-ved");
-    const firstCell = page.getByRole("img", { name: /ABC x VED/ }).locator("rect").first();
+    const firstCell = page.getByRole("img", { name: /ABC x VED/ }).locator("div[role='button']").first();
     await firstCell.click({ force: true });
     await page.waitForURL(/cell=/);
     const url = new URL(page.url());
@@ -100,7 +100,7 @@ test.describe("analytics: ABC-VED heatmap cell click", () => {
     await page.goto("/analytics/abc-ved");
     const matrix = page.getByRole("img", { name: /ABC x VED/ });
     const tooltip = matrix.locator(".pointer-events-none.whitespace-nowrap");
-    await matrix.locator("g[role='button']").first().hover();
+    await matrix.locator("div[role='button']").first().hover();
     await expect(tooltip).toBeVisible();
     await page.mouse.move(0, 0);
     await expect(tooltip).toBeHidden();

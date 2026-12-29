@@ -38,12 +38,14 @@ export function AbcVed({
   }
   const clearCellHref = filters.cell ? cellHref(filters.cell) : "/analytics/abc-ved";
 
-  // Colour each Control guide row's cell chip the same as its matrix cell.
-  const matrixValues = data.matrix.map((m) => m.value);
-  const matrixMin = matrixValues.length ? Math.min(...matrixValues) : 0;
-  const matrixMax = matrixValues.length ? Math.max(...matrixValues) : 1;
-  const stepFor = (v: number) => (matrixMax === matrixMin ? 3 : 1 + Math.min(4, Math.floor(((v - matrixMin) / (matrixMax - matrixMin)) * 5)));
-  const matrixByCell = new Map(data.matrix.map((m) => [`${m.abc}${m.ved}`, m]));
+  // The Control guide used to be its own card; its rule now lives on each
+  // matrix cell as a small pill, e.g. "Weekly · tight".
+  const cellPills = Object.fromEntries(
+    Object.entries(data.control_guide).map(([cell, guide]) => {
+      const [review, control] = guide.split(", ");
+      return [cell, `${review.charAt(0).toUpperCase()}${review.slice(1)} · ${control}`];
+    }),
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -76,59 +78,22 @@ export function AbcVed({
             <StatCard label="CD items" value={String(data.stat_cards.cd_items.count)} subtext={formatMoneyIndian(data.stat_cards.cd_items.value)} />
           </div>
 
-          <div className="grid grid-cols-[3fr_2fr] gap-4">
-            <div className="card p-5">
-              <h2 className="ts-section font-semibold mb-3">ABC x VED matrix</h2>
-              <Heatmap
-                title="Item count and value by ABC x VED cell"
-                rows={ABC_ROWS}
-                cols={VED_COLS}
-                cells={data.matrix.map((c) => ({ row: c.abc, col: c.ved, value: c.value, label: String(c.count) }))}
-                valueFormat="money"
-                cellClickParam="cell"
-                rowCaptions={ABC_CAPTIONS}
-                colCaptions={VED_CAPTIONS}
-                legendLabel="Annual value"
-              />
-              <p className="ts-small text-muted mt-2">Number is item count; colour is annual value. Click a cell to filter the table below to it.</p>
-            </div>
-            <div className="card p-5">
-              <h2 className="ts-section font-semibold mb-3">Control guide</h2>
-              <table className="w-full ts-body">
-                <thead>
-                  <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Cell</th>
-                    <th className="py-2 px-2 font-semibold">Review</th>
-                    <th className="py-2 px-2 font-semibold">Control</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(data.control_guide).map(([cell, guide]) => {
-                    const [review, control] = guide.split(", ");
-                    const matrixValue = matrixByCell.get(cell)?.value;
-                    const step = matrixValue != null ? stepFor(matrixValue) : 1;
-                    const darkText = step >= 4;
-                    const isSelected = filters.cell === cell;
-                    return (
-                      <tr key={cell} className={`border-t border-line first:border-t-0 ${isSelected ? "bg-action-bg" : ""}`}>
-                        <td className="py-2.5 px-2">
-                          <Link href={cellHref(cell)} className="flex items-center gap-2">
-                            <span
-                              className="w-7 h-7 rounded-md flex items-center justify-center font-semibold text-xs shrink-0"
-                              style={{ background: `var(--color-heat-${step})`, color: darkText ? "white" : "var(--color-ink)" }}
-                            >
-                              {cell}
-                            </span>
-                          </Link>
-                        </td>
-                        <td className="py-2.5 px-2">{review}</td>
-                        <td className="py-2.5 px-2 text-muted">{control}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <div className="card p-5">
+            <h2 className="ts-section font-semibold mb-3">ABC x VED matrix</h2>
+            <Heatmap
+              title="Item count and value by ABC x VED cell"
+              rows={ABC_ROWS}
+              cols={VED_COLS}
+              cells={data.matrix.map((c) => ({ row: c.abc, col: c.ved, value: c.value, label: String(c.count) }))}
+              valueFormat="money"
+              cellClickParam="cell"
+              rowCaptions={ABC_CAPTIONS}
+              colCaptions={VED_CAPTIONS}
+              legendLabel="Annual value"
+              variant="spacious"
+              cellPills={cellPills}
+              helperText="Count = items · colour = annual value · click a cell to filter the table"
+            />
           </div>
 
           <div className="card p-5">
