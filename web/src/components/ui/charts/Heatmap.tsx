@@ -218,6 +218,91 @@ export function Heatmap({
     );
   }
 
+  // Dense single-value grid (A3's seasonality index) - same `1fr` columns
+  // as the spacious variant above, a fixed 32px row height, one small
+  // value per cell. This replaces the SVG return below it, which is now
+  // unreachable for every variant value and is deleted in the next commit
+  // (kept as one smaller insert-only commit, then a pure-delete commit,
+  // instead of one large replace-in-place diff).
+  if (variant === "compact") {
+    return (
+      <div>
+        <div
+          role="img"
+          aria-label={title}
+          className="grid w-full"
+          style={{ gridTemplateColumns: `${LABEL_W}px repeat(${cols.length}, 1fr)`, gap: 2 }}
+        >
+          <div />
+          {cols.map((c) => (
+            <div key={c} className="flex items-end justify-center pb-1">
+              <span className="ts-small font-semibold text-ink">{c}</span>
+            </div>
+          ))}
+          {rows.map((r) => (
+            <Fragment key={r}>
+              <div className="flex items-center justify-end pr-2" style={{ height: 32 }}>
+                <span className="ts-small font-medium text-ink truncate">{r}</span>
+              </div>
+              {cols.map((c) => {
+                const v = value(r, c);
+                const step = v === null ? 1 : stepFor(v);
+                const darkText = step >= 4;
+                const isSelected = selectedCell === `${r}${c}`;
+                const isHovered = hoverCell?.row === r && hoverCell?.col === c;
+                return (
+                  <div
+                    key={c}
+                    role={cellClickParam ? "button" : "img"}
+                    tabIndex={0}
+                    aria-label={`${r}, ${c}: ${v === null ? "no items" : formatValue(v)}`}
+                    aria-pressed={cellClickParam ? isSelected : undefined}
+                    onClick={() => handleCellClick(r, c)}
+                    onMouseEnter={() => setHoverCell({ row: r, col: c })}
+                    onMouseLeave={() => setHoverCell(null)}
+                    onFocus={() => setHoverCell({ row: r, col: c })}
+                    onBlur={() => setHoverCell(null)}
+                    className="relative flex items-center justify-center"
+                    style={{
+                      height: 32,
+                      borderRadius: "var(--radius-card)",
+                      background: `var(--color-heat-${step})`,
+                      border: isSelected ? "2px solid var(--color-action)" : isHovered ? "2px solid var(--color-ink)" : "2px solid transparent",
+                      cursor: cellClickParam ? "pointer" : "default",
+                    }}
+                  >
+                    {isSelected ? (
+                      <div className="absolute inset-0 pointer-events-none" style={{ background: "var(--color-action-bg)", opacity: 0.35, borderRadius: "var(--radius-card)" }} />
+                    ) : null}
+                    <span className="text-[12px] tabular-nums" style={{ color: darkText ? "white" : "var(--color-ink)" }}>
+                      {v === null ? "0" : (labelFor(r, c) ?? formatValue(v))}
+                    </span>
+                  </div>
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 mt-2 ts-small text-muted flex-wrap">
+          <span>{legendLabel}</span>
+          <span>Low</span>
+          <span className="flex h-2 w-20 rounded-full overflow-hidden">
+            {[1, 2, 3, 4, 5].map((step) => (
+              <span key={step} className="flex-1" style={{ backgroundColor: `var(--color-heat-${step})` }} />
+            ))}
+          </span>
+          <span>High</span>
+          {helperText ? <span>· {helperText}</span> : null}
+        </div>
+        <ChartDataTable
+          caption={title}
+          columns={["", ...cols]}
+          rows={rows.map((r) => [r, ...cols.map((c) => { const v = value(r, c); return v === null ? "0" : formatValue(v); })])}
+        />
+      </div>
+    );
+  }
+
   return (
     <div>
       <div role="img" aria-label={title} className="relative inline-block" style={{ maxWidth: width }}>
