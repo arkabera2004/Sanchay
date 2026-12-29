@@ -41,6 +41,31 @@ test.describe("link checker + screenshot pass", () => {
   }
 });
 
+const ANALYTICS_PAGES = ["inventory", "abc-ved", "consumption", "vendors", "orders", "impact"];
+
+test.describe("analytics pages", () => {
+  for (const slug of ANALYTICS_PAGES) {
+    test(`${slug} loads with real numbers, no console error`, async ({ page }) => {
+      // Direct page.goto (not a sidebar click) - these routes aren't in
+      // SIDEBAR_LINKS, so the link checker above never visits them. A
+      // Server Component passing a function prop to a Client Component
+      // (Pagination's old `hrefForPage` prop) 500s with a minified RSC
+      // error that only ever showed up here, not in tsc/eslint/build.
+      const errors: string[] = [];
+      page.on("console", (msg) => {
+        if (msg.type() === "error" && !msg.text().includes("_next/hmr")) errors.push(msg.text());
+      });
+      page.on("pageerror", (err) => errors.push(err.message));
+
+      await page.goto(`/analytics/${slug}`);
+      await expect(page.locator("h1").first()).toBeVisible();
+      await expect(page.getByText(/couldn.?t load/i)).toHaveCount(0);
+      await page.screenshot({ path: `e2e/screenshots/analytics-${slug}.png`, fullPage: true });
+      expect(errors, `console errors on analytics/${slug}: ${errors.join("; ")}`).toEqual([]);
+    });
+  }
+});
+
 test.describe("feature checklist", () => {
   test("Home: decide-first list links into a real proposal", async ({ page }) => {
     await page.goto("/");
