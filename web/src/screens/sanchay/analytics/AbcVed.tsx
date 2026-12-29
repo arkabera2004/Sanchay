@@ -64,7 +64,7 @@ export function AbcVed({
             <StatCard label="CD items" value={String(data.stat_cards.cd_items.count)} subtext={formatMoneyIndian(data.stat_cards.cd_items.value)} />
           </div>
 
-          <div className="grid grid-cols-[2fr_1fr] gap-4">
+          <div className="grid grid-cols-[3fr_2fr] gap-4">
             <div className="card p-5">
               <h2 className="ts-section font-semibold mb-3">ABC x VED matrix</h2>
               <Heatmap
