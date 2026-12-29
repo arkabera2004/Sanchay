@@ -613,6 +613,15 @@ class PatternCounts(BaseModel):
     New: int = 0
 
 
+class FamilySummaryRow(BaseModel):
+    family: str
+    issues_12mo: float
+    share_pct: float
+    change_pct: float
+    peak_month: str | None
+    sparkline: list[float]
+
+
 class ConsumptionOut(BaseModel):
     issues_value_12mo: float
     growth_pct: float
@@ -620,6 +629,7 @@ class ConsumptionOut(BaseModel):
     by_family_month: list[FamilyMonthPoint]
     seasonality: list[SeasonalityPoint]
     issues_per_100_wagons: list[WagonsPoint]
+    families_summary: list[FamilySummaryRow]
     movers: MoversOut
     level_shifts: LevelShiftsOut
 

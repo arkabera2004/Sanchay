@@ -389,6 +389,7 @@ export type AnalyticsFilters = {
   family?: string;
   criticality?: string;
   months?: string;
+  q?: string;
   sort?: string;
   dir?: string;
 };
@@ -462,6 +463,7 @@ export type ConsumptionOut = {
   by_family_month: { family: string; month: string; qty: number }[];
   seasonality: { family: string; calendar_month: number; index: number }[];
   issues_per_100_wagons: { depot_code: string; value: number }[];
+  families_summary: { family: string; issues_12mo: number; share_pct: number; change_pct: number; peak_month: string | null; sparkline: number[] }[];
   movers: {
     total: number;
     page: number;
@@ -479,7 +481,7 @@ export type ConsumptionOut = {
 export function getConsumptionAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<ConsumptionOut>("/sanchay/analytics/consumption", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    q: filters.q, page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
   });
 }
 

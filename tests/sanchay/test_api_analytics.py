@@ -291,3 +291,41 @@ def test_impact_accuracy_by_pattern_matches_the_accuracy_pages_own_numbers(seede
         assert match is not None, row
         assert row["sanchay_accuracy_pct"] == pytest.approx(match["accuracy_pct"])
         assert row["aac_accuracy_pct"] == pytest.approx(match["aac_accuracy_pct"])
+
+
+def test_consumption_families_summary_covers_every_family_and_sums_to_the_total(seeded_run):
+    """U1: the 'Families at a glance' table must list every family
+    (never a subset) and each row's share_pct, against the sum of
+    every family's issues_12mo, must add to ~100%."""
+    body = client.get("/sanchay/analytics/consumption", params={}).json()
+    summary = body["families_summary"]
+    assert len(summary) > 0
+    families_in_summary = {r["family"] for r in summary}
+    families_in_chart = {p["family"] for p in body["by_family_month"]}
+    assert families_in_chart <= families_in_summary
+
+    total_issues = sum(r["issues_12mo"] for r in summary)
+    total_share = sum(r["share_pct"] for r in summary)
+    assert total_share == pytest.approx(1.0, abs=0.01) if total_issues > 0 else total_share == 0
+
+    for row in summary:
+        assert len(row["sparkline"]) == 12
+
+
+def test_consumption_movers_q_filters_by_pl_number_or_description(seeded_run):
+    """U2: the movers table's new q= param must narrow to matching
+    rows only, by PL number (with or without its internal space) or
+    item description, same convention as /sanchay/items' own q."""
+    unfiltered = client.get("/sanchay/analytics/consumption", params={"page_size": 2000}).json()
+    rows = unfiltered["movers"]["rows"]
+    if not rows:
+        pytest.skip("no movers in this seeded run to search for")
+    target = rows[0]
+
+    by_pl = client.get("/sanchay/analytics/consumption", params={"q": target["pl_number"], "page_size": 2000}).json()
+    assert any(r["pl_number"] == target["pl_number"] for r in by_pl["movers"]["rows"])
+    assert all(target["pl_number"].replace(" ", "").lower() in r["pl_number"].replace(" ", "").lower()
+               or target["description"].lower() in r["description"].lower() for r in by_pl["movers"]["rows"])
+
+    no_match = client.get("/sanchay/analytics/consumption", params={"q": "zzzznotarealitem", "page_size": 2000}).json()
+    assert no_match["movers"]["rows"] == []

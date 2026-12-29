@@ -2,11 +2,15 @@ import Link from "next/link";
 import { depotName, formatMoneyIndian } from "@/lib/format";
 import type { ImpactOut, AnalyticsFilters } from "@/lib/api";
 import { StatCard } from "@/components/ui/StatCard";
-import { AppIcon } from "@/components/ui/icons";
 import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { StackedBar } from "@/components/ui/charts/StackedBar";
+import { CompactDecisionsSummary } from "@/components/ui/charts/CompactDecisionsSummary";
 import { SortTh } from "@/components/ui/SortableTable";
+
+/** U4 - a weekly stacked bar with 0-2 total decisions reads as a
+ * broken, mostly-empty chart, not "nothing much has happened yet". */
+const FEW_DECISIONS_CUTOFF = 3;
 
 const STATUS_COLORS: Record<string, string> = {
   approved: "var(--color-pass)",
@@ -27,7 +31,11 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
 }
 
 export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; filters: AnalyticsFilters; page: number }) {
-  const noData = data.decided_count === 0 && data.by_depot.total === 0;
+  const fewDecisions = data.decided_count < FEW_DECISIONS_CUTOFF;
+  const weekTotals = data.by_week.reduce(
+    (sum, w) => ({ approved: sum.approved + w.approved, changed: sum.changed + w.changed, rejected: sum.rejected + w.rejected }),
+    { approved: 0, changed: 0, rejected: 0 },
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -41,18 +49,7 @@ export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; f
 
       <AnalyticsFilterBar />
 
-      {noData ? (
-        <div className="card p-10 flex flex-col items-center gap-2 text-center">
-          <span className="w-12 h-12 rounded-full bg-surface-2 flex items-center justify-center mb-1">
-            <AppIcon name="search" className="w-5 h-5 text-muted" />
-          </span>
-          <p className="font-semibold">No decisions match these filters</p>
-          <Link href="/analytics/impact" className="btn-secondary mt-2">
-            Clear filters
-          </Link>
-        </div>
-      ) : (
-        <>
+      <>
           <div className="grid grid-cols-4 gap-4">
             <StatCard label="Decided" value={String(data.decided_count)} />
             <StatCard label="Approval rate" value={`${(data.approval_rate * 100).toFixed(0)}%`} />
@@ -67,13 +64,17 @@ export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; f
           <div className="grid grid-cols-[2fr_1fr] gap-4">
             <div className="card p-5">
               <h2 className="ts-section font-semibold mb-3">Approved, changed, rejected per week</h2>
-              <StackedBar
-                title="Approved, changed, rejected per week"
-                data={data.by_week.map((w) => ({ label: w.week, segments: { approved: w.approved, changed: w.changed, rejected: w.rejected } }))}
-                segmentKeys={["approved", "changed", "rejected"]}
-                segmentColors={STATUS_COLORS}
-                valueFormat="plain"
-              />
+              {fewDecisions ? (
+                <CompactDecisionsSummary approved={weekTotals.approved} changed={weekTotals.changed} rejected={weekTotals.rejected} />
+              ) : (
+                <StackedBar
+                  title="Approved, changed, rejected per week"
+                  data={data.by_week.map((w) => ({ label: w.week, segments: { approved: w.approved, changed: w.changed, rejected: w.rejected } }))}
+                  segmentKeys={["approved", "changed", "rejected"]}
+                  segmentColors={STATUS_COLORS}
+                  valueFormat="plain"
+                />
+              )}
             </div>
             <div className="card p-5">
               <h2 className="ts-section font-semibold mb-3">Reject reasons</h2>
@@ -180,7 +181,6 @@ export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; f
             ) : null}
           </div>
         </>
-      )}
     </div>
   );
 }

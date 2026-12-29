@@ -165,14 +165,20 @@ test.describe("analytics: chart interactions", () => {
     await expect(page.locator("div.card.pointer-events-none")).toBeVisible();
   });
 
-  test("clicking a legend entry on Monthly issues by family toggles that line", async ({ page }) => {
+  test("Issues per month never draws more than 2 lines, and a Family row click moves its selection", async ({ page }) => {
     await page.goto("/analytics/consumption");
-    const legendButtons = page.locator("button[aria-pressed]");
-    const first = legendButtons.first();
-    await expect(first).toHaveAttribute("aria-pressed", /true|false/);
-    const before = await first.getAttribute("aria-pressed");
-    await first.click();
-    await expect(first).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+    const chart = page.getByRole("img", { name: "Issues per month" });
+    await expect(chart.locator("polyline")).toHaveCount(1); // "All families" by default - one line
+
+    const familiesTable = page.locator("table").filter({ has: page.locator("th", { hasText: "Issues (12mo)" }) });
+    const firstRow = familiesTable.locator("tbody tr").first();
+    const family = (await firstRow.locator("td").first().innerText()).trim();
+    await firstRow.click();
+    await expect(page.getByLabel("Line chart family")).toContainText(family);
+    await expect(chart.locator("polyline")).toHaveCount(1); // still one line, just a different family
+
+    await page.getByLabel("Compare with a second family").selectOption({ index: 1 });
+    await expect(chart.locator("polyline")).toHaveCount(2); // a compare line adds exactly one more
   });
 });
 
