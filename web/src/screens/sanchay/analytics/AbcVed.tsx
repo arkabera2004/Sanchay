@@ -12,6 +12,8 @@ import { Pagination } from "@/components/ui/Pagination";
 
 const ABC_ROWS = ["A", "B", "C"];
 const VED_COLS = ["V", "E", "D"];
+const ABC_CAPTIONS: Record<string, string> = { A: "Top 70% value", B: "Next 20%", C: "Last 10%" };
+const VED_CAPTIONS: Record<string, string> = { V: "Vital & safety", E: "Essential", D: "Desirable" };
 
 export function AbcVed({
   data,
@@ -67,6 +69,8 @@ export function AbcVed({
                 cells={data.matrix.map((c) => ({ row: c.abc, col: c.ved, value: c.value, label: String(c.count) }))}
                 valueFormat="money"
                 cellClickParam="cell"
+                rowCaptions={ABC_CAPTIONS}
+                colCaptions={VED_CAPTIONS}
               />
               <p className="ts-small text-muted mt-2">Number is item count; colour is annual value. Click a cell to filter the table below to it.</p>
             </div>

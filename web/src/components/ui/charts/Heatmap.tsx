@@ -5,10 +5,9 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { ChartDataTable } from "./ChartDataTable";
 import { resolveValueFormat, type ValueFormat } from "./valueFormat";
 
-const CELL = 56;
-const CELL_H = 40;
-const LABEL_W = 110;
-const LABEL_H = 24;
+const CELL = 104;
+const CELL_H = 68;
+const LABEL_H = 40;
 
 /** Row x column heatmap with a colour-scale legend - used for A2's
  * ABC x VED matrix and A3's seasonality index. Cell colour is the
@@ -24,6 +23,8 @@ export function Heatmap({
   title,
   valueFormat = "plain",
   cellClickParam,
+  rowCaptions,
+  colCaptions,
 }: {
   rows: string[];
   cols: string[];
@@ -36,6 +37,9 @@ export function Heatmap({
   title: string;
   valueFormat?: ValueFormat;
   cellClickParam?: string;
+  /** One-line caption shown under a row/column's letter, e.g. "Top 70% value". */
+  rowCaptions?: Record<string, string>;
+  colCaptions?: Record<string, string>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -50,6 +54,12 @@ export function Heatmap({
   const min = values.length ? Math.min(...values) : 0;
   const max = values.length ? Math.max(...values) : 1;
   const opacityFor = (v: number) => (max === min ? 0.5 : 0.15 + 0.75 * ((v - min) / (max - min)));
+
+  // Row labels range from a single ABC letter (plus a short caption) to a
+  // full family name ("Pivot and liner parts") - size the label column to
+  // whichever text is actually longest instead of a single fixed width.
+  const labelChars = Math.max(...rows.map((r) => Math.max(r.length, rowCaptions?.[r]?.length ?? 0)));
+  const LABEL_W = Math.max(64, Math.min(160, labelChars * 6 + 24));
 
   const width = LABEL_W + cols.length * CELL;
   const height = LABEL_H + rows.length * CELL_H;
@@ -66,17 +76,32 @@ export function Heatmap({
   return (
     <div>
       <div role="img" aria-label={title} className="relative">
-        <svg width="100%" viewBox={`0 0 ${width} ${height}`}>
+        {/* Intrinsic pixel size, never stretched past it - only width:100%
+            would let a tiny viewBox scale up to fill a wide card, which is
+            what made every number here bigger than the stat-card ones. */}
+        <svg width="100%" style={{ maxWidth: width }} viewBox={`0 0 ${width} ${height}`}>
           {cols.map((c, j) => (
-            <text key={c} x={LABEL_W + j * CELL + CELL / 2} y={LABEL_H - 6} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
-              {c}
-            </text>
+            <g key={c}>
+              <text x={LABEL_W + j * CELL + CELL / 2} y={LABEL_H - 20} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--color-ink)">
+                {c}
+              </text>
+              {colCaptions?.[c] ? (
+                <text x={LABEL_W + j * CELL + CELL / 2} y={LABEL_H - 6} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
+                  {colCaptions[c]}
+                </text>
+              ) : null}
+            </g>
           ))}
           {rows.map((r, i) => (
             <g key={r}>
-              <text x={LABEL_W - 10} y={LABEL_H + i * CELL_H + CELL_H / 2 + 4} textAnchor="end" fontSize={11} fill="var(--color-muted)">
+              <text x={LABEL_W - 10} y={LABEL_H + i * CELL_H + CELL_H / 2 - 2} textAnchor="end" fontSize={13} fontWeight={600} fill="var(--color-ink)">
                 {r}
               </text>
+              {rowCaptions?.[r] ? (
+                <text x={LABEL_W - 10} y={LABEL_H + i * CELL_H + CELL_H / 2 + 12} textAnchor="end" fontSize={11} fill="var(--color-muted)">
+                  {rowCaptions[r]}
+                </text>
+              ) : null}
               {cols.map((c, j) => {
                 const v = value(r, c);
                 return (
@@ -93,11 +118,11 @@ export function Heatmap({
                     aria-label={`${r}, ${c}: ${v === null ? "no data" : formatValue(v)}`}
                   >
                     <rect
-                      x={LABEL_W + j * CELL + 2}
-                      y={LABEL_H + i * CELL_H + 2}
-                      width={CELL - 4}
-                      height={CELL_H - 4}
-                      rx={4}
+                      x={LABEL_W + j * CELL + 3}
+                      y={LABEL_H + i * CELL_H + 3}
+                      width={CELL - 6}
+                      height={CELL_H - 6}
+                      rx={12}
                       fill="var(--color-action)"
                       opacity={v === null ? 0.05 : opacityFor(v)}
                       stroke={hoverCell?.row === r && hoverCell?.col === c ? "var(--color-ink)" : "none"}
@@ -105,13 +130,25 @@ export function Heatmap({
                     />
                     <text
                       x={LABEL_W + j * CELL + CELL / 2}
-                      y={LABEL_H + i * CELL_H + CELL_H / 2 + 4}
+                      y={LABEL_H + i * CELL_H + CELL_H / 2 - 2}
                       textAnchor="middle"
-                      fontSize={11}
+                      fontSize={20}
+                      fontWeight={600}
                       fill={v !== null && opacityFor(v) > 0.55 ? "white" : "var(--color-ink)"}
                     >
                       {v === null ? "-" : (labelFor(r, c) ?? formatValue(v))}
                     </text>
+                    {v !== null && labelFor(r, c) !== undefined && labelFor(r, c) !== formatValue(v) ? (
+                      <text
+                        x={LABEL_W + j * CELL + CELL / 2}
+                        y={LABEL_H + i * CELL_H + CELL_H / 2 + 16}
+                        textAnchor="middle"
+                        fontSize={12}
+                        fill={opacityFor(v) > 0.55 ? "white" : "var(--color-muted)"}
+                      >
+                        {formatValue(v)}
+                      </text>
+                    ) : null}
                   </g>
                 );
               })}
