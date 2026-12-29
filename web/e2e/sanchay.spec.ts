@@ -41,6 +41,31 @@ test.describe("link checker + screenshot pass", () => {
   }
 });
 
+const ANALYTICS_PAGES = ["inventory", "abc-ved", "consumption", "vendors", "orders", "impact"];
+
+test.describe("analytics pages", () => {
+  for (const slug of ANALYTICS_PAGES) {
+    test(`${slug} loads with real numbers, no console error`, async ({ page }) => {
+      // Direct page.goto (not a sidebar click) - these routes aren't in
+      // SIDEBAR_LINKS, so the link checker above never visits them. A
+      // Server Component passing a function prop to a Client Component
+      // (Pagination's old `hrefForPage` prop) 500s with a minified RSC
+      // error that only ever showed up here, not in tsc/eslint/build.
+      const errors: string[] = [];
+      page.on("console", (msg) => {
+        if (msg.type() === "error" && !msg.text().includes("_next/hmr")) errors.push(msg.text());
+      });
+      page.on("pageerror", (err) => errors.push(err.message));
+
+      await page.goto(`/analytics/${slug}`);
+      await expect(page.locator("h1").first()).toBeVisible();
+      await expect(page.getByText(/couldn.?t load/i)).toHaveCount(0);
+      await page.screenshot({ path: `e2e/screenshots/analytics-${slug}.png`, fullPage: true });
+      expect(errors, `console errors on analytics/${slug}: ${errors.join("; ")}`).toEqual([]);
+    });
+  }
+});
+
 test.describe("feature checklist", () => {
   test("Home: decide-first list links into a real proposal", async ({ page }) => {
     await page.goto("/");
@@ -190,6 +215,23 @@ test.describe("accessibility", () => {
 });
 
 test.describe("decision flows", () => {
+  // U10: a decision test leaves its proposal decided unless it undoes
+  // itself - with a fixed-size WD-A pending pool, that drains the pool
+  // run after run until later tests have nothing left to decide (seen
+  // as "2 skipped" in every prior run). Each test records the id it
+  // decided here; afterEach undoes it (within the 30-minute window),
+  // same actor the decision itself used, so the pool is never smaller
+  // after this describe block than before it.
+  const ACTOR = "stores.officer@sanchay.local";
+  let decidedProposalId: number | null = null;
+
+  test.afterEach(async ({ request }) => {
+    if (decidedProposalId !== null) {
+      await request.post(`${API_BASE}/sanchay/proposals/${decidedProposalId}/undo`, { data: { actor: ACTOR } });
+      decidedProposalId = null;
+    }
+  });
+
   test("Approve: confirm dialog gates on the checkbox, then records the decision", async ({ page, request }) => {
     // The default viewer identity only has decision rights at WD-A -
     // looking up a WD-A pending proposal directly (rather than
@@ -204,7 +246,9 @@ test.describe("decision flows", () => {
     if (rows.length === 0) test.skip(true, "no decidable pending proposal at WD-A");
     await page.goto(`/proposals/${rows[0].id}`);
     const approveBtn = page.getByRole("button", { name: "Approve", exact: true });
-    if ((await approveBtn.count()) === 0) test.skip(true, "proposal is no longer decidable");
+    if (!(await approveBtn.waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false))) {
+      test.skip(true, "proposal is no longer decidable");
+    }
     await approveBtn.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -215,6 +259,7 @@ test.describe("decision flows", () => {
     await confirm.click();
     await expect(page.getByText(/Approved by you/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Undo/ })).toBeVisible();
+    decidedProposalId = rows[0].id;
   });
 
   test("Change and approve: editing the quantity then approving records the edited values", async ({ page, request }) => {
@@ -229,7 +274,9 @@ test.describe("decision flows", () => {
     const newQty = rows[0].transfer_qty * 2;
     await page.goto(`/proposals/${rows[0].id}`);
     const transferInput = page.getByLabel("Transfer quantity");
-    if ((await transferInput.count()) === 0) test.skip(true, "proposal is no longer decidable");
+    if (!(await transferInput.waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false))) {
+      test.skip(true, "proposal is no longer decidable");
+    }
     await transferInput.click();
     await transferInput.press("ControlOrMeta+a");
     await transferInput.pressSequentially(String(newQty), { delay: 20 });
@@ -237,6 +284,7 @@ test.describe("decision flows", () => {
     await expect(page.getByText("Saved with your changes")).toBeVisible();
     const transferRow = page.locator("div", { hasText: "Transfer quantity" }).last();
     await expect(transferRow).toContainText(newQty.toLocaleString("en-IN"));
+    decidedProposalId = rows[0].id;
   });
 
   test("Reject: dialog stays disabled until a reason is picked, then records the rejection", async ({ page, request }) => {
@@ -250,7 +298,9 @@ test.describe("decision flows", () => {
     if (rows.length === 0) test.skip(true, "no decidable pending proposal at WD-A");
     await page.goto(`/proposals/${rows[0].id}`);
     const rejectBtn = page.getByRole("button", { name: "Reject", exact: true });
-    if ((await rejectBtn.count()) === 0) test.skip(true, "proposal is no longer decidable");
+    if (!(await rejectBtn.waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false))) {
+      test.skip(true, "proposal is no longer decidable");
+    }
     await rejectBtn.click();
     const dialog = page.getByRole("dialog");
     const confirm = dialog.getByRole("button", { name: "Reject proposal", exact: true });
@@ -259,6 +309,7 @@ test.describe("decision flows", () => {
     await expect(confirm).toBeEnabled();
     await confirm.click();
     await expect(page.getByText(/Decision recorded|Rejected/)).toBeVisible();
+    decidedProposalId = rows[0].id;
   });
 
   test("View-only: a comment can be sent without decision rights", async ({ page, request }) => {
@@ -292,7 +343,9 @@ test.describe("other feature flows", () => {
     }
     await page.goto(`/items/${encodeURIComponent(lowConfidence.pl_number)}/${lowConfidence.depot_code}`);
     const markButton = page.getByRole("button", { name: "Mark as reviewed" });
-    if ((await markButton.count()) === 0) test.skip(true, "this pair's forecast tab isn't Low confidence");
+    if (!(await markButton.waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false))) {
+      test.skip(true, "this pair's forecast tab isn't Low confidence");
+    }
     await markButton.click();
     await expect(page.getByText("Marked as reviewed")).toBeVisible();
   });
@@ -334,7 +387,7 @@ test.describe("other feature flows", () => {
       // Scoped to the history card - a bare /Sent|sent/ regex also
       // matches "Essential" (the criticality label elsewhere on this
       // page) as a substring, a pre-existing false-positive match.
-      await expect(page.getByText("Change history").locator("..").getByText("Policy sent for approval")).toBeVisible();
+      await expect(page.getByText("Change history").locator("..").getByText("Policy sent for approval").first()).toBeVisible();
     }
   });
 });

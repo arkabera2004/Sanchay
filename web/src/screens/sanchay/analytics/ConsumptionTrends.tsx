@@ -9,23 +9,21 @@ import { IssuesPerMonthSection } from "@/components/sanchay/IssuesPerMonthSectio
 import { Heatmap } from "@/components/ui/charts/Heatmap";
 import { BarChart } from "@/components/ui/charts/BarChart";
 import { SortTh } from "@/components/ui/SortableTable";
+import { Pagination } from "@/components/ui/Pagination";
 
 const CALENDAR_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function hrefForPage(filters: AnalyticsFilters, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  params.set("page", String(page));
-  return `/analytics/consumption?${params.toString()}`;
-}
-
-export function ConsumptionTrends({ data, filters, page }: { data: ConsumptionOut; filters: AnalyticsFilters; page: number }) {
+export function ConsumptionTrends({
+  data,
+  filters,
+  page,
+  pageSize,
+}: {
+  data: ConsumptionOut;
+  filters: AnalyticsFilters;
+  page: number;
+  pageSize: number;
+}) {
   const noData = data.by_family_month.length === 0 && data.movers.total === 0 && data.level_shifts.total === 0;
   const families = [...new Set(data.by_family_month.map((p) => p.family))];
 
@@ -127,10 +125,12 @@ export function ConsumptionTrends({ data, filters, page }: { data: ConsumptionOu
             )}
           </div>
 
+          <Pagination total={data.movers.total} page={page} pageSize={pageSize} />
+
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="ts-section font-semibold">Level shifts detected</h2>
-              <ExportCsvButton page="consumption" table="level_shifts" filters={filters} />
+              <ExportCsvButton page="consumption" table="level_shifts" filters={filters} sortParamPrefix="level_shift" />
             </div>
             {data.level_shifts.rows.length === 0 ? (
               <p className="ts-small text-muted">No level shifts detected in this period.</p>
@@ -138,10 +138,10 @@ export function ConsumptionTrends({ data, filters, page }: { data: ConsumptionOu
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Item</th>
-                    <th className="py-2 px-2 font-semibold">Depot</th>
-                    <th className="py-2 px-2 font-semibold text-right">Shift</th>
-                    <th className="py-2 px-2 font-semibold">Note</th>
+                    <SortTh label="Item" sortKey="description" paramPrefix="level_shift" />
+                    <SortTh label="Depot" sortKey="depot_code" paramPrefix="level_shift" />
+                    <SortTh label="Shift" align="right" sortKey="shift_pct" paramPrefix="level_shift" />
+                    <SortTh label="Note" sortKey="note" paramPrefix="level_shift" />
                   </tr>
                 </thead>
                 <tbody>
@@ -165,18 +165,7 @@ export function ConsumptionTrends({ data, filters, page }: { data: ConsumptionOu
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            {page > 1 ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page - 1)}>
-                Previous
-              </Link>
-            ) : null}
-            {page * 10 < data.movers.total || page * 10 < data.level_shifts.total ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page + 1)}>
-                Next
-              </Link>
-            ) : null}
-          </div>
+          <Pagination total={data.level_shifts.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>

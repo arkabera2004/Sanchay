@@ -110,15 +110,86 @@ width at 40px, centred in their slot, regardless of how few bars there are.
 width cap confirmed directly via a DOM inspection of the rendered `<rect>`
 widths (459px → 40px) before and after the fix.
 
+## U7 - search (`q=`) on every table
+
+**Before:** `q=` only filtered one table end-to-end (Consumption trends'
+movers); the other 5 pages' tables had a visible search box that did nothing
+server-side.
+
+**After:** every analytics table endpoint (all 6 pages) now accepts `q=`
+(matches PL number or item name, case-insensitive), applied before sort and
+pagination; the filter bar's search box drives every table on its page, and
+CSV export now inherits the same search (the export button was silently
+dropping `q=` before this).
+
+**Tests:** backend pytest for the search filter in the `/tmp` worktree;
+direct smoke test (`q=` to a non-match narrows a table to 0 rows) against a
+live server; e2e suite re-verified green.
+
+## U8 - sorting on the last 3 tables
+
+**Before:** Level shifts (Consumption trends), Sanchay vs AAC by pattern
+(Decisions and impact) and Single-source items (Vendor performance) had
+plain, unsortable `<th>` headers.
+
+**After:** all 3 now use the same `SortTh` convention as every other table
+(server-side, whitelisted columns, first click sorts biggest-first) - every
+table on all 6 analytics pages is sortable.
+
+**Tests:** direct smoke test (each new sort param sorts its table
+descending on first use); e2e suite re-verified green.
+
+## U9 - pagination labels and rows-per-page
+
+**Before:** every paginated table showed a bare Previous/Next pair - no
+count, no rows-per-page control.
+
+**After:** a shared `Pagination` component shows "Showing 1-10 of 1,915"
+(en-IN formatted) plus a 10/25/50 rows-per-page `Select`, both kept in the
+URL; Previous/Next (unchanged otherwise) keep every filter, the search term
+and the current sort.
+
+## U10 - 0 skipped e2e
+
+**Before:** the e2e suite's "decision flows" (Approve/Reject) intermittently
+skipped once the fixed-size WD-A pending-proposal pool was drained by
+earlier runs that never undid their own decision.
+
+**After:** each decision test now undoes its own decision in `afterEach`
+(same actor, within the 30-minute undo window), so the pool is never smaller
+after a run than before it. Also fixed two unrelated flakes this surfaced:
+a page-hydration race in 3 "is this still decidable" checks, and a missing
+`router.refresh()` on Stock policy's "Send for approval" (its Change
+history card never showed the new entry without a manual reload).
+
+**Tests:** `npx playwright test e2e/sanchay.spec.ts` - 40 passed, 0 failed,
+0 skipped, run twice in a row.
+
+## U11 - `/sanchay/home` speed
+
+**Before:** regressed from ~35ms to 230-360ms after warm-up.
+
+**After:** cProfile (20 calls, in-process, bypassing TestClient/HTTP
+overhead) found `get_accuracy(weeks=12)` at 83% of the route's time, almost
+entirely building a ~10,000-row Pydantic `misses` list that `/sanchay/home`
+never reads (it only needs the two accuracy percentages). Extracted a
+lightweight `_accuracy_summary()` that skips that, then cached it with
+`functools.lru_cache` keyed on `(weeks, latest_month)` - `latest_month` is a
+cheap `SELECT MAX(month)`, so the cache invalidates itself whenever a weekly
+run adds a new month's backtest rows; the weekly run also warms it right
+after finishing, same pattern as the existing vendor-lookup cache.
+
+**Tests:** 20 calls after warm-up: 40ms/call (down from the regressed
+179ms even before caching), under the 150ms p95 target; perf test passed
+3 runs in a row in an isolated `/tmp` worktree.
+
+## U12 - VERSIONS.md table
+
+Fixed: a blank line was splitting the tag table into two separate markdown
+tables partway through. Every tag row is in one table now.
+
 ## What's genuinely not done
 
-- U2's search (`q=`) only filters one table end-to-end (Consumption trends'
-  movers). The other 5 pages' tables don't have a server-side search filter
-  wired yet, even though the search box is visible on all of them.
-- Three small tables (Level shifts, Sanchay-vs-AAC-by-pattern,
-  single-source items) aren't sortable.
-- No "Showing 1-10 of 1,915" label or rows-per-page selector anywhere -
-  pagination is unchanged (Previous/Next links).
 - U4's "review every chart for empty/sparse-looking" audit (U4.5) covered
   the charts this session's work touched directly (all 5 chart-type
   primitives, Decisions and impact specifically); a page-by-page sweep of

@@ -7,6 +7,7 @@ import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { StackedBar } from "@/components/ui/charts/StackedBar";
 import { CompactDecisionsSummary } from "@/components/ui/charts/CompactDecisionsSummary";
 import { SortTh } from "@/components/ui/SortableTable";
+import { Pagination } from "@/components/ui/Pagination";
 
 /** U4 - a weekly stacked bar with 0-2 total decisions reads as a
  * broken, mostly-empty chart, not "nothing much has happened yet". */
@@ -18,19 +19,17 @@ const STATUS_COLORS: Record<string, string> = {
   rejected: "var(--color-fail)",
 };
 
-function hrefForPage(filters: AnalyticsFilters, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  params.set("page", String(page));
-  return `/analytics/impact?${params.toString()}`;
-}
-
-export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; filters: AnalyticsFilters; page: number }) {
+export function DecisionsAndImpact({
+  data,
+  filters,
+  page,
+  pageSize,
+}: {
+  data: ImpactOut;
+  filters: AnalyticsFilters;
+  page: number;
+  pageSize: number;
+}) {
   const fewDecisions = data.decided_count < FEW_DECISIONS_CUTOFF;
   const weekTotals = data.by_week.reduce(
     (sum, w) => ({ approved: sum.approved + w.approved, changed: sum.changed + w.changed, rejected: sum.rejected + w.rejected }),
@@ -101,9 +100,9 @@ export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; f
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Pattern</th>
-                    <th className="py-2 px-2 font-semibold text-right">Sanchay accuracy</th>
-                    <th className="py-2 px-2 font-semibold text-right">AAC method</th>
+                    <SortTh label="Pattern" sortKey="pattern" paramPrefix="pattern" />
+                    <SortTh label="Sanchay accuracy" align="right" sortKey="sanchay_accuracy_pct" paramPrefix="pattern" />
+                    <SortTh label="AAC method" align="right" sortKey="aac_accuracy_pct" paramPrefix="pattern" />
                     <th className="py-2 px-2 font-semibold text-right">Difference</th>
                   </tr>
                 </thead>
@@ -168,18 +167,7 @@ export function DecisionsAndImpact({ data, filters, page }: { data: ImpactOut; f
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            {page > 1 ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page - 1)}>
-                Previous
-              </Link>
-            ) : null}
-            {page * 10 < data.by_depot.total ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page + 1)}>
-                Next
-              </Link>
-            ) : null}
-          </div>
+          <Pagination total={data.by_depot.total} page={page} pageSize={pageSize} />
         </>
     </div>
   );

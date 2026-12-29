@@ -8,24 +8,22 @@ import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { Heatmap } from "@/components/ui/charts/Heatmap";
 import { SortTh } from "@/components/ui/SortableTable";
+import { Pagination } from "@/components/ui/Pagination";
 
 const ABC_ROWS = ["A", "B", "C"];
 const VED_COLS = ["V", "E", "D"];
 
-function hrefForPage(filters: AnalyticsFilters & { cell?: string }, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.cell) params.set("cell", filters.cell);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  params.set("page", String(page));
-  return `/analytics/abc-ved?${params.toString()}`;
-}
-
-export function AbcVed({ data, filters, page }: { data: AbcVedOut; filters: AnalyticsFilters & { cell?: string }; page: number }) {
+export function AbcVed({
+  data,
+  filters,
+  page,
+  pageSize,
+}: {
+  data: AbcVedOut;
+  filters: AnalyticsFilters & { cell?: string };
+  page: number;
+  pageSize: number;
+}) {
   const noData = data.matrix.length === 0 && data.table.total === 0;
 
   return (
@@ -141,18 +139,7 @@ export function AbcVed({ data, filters, page }: { data: AbcVedOut; filters: Anal
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            {page > 1 ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page - 1)}>
-                Previous
-              </Link>
-            ) : null}
-            {page * 10 < data.table.total ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page + 1)}>
-                Next
-              </Link>
-            ) : null}
-          </div>
+          <Pagination total={data.table.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>

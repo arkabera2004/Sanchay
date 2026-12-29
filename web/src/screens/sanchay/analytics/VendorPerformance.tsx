@@ -9,6 +9,7 @@ import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { LineChart } from "@/components/ui/charts/LineChart";
 import { BarChart } from "@/components/ui/charts/BarChart";
 import { SortTh } from "@/components/ui/SortableTable";
+import { Pagination } from "@/components/ui/Pagination";
 
 function bandTone(band: string): "pass" | "amber" | "fail" {
   if (band === "Good") return "pass";
@@ -16,19 +17,17 @@ function bandTone(band: string): "pass" | "amber" | "fail" {
   return "fail";
 }
 
-function hrefForPage(filters: AnalyticsFilters, page: number): string {
-  const params = new URLSearchParams();
-  if (filters.depot) params.set("depot", filters.depot);
-  if (filters.family) params.set("family", filters.family);
-  if (filters.criticality) params.set("criticality", filters.criticality);
-  if (filters.months) params.set("months", filters.months);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (filters.dir) params.set("dir", filters.dir);
-  params.set("page", String(page));
-  return `/analytics/vendors?${params.toString()}`;
-}
-
-export function VendorPerformance({ data, filters, page }: { data: VendorsOut; filters: AnalyticsFilters; page: number }) {
+export function VendorPerformance({
+  data,
+  filters,
+  page,
+  pageSize,
+}: {
+  data: VendorsOut;
+  filters: AnalyticsFilters & { single_source_sort?: string; single_source_dir?: string };
+  page: number;
+  pageSize: number;
+}) {
   const noData = data.scorecard.total === 0 && data.single_source.total === 0;
   const avgPromised = data.promised_vs_actual.length
     ? data.promised_vs_actual.reduce((s, p) => s + p.promised_days, 0) / data.promised_vs_actual.length
@@ -112,6 +111,8 @@ export function VendorPerformance({ data, filters, page }: { data: VendorsOut; f
             )}
           </div>
 
+          <Pagination total={data.scorecard.total} page={page} pageSize={pageSize} />
+
           <div className="grid grid-cols-2 gap-4">
             <div className="card p-5">
               <h2 className="ts-section font-semibold mb-3">Promised vs actual lead time (average)</h2>
@@ -137,7 +138,7 @@ export function VendorPerformance({ data, filters, page }: { data: VendorsOut; f
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="ts-section font-semibold">Single-source items</h2>
-              <ExportCsvButton page="vendors" table="single_source" filters={filters} />
+              <ExportCsvButton page="vendors" table="single_source" filters={filters} sortParamPrefix="single_source" />
             </div>
             {data.single_source.rows.length === 0 ? (
               <p className="ts-small text-muted">No single-source items match these filters.</p>
@@ -145,9 +146,9 @@ export function VendorPerformance({ data, filters, page }: { data: VendorsOut; f
               <table className="w-full ts-body">
                 <thead>
                   <tr className="ts-table-header text-muted text-left">
-                    <th className="py-2 px-2 font-semibold">Item</th>
-                    <th className="py-2 px-2 font-semibold">Vendor group</th>
-                    <th className="py-2 px-2 font-semibold">Sole vendor</th>
+                    <SortTh label="Item" sortKey="description" paramPrefix="single_source" />
+                    <SortTh label="Vendor group" sortKey="vendor_group" paramPrefix="single_source" />
+                    <SortTh label="Sole vendor" sortKey="vendor_name" paramPrefix="single_source" />
                   </tr>
                 </thead>
                 <tbody>
@@ -167,18 +168,7 @@ export function VendorPerformance({ data, filters, page }: { data: VendorsOut; f
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            {page > 1 ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page - 1)}>
-                Previous
-              </Link>
-            ) : null}
-            {page * 10 < data.scorecard.total || page * 10 < data.single_source.total ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page + 1)}>
-                Next
-              </Link>
-            ) : null}
-          </div>
+          <Pagination total={data.single_source.total} page={page} pageSize={pageSize} />
         </>
       )}
     </div>
