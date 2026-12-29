@@ -81,10 +81,13 @@ export function Heatmap({
 
   return (
     <div>
-      <div role="img" aria-label={title} className="relative">
+      <div role="img" aria-label={title} className="relative inline-block" style={{ maxWidth: width }}>
         {/* Intrinsic pixel size, never stretched past it - only width:100%
             would let a tiny viewBox scale up to fill a wide card, which is
-            what made every number here bigger than the stat-card ones. */}
+            what made every number here bigger than the stat-card ones. The
+            wrapper shares that same max-width (inline-block, not a plain
+            block div that would fill the card) so the tooltip's percentage
+            positioning lines up with the svg's actual rendered box. */}
         <svg width="100%" style={{ maxWidth: width }} viewBox={`0 0 ${width} ${height}`}>
           {cols.map((c, j) => (
             <g key={c}>
@@ -163,15 +166,33 @@ export function Heatmap({
           ))}
         </svg>
         {hoverCell ? (
-          <div
-            className="absolute top-0 card px-2 py-1.5 ts-small pointer-events-none"
-            style={{ left: `${((LABEL_W + cols.indexOf(hoverCell.col) * CELL + CELL / 2) / width) * 100}%`, transform: "translateX(-50%)" }}
-          >
-            <div className="font-semibold text-ink">
-              {hoverCell.row}, {hoverCell.col}
-            </div>
-            <div className="text-muted">{value(hoverCell.row, hoverCell.col) === null ? "No data" : formatValue(value(hoverCell.row, hoverCell.col)!)}</div>
-          </div>
+          (() => {
+            const i = rows.indexOf(hoverCell.row);
+            const j = cols.indexOf(hoverCell.col);
+            // Beside the cell, never over the header row: below the cell
+            // for row 0 (there's no room above it without covering the
+            // column headers), above it otherwise. Left/right edges flip
+            // the same way so the tooltip never runs off the card either.
+            const below = i === 0;
+            const alignRight = j === cols.length - 1;
+            return (
+              <div
+                className="absolute z-10 rounded-lg px-2 py-1.5 ts-small pointer-events-none whitespace-nowrap"
+                style={{
+                  background: "var(--color-ink)",
+                  color: "white",
+                  top: `${((LABEL_H + i * CELL_H + (below ? CELL_H : 0)) / height) * 100}%`,
+                  left: `${((LABEL_W + j * CELL + (alignRight ? CELL : 0)) / width) * 100}%`,
+                  transform: `translate(${alignRight ? "-100%" : "0"}, ${below ? "6px" : "calc(-100% - 6px)"})`,
+                }}
+              >
+                <div className="font-semibold">
+                  {hoverCell.row}, {hoverCell.col}
+                </div>
+                <div className="text-white/80">{value(hoverCell.row, hoverCell.col) === null ? "No items" : formatValue(value(hoverCell.row, hoverCell.col)!)}</div>
+              </div>
+            );
+          })()
         ) : null}
       </div>
       <div className="flex items-center gap-2 mt-2 ts-small text-muted">
