@@ -209,6 +209,11 @@ test.describe("analytics: chart interactions", () => {
 test.describe("analytics: keyboard navigation", () => {
   test("filter selects and Export CSV are reachable and operable by keyboard", async ({ page }) => {
     await page.goto("/analytics/inventory");
+    // shortcut: a .focus() called immediately after goto can lose the
+    // focus it set once the filter bar (a Client Component) finishes
+    // hydrating - a short settle avoids the race; upgrade to an
+    // explicit hydration signal if this proves flaky again.
+    await page.waitForTimeout(300);
     const depotSelect = page.getByLabel("Filter by depot");
     await depotSelect.focus();
     await expect(depotSelect).toBeFocused();
