@@ -245,6 +245,7 @@ def create_run(body: RunCreateRequest, kind: Literal["weekly", "nightly"] = "wee
     if kind == "weekly" and result["status"] in ("done", "paused"):
         _refresh_analytics(params["data_dir"], params["as_of"])
         _warm_vendor_lookup_cache(params["data_dir"])
+        _accuracy_summary(weeks=12)
     return RunOut(**result)
 
 
@@ -481,12 +482,12 @@ def get_home(state: str | None = None) -> HomeOut:
     for _pl, depot_code in item_depot_rows:
         held_by_depot[depot_code] = held_by_depot.get(depot_code, 0) + 1
 
-    accuracy_12w = get_accuracy(weeks=12)
+    sanchay_accuracy_pct_12w, aac_accuracy_pct_12w = _accuracy_summary(weeks=12)
 
     return HomeOut(
         week_of=as_of,
-        sanchay_accuracy_pct_12w=accuracy_12w.sanchay_accuracy_pct,
-        aac_accuracy_pct_12w=accuracy_12w.aac_accuracy_pct,
+        sanchay_accuracy_pct_12w=sanchay_accuracy_pct_12w,
+        aac_accuracy_pct_12w=aac_accuracy_pct_12w,
         items_checked=len(policy_rows),
         depots_checked=depots_checked,
         items_at_risk=len(exceptions),
@@ -1095,6 +1096,43 @@ def get_depots(workspace: str) -> DepotsOut:
         ))
 
     return DepotsOut(cards=cards, transfer_opportunities=opportunities)
+
+
+@functools.lru_cache(maxsize=8)
+def _cached_accuracy_summary(weeks: int, latest_month: str | None) -> tuple[float, float]:
+    """Just the two headline accuracy percentages `/home` shows -
+    `get_accuracy()` also builds a per-row `misses` list (one Pydantic
+    object per sanchay_backtest row in the window, ~10k rows at 12
+    "weeks"/months) plus a monthly series and a by-pattern breakdown,
+    none of which `/home` uses. Profiled at ~310ms of /home's ~340ms
+    (cProfile, 20 calls) - building those unused Pydantic objects, not
+    the WAPE math itself (that part alone still cost ~100ms, since it
+    still reads every row in the window) - cached here, keyed on
+    `latest_month` (cheap to check, invalidates whenever a new
+    weekly/nightly run adds a month's backtest rows), same pattern as
+    _cached_latest_po_vendor_by_pair below."""
+    conn = get_connection()
+    try:
+        rows = [dict(r) for r in conn.execute("SELECT month, actual, forecast, aac_baseline FROM sanchay_backtest ORDER BY month")]
+    finally:
+        conn.close()
+    months_present = sorted({r["month"] for r in rows})
+    recent_months = set(months_present[-weeks:]) if weeks > 0 else set(months_present)
+    rows = [r for r in rows if r["month"] in recent_months]
+    if not rows:
+        return 0.0, 0.0
+    sanchay_acc = backtest_accuracy([r["actual"] for r in rows], [r["forecast"] for r in rows]) * 100
+    aac_acc = backtest_accuracy([r["actual"] for r in rows], [r["aac_baseline"] for r in rows]) * 100
+    return sanchay_acc, aac_acc
+
+
+def _accuracy_summary(weeks: int) -> tuple[float, float]:
+    conn = get_connection()
+    try:
+        latest_month = conn.execute("SELECT MAX(month) AS m FROM sanchay_backtest").fetchone()["m"]
+    finally:
+        conn.close()
+    return _cached_accuracy_summary(weeks, latest_month)
 
 
 @router.get("/accuracy")
