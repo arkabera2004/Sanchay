@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import type { PolicyOut } from "@/lib/api";
 import { savePolicyDraft, sendPolicyDraft, previewPolicyDraft, type PolicyPreview } from "@/lib/actions";
 import { RadioDot } from "@/components/ui/RadioDot";
@@ -21,6 +22,7 @@ type ServiceLevelDict = Record<string, { value: number; source: string }>;
 type MaxCoverDict = Record<string, { value: number; source: string }>;
 
 export function Policy({ data }: { data: PolicyOut }) {
+  const router = useRouter();
   const serviceLevels = data.policy.service_level_by_criticality as ServiceLevelDict;
   const maxCovers = data.policy.max_cover_days_by_criticality as MaxCoverDict;
   const leadTimeSource = (data.policy.lead_time_source as { value: string }).value;
@@ -63,6 +65,7 @@ export function Policy({ data }: { data: PolicyOut }) {
             onClick={async () => {
               await sendPolicyDraft();
               setSent(true);
+              router.refresh();
             }}
           >
             Send for approval
