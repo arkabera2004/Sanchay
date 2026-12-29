@@ -25,6 +25,7 @@ export function Heatmap({
   cellClickParam,
   rowCaptions,
   colCaptions,
+  legendLabel = "Value",
 }: {
   rows: string[];
   cols: string[];
@@ -40,6 +41,8 @@ export function Heatmap({
   /** One-line caption shown under a row/column's letter, e.g. "Top 70% value". */
   rowCaptions?: Record<string, string>;
   colCaptions?: Record<string, string>;
+  /** What the colour scale measures, shown in the legend line - "Value" by default. */
+  legendLabel?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -53,7 +56,10 @@ export function Heatmap({
   const values = cells.map((c) => c.value).filter((v): v is number => v !== null);
   const min = values.length ? Math.min(...values) : 0;
   const max = values.length ? Math.max(...values) : 1;
-  const opacityFor = (v: number) => (max === min ? 0.5 : 0.15 + 0.75 * ((v - min) / (max - min)));
+  // 5-step sequential ramp (--color-heat-1..5, lightest to darkest) instead
+  // of a single hue at varying opacity - steps 4-5 need white text to stay
+  // readable, so a cell carries a discrete step number, not a continuous one.
+  const stepFor = (v: number) => (max === min ? 3 : 1 + Math.min(4, Math.floor(((v - min) / (max - min)) * 5)));
 
   // Row labels range from a single ABC letter (plus a short caption) to a
   // full family name ("Pivot and liner parts") - size the label column to
@@ -104,6 +110,8 @@ export function Heatmap({
               ) : null}
               {cols.map((c, j) => {
                 const v = value(r, c);
+                const step = v === null ? 1 : stepFor(v);
+                const darkText = step >= 4;
                 return (
                   <g
                     key={c}
@@ -115,7 +123,7 @@ export function Heatmap({
                     onBlur={() => setHoverCell(null)}
                     tabIndex={0}
                     role="img"
-                    aria-label={`${r}, ${c}: ${v === null ? "no data" : formatValue(v)}`}
+                    aria-label={`${r}, ${c}: ${v === null ? "no items" : formatValue(v)}`}
                   >
                     <rect
                       x={LABEL_W + j * CELL + 3}
@@ -123,8 +131,7 @@ export function Heatmap({
                       width={CELL - 6}
                       height={CELL_H - 6}
                       rx={12}
-                      fill="var(--color-action)"
-                      opacity={v === null ? 0.05 : opacityFor(v)}
+                      fill={`var(--color-heat-${step})`}
                       stroke={hoverCell?.row === r && hoverCell?.col === c ? "var(--color-ink)" : "none"}
                       strokeWidth={1.5}
                     />
@@ -134,9 +141,9 @@ export function Heatmap({
                       textAnchor="middle"
                       fontSize={20}
                       fontWeight={600}
-                      fill={v !== null && opacityFor(v) > 0.55 ? "white" : "var(--color-ink)"}
+                      fill={darkText ? "white" : "var(--color-ink)"}
                     >
-                      {v === null ? "-" : (labelFor(r, c) ?? formatValue(v))}
+                      {v === null ? "0" : (labelFor(r, c) ?? formatValue(v))}
                     </text>
                     {v !== null && labelFor(r, c) !== undefined && labelFor(r, c) !== formatValue(v) ? (
                       <text
@@ -144,7 +151,7 @@ export function Heatmap({
                         y={LABEL_H + i * CELL_H + CELL_H / 2 + 16}
                         textAnchor="middle"
                         fontSize={12}
-                        fill={opacityFor(v) > 0.55 ? "white" : "var(--color-muted)"}
+                        fill={darkText ? "white" : "var(--color-muted)"}
                       >
                         {formatValue(v)}
                       </text>
@@ -168,10 +175,11 @@ export function Heatmap({
         ) : null}
       </div>
       <div className="flex items-center gap-2 mt-2 ts-small text-muted">
+        <span>{legendLabel}</span>
         <span>Low</span>
-        <span className="flex h-2 w-24 rounded-full overflow-hidden">
-          {[0.15, 0.35, 0.55, 0.75, 0.9].map((o) => (
-            <span key={o} className="flex-1" style={{ backgroundColor: "var(--color-action)", opacity: o }} />
+        <span className="flex h-2 w-20 rounded-full overflow-hidden">
+          {[1, 2, 3, 4, 5].map((step) => (
+            <span key={step} className="flex-1" style={{ backgroundColor: `var(--color-heat-${step})` }} />
           ))}
         </span>
         <span>High</span>
@@ -179,7 +187,7 @@ export function Heatmap({
       <ChartDataTable
         caption={title}
         columns={["", ...cols]}
-        rows={rows.map((r) => [r, ...cols.map((c) => { const v = value(r, c); return v === null ? "-" : formatValue(v); })])}
+        rows={rows.map((r) => [r, ...cols.map((c) => { const v = value(r, c); return v === null ? "0" : formatValue(v); })])}
       />
     </div>
   );

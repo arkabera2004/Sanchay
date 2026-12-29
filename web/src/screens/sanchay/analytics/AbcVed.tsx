@@ -71,6 +71,7 @@ export function AbcVed({
                 cellClickParam="cell"
                 rowCaptions={ABC_CAPTIONS}
                 colCaptions={VED_CAPTIONS}
+                legendLabel="Annual value"
               />
               <p className="ts-small text-muted mt-2">Number is item count; colour is annual value. Click a cell to filter the table below to it.</p>
             </div>
