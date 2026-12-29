@@ -225,3 +225,68 @@ test.describe("analytics: keyboard navigation", () => {
     await expect(exportLink).toBeFocused();
   });
 });
+
+const WIDTHS = [1366, 1440, 1920];
+
+test.describe("analytics: v3 matrix proportion checks", () => {
+  for (const width of WIDTHS) {
+    test(`ABC-VED matrix fills >=90% of its card's width at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/analytics/abc-ved");
+      const grid = page.getByRole("img", { name: /ABC x VED/ });
+      const card = grid.locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' card ')][1]");
+      const gridBox = (await grid.boundingBox())!;
+      const cardBox = (await card.boundingBox())!;
+      const cardContentWidth = cardBox.width - 40; // card is p-5 (20px each side)
+      expect(gridBox.width / cardContentWidth).toBeGreaterThanOrEqual(0.9);
+    });
+
+    test(`Consumption seasonality heatmap fills >=90% of its card's width at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/analytics/consumption");
+      const grid = page.getByRole("img", { name: /Seasonality index/ });
+      const card = grid.locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' card ')][1]");
+      const gridBox = (await grid.boundingBox())!;
+      const cardBox = (await card.boundingBox())!;
+      const cardContentWidth = cardBox.width - 40;
+      expect(gridBox.width / cardContentWidth).toBeGreaterThanOrEqual(0.9);
+    });
+
+    test(`ABC-VED matrix cells are 96-120px tall and the count font is 24-30px, smaller than the stat-card number at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/analytics/abc-ved");
+      const firstCell = page.getByRole("img", { name: /ABC x VED/ }).locator("div[role='button']").first();
+      const cellBox = (await firstCell.boundingBox())!;
+      expect(cellBox.height).toBeGreaterThanOrEqual(96);
+      expect(cellBox.height).toBeLessThanOrEqual(120);
+
+      const countEl = firstCell.locator("xpath=.//div[contains(@class,'text-[28px]')]");
+      const countFontPx = await countEl.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(countFontPx).toBeGreaterThanOrEqual(24);
+      expect(countFontPx).toBeLessThanOrEqual(30);
+
+      const statFontPx = await page.locator(".ts-title").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(countFontPx).toBeLessThan(statFontPx);
+    });
+
+    test(`no card on ABC-VED analysis has more than 120px of empty space below its content at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/analytics/abc-ved");
+      const gaps = await page.$$eval(".card", (cards) =>
+        cards.map((card) => {
+          function deepestLast(el: Element): Element {
+            for (let i = el.children.length - 1; i >= 0; i--) {
+              const child = el.children[i];
+              const r = child.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) return deepestLast(child);
+            }
+            return el;
+          }
+          const last = deepestLast(card);
+          return card.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+        }),
+      );
+      for (const gap of gaps) expect(gap).toBeLessThanOrEqual(120);
+    });
+  }
+});
