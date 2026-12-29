@@ -5,10 +5,6 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { ChartDataTable } from "./ChartDataTable";
 import { resolveValueFormat, type ValueFormat } from "./valueFormat";
 
-const CELL = 104;
-const CELL_H = 68;
-const LABEL_H = 40;
-
 /** Row x column heatmap with a colour-scale legend - used for A2's
  * ABC x VED matrix and A3's seasonality index. Cell colour is the
  * action token at an opacity proportional to value within [min, max].
@@ -82,9 +78,6 @@ export function Heatmap({
   const labelChars = Math.max(...rows.map((r) => Math.max(r.length, rowCaptions?.[r]?.length ?? 0)));
   const LABEL_W = Math.max(64, Math.min(160, labelChars * 6 + 24));
 
-  const width = LABEL_W + cols.length * CELL;
-  const height = LABEL_H + rows.length * CELL_H;
-
   function handleCellClick(row: string, col: string) {
     if (!cellClickParam) return;
     const params = new URLSearchParams(searchParams.toString());
@@ -98,9 +91,7 @@ export function Heatmap({
   // always fills the card's actual width - too small (an SVG capped below
   // the card, M1's bug) and too big (one stretched past it, the original
   // bug) both stop being possible, since there's no intrinsic SVG size to
-  // be wrong relative to the card in the first place. Only used for A2's
-  // matrix for now; A3's seasonality index still renders via the SVG path
-  // below until that gets the same treatment.
+  // be wrong relative to the card in the first place.
   if (variant === "spacious") {
     const gridLabelW = rowHeaderWidth ?? 140;
     return (
@@ -220,10 +211,7 @@ export function Heatmap({
 
   // Dense single-value grid (A3's seasonality index) - same `1fr` columns
   // as the spacious variant above, a fixed 32px row height, one small
-  // value per cell. This replaces the SVG return below it, which is now
-  // unreachable for every variant value and is deleted in the next commit
-  // (kept as one smaller insert-only commit, then a pure-delete commit,
-  // instead of one large replace-in-place diff).
+  // value per cell.
   if (variant === "compact") {
     return (
       <div>
@@ -303,122 +291,4 @@ export function Heatmap({
     );
   }
 
-  return (
-    <div>
-      <div role="img" aria-label={title} className="relative inline-block" style={{ maxWidth: width }}>
-        {/* Intrinsic pixel size, never stretched past it - only width:100%
-            would let a tiny viewBox scale up to fill a wide card, which is
-            what made every number here bigger than the stat-card ones. The
-            wrapper shares that same max-width (inline-block, not a plain
-            block div that would fill the card) so the tooltip's percentage
-            positioning lines up with the svg's actual rendered box. */}
-        <svg width="100%" style={{ maxWidth: width }} viewBox={`0 0 ${width} ${height}`}>
-          {cols.map((c, j) => (
-            <g key={c}>
-              <text x={LABEL_W + j * CELL + CELL / 2} y={LABEL_H - 20} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--color-ink)">
-                {c}
-              </text>
-              {colCaptions?.[c] ? (
-                <text x={LABEL_W + j * CELL + CELL / 2} y={LABEL_H - 6} textAnchor="middle" fontSize={11} fill="var(--color-muted)">
-                  {colCaptions[c]}
-                </text>
-              ) : null}
-            </g>
-          ))}
-          {rows.map((r, i) => (
-            <g key={r}>
-              <text x={LABEL_W - 10} y={LABEL_H + i * CELL_H + CELL_H / 2 - 2} textAnchor="end" fontSize={13} fontWeight={600} fill="var(--color-ink)">
-                {r}
-              </text>
-              {rowCaptions?.[r] ? (
-                <text x={LABEL_W - 10} y={LABEL_H + i * CELL_H + CELL_H / 2 + 12} textAnchor="end" fontSize={11} fill="var(--color-muted)">
-                  {rowCaptions[r]}
-                </text>
-              ) : null}
-              {cols.map((c, j) => {
-                const v = value(r, c);
-                const step = v === null ? 1 : stepFor(v);
-                const darkText = step >= 4;
-                const isSelected = selectedCell === `${r}${c}`;
-                return (
-                  <g
-                    key={c}
-                    style={cellClickParam ? { cursor: "pointer" } : undefined}
-                    onClick={() => handleCellClick(r, c)}
-                    onMouseEnter={() => setHoverCell({ row: r, col: c })}
-                    onMouseLeave={() => setHoverCell(null)}
-                    onFocus={() => setHoverCell({ row: r, col: c })}
-                    onBlur={() => setHoverCell(null)}
-                    tabIndex={0}
-                    role={cellClickParam ? "button" : "img"}
-                    aria-label={`${r}, ${c}: ${v === null ? "no items" : formatValue(v)}`}
-                    aria-pressed={cellClickParam ? isSelected : undefined}
-                  >
-                    <rect
-                      x={LABEL_W + j * CELL + 3}
-                      y={LABEL_H + i * CELL_H + 3}
-                      width={CELL - 6}
-                      height={CELL_H - 6}
-                      rx={12}
-                      fill={`var(--color-heat-${step})`}
-                      stroke={isSelected ? "var(--color-action)" : hoverCell?.row === r && hoverCell?.col === c ? "var(--color-ink)" : "none"}
-                      strokeWidth={isSelected ? 2 : 1.5}
-                    />
-                    {isSelected ? (
-                      <rect
-                        x={LABEL_W + j * CELL + 3}
-                        y={LABEL_H + i * CELL_H + 3}
-                        width={CELL - 6}
-                        height={CELL_H - 6}
-                        rx={12}
-                        fill="var(--color-action-bg)"
-                        opacity={0.35}
-                        pointerEvents="none"
-                      />
-                    ) : null}
-                    <text
-                      x={LABEL_W + j * CELL + CELL / 2}
-                      y={LABEL_H + i * CELL_H + CELL_H / 2 - 2}
-                      textAnchor="middle"
-                      fontSize={20}
-                      fontWeight={600}
-                      fill={darkText ? "white" : "var(--color-ink)"}
-                    >
-                      {v === null ? "0" : (labelFor(r, c) ?? formatValue(v))}
-                    </text>
-                    {v !== null && labelFor(r, c) !== undefined && labelFor(r, c) !== formatValue(v) ? (
-                      <text
-                        x={LABEL_W + j * CELL + CELL / 2}
-                        y={LABEL_H + i * CELL_H + CELL_H / 2 + 16}
-                        textAnchor="middle"
-                        fontSize={12}
-                        fill={darkText ? "white" : "var(--color-muted)"}
-                      >
-                        {formatValue(v)}
-                      </text>
-                    ) : null}
-                  </g>
-                );
-              })}
-            </g>
-          ))}
-        </svg>
-      </div>
-      <div className="flex items-center gap-2 mt-2 ts-small text-muted">
-        <span>{legendLabel}</span>
-        <span>Low</span>
-        <span className="flex h-2 w-20 rounded-full overflow-hidden">
-          {[1, 2, 3, 4, 5].map((step) => (
-            <span key={step} className="flex-1" style={{ backgroundColor: `var(--color-heat-${step})` }} />
-          ))}
-        </span>
-        <span>High</span>
-      </div>
-      <ChartDataTable
-        caption={title}
-        columns={["", ...cols]}
-        rows={rows.map((r) => [r, ...cols.map((c) => { const v = value(r, c); return v === null ? "0" : formatValue(v); })])}
-      />
-    </div>
-  );
 }
