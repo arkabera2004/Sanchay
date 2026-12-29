@@ -1474,13 +1474,25 @@ def _items_lookup(conn) -> dict[str, dict]:
     return {r["pl_number"]: dict(r) for r in conn.execute("SELECT pl_number, description, family, criticality, unit_rate_rs FROM sanchay_items")}
 
 
-def _item_matches(items_by_pl: dict, pl_number: str, depot_code: str, depot: str | None, family: str | None, criticality: str | None) -> bool:
+def _item_matches(
+    items_by_pl: dict, pl_number: str, depot_code: str, depot: str | None, family: str | None, criticality: str | None,
+    q: str | None = None,
+) -> bool:
     if depot and depot_code != depot:
         return False
     item = items_by_pl.get(pl_number, {})
     if family and item.get("family") != family:
         return False
-    return not (criticality and item.get("criticality") != criticality)
+    if criticality and item.get("criticality") != criticality:
+        return False
+    if q:
+        # Same convention as /sanchay/items' own q: a PL number with or
+        # without its internal space, or a substring of the description.
+        needle_pl = q.replace(" ", "").lower()
+        needle_text = q.lower()
+        if needle_pl not in pl_number.replace(" ", "").lower() and needle_text not in item.get("description", "").lower():
+            return False
+    return True
 
 
 def _sort_rows(rows: list, sort: str | None, dir: str, whitelist: set[str]) -> list:
@@ -1511,7 +1523,7 @@ _NON_MOVING_SORT_FIELDS = {"pl_number", "description", "depot_code", "months_sin
 
 @router.get("/analytics/inventory")
 def get_inventory_analytics(
-    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None, q: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20,
     sort: str | None = None, dir: str = "asc",
     non_moving_sort: str | None = None, non_moving_dir: str = "asc",
@@ -1537,7 +1549,7 @@ def get_inventory_analytics(
     try:
         items_by_pl = _items_lookup(conn)
         inv_rows = [dict(r) for r in conn.execute("SELECT * FROM sanchay_an_inventory")]
-        inv_rows = [r for r in inv_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+        inv_rows = [r for r in inv_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality, q)]
 
         by_month = {
             r["month"]: r["value"] for r in conn.execute(
@@ -1650,7 +1662,7 @@ _ABC_VED_TABLE_SORT_FIELDS = {
 
 @router.get("/analytics/abc-ved")
 def get_abc_ved_analytics(
-    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None, q: str | None = None,
     months: int = 12, cell: str | None = None, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> AbcVedOut:
@@ -1677,7 +1689,14 @@ def get_abc_ved_analytics(
             return False
         if criticality and item.get("criticality") != criticality:
             return False
-        return not (depot and depot not in depots_by_pl.get(r["pl_number"], set()))
+        if depot and depot not in depots_by_pl.get(r["pl_number"], set()):
+            return False
+        if q:
+            needle_pl = q.replace(" ", "").lower()
+            needle_text = q.lower()
+            if needle_pl not in r["pl_number"].replace(" ", "").lower() and needle_text not in item.get("description", "").lower():
+                return False
+        return True
 
     abc_rows = [r for r in abc_rows if matches(r)]
 
@@ -1730,6 +1749,7 @@ def get_abc_ved_analytics(
 
 
 _MOVERS_SORT_FIELDS = {"pl_number", "description", "depot_code", "last_6mo", "prior_6mo", "change_pct"}
+_LEVEL_SHIFT_SORT_FIELDS = {"pl_number", "description", "depot_code", "shift_pct", "note"}
 
 
 @router.get("/analytics/consumption")
@@ -1737,6 +1757,7 @@ def get_consumption_analytics(
     depot: str | None = None, family: str | None = None, criticality: str | None = None,
     q: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
+    level_shift_sort: str | None = None, level_shift_dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> ConsumptionOut:
     """A3 - monthly issues by family, seasonality, fleet-normalised
@@ -1871,6 +1892,12 @@ def get_consumption_analytics(
     finally:
         conn.close()
 
+    if q:
+        level_shift_rows = [r for r in level_shift_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], None, None, None, q)]
+    for r in level_shift_rows:
+        r["description"] = items_by_pl.get(r["pl_number"], {}).get("description", "")
+    level_shift_rows = _sort_rows(level_shift_rows, level_shift_sort, level_shift_dir, _LEVEL_SHIFT_SORT_FIELDS)
+
     by_pair: dict[tuple[str, str], list] = {}
     for r in pair_rows:
         by_pair.setdefault((r["pl_number"], r["depot_code"]), []).append(r)
@@ -1904,7 +1931,7 @@ def get_consumption_analytics(
     movers_rows = [MoverRow(**m) for m in movers[start:start + page_size]]
 
     level_shift_table = [
-        LevelShiftRow(pl_number=r["pl_number"], description=items_by_pl.get(r["pl_number"], {}).get("description", ""), depot_code=r["depot_code"], shift_pct=r["shift_pct"] or 0.0, note=r["note"] or "")
+        LevelShiftRow(pl_number=r["pl_number"], description=r["description"], depot_code=r["depot_code"], shift_pct=r["shift_pct"] or 0.0, note=r["note"] or "")
         for r in level_shift_rows[start:start + page_size]
     ]
 
@@ -1920,12 +1947,14 @@ def get_consumption_analytics(
 _SCORECARD_SORT_FIELDS = {
     "vendor_name", "vendor_group", "orders_count", "value", "delivered_within_window_pct", "avg_delay_days", "real_lt_vs_promised", "band", "trend_pct",
 }
+_SINGLE_SOURCE_SORT_FIELDS = {"pl_number", "description", "vendor_group", "vendor_name"}
 
 
 @router.get("/analytics/vendors")
 def get_vendors_analytics(
-    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None, q: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
+    single_source_sort: str | None = None, single_source_dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> VendorsOut:
     """A4 - on-time/delay/real-lead-time stat cards, the vendor
@@ -1957,6 +1986,9 @@ def get_vendors_analytics(
         ]
     finally:
         conn.close()
+
+    if q:
+        order_rows = [r for r in order_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], None, None, None, q)]
 
     by_vendor: dict[str, dict] = {}
     all_delays, all_real_lts = [], []
@@ -2011,7 +2043,7 @@ def get_vendors_analytics(
     scorecard_rows = _sort_rows(scorecard_rows, sort, dir, _SCORECARD_SORT_FIELDS)
 
     start = (page - 1) * page_size
-    on_time_by_quarter = [OnTimeQuarterPoint(quarter=q, delivered_within_window_pct=(sum(f) / len(f)) if f else 0.0) for q, f in sorted(quarter_buckets.items())]
+    on_time_by_quarter = [OnTimeQuarterPoint(quarter=quarter, delivered_within_window_pct=(sum(f) / len(f)) if f else 0.0) for quarter, f in sorted(quarter_buckets.items())]
     promised_vs_actual = [
         PromisedVsActualPoint(
             promised_days=(dt.date.fromisoformat(o["promised_on"]) - dt.date.fromisoformat(o["ordered_on"])).days,
@@ -2028,6 +2060,7 @@ def get_vendors_analytics(
         SingleSourceRow(pl_number=pl, description=items_by_pl.get(pl, {}).get("description", ""), vendor_group=vg, vendor_name=next(iter(vendors)))
         for (pl, vg), vendors in single_source_candidates.items() if len(vendors) == 1
     ]
+    single_source_rows = _sort_rows(single_source_rows, single_source_sort, single_source_dir, _SINGLE_SOURCE_SORT_FIELDS)
 
     return VendorsOut(
         delivered_within_window_pct=delivered_within_window_pct, avg_delay_days=avg_delay_days, avg_real_lead_time_days=avg_real_lt, unreliable_share=unreliable_share,
@@ -2047,7 +2080,7 @@ _AT_RISK_SORT_FIELDS = {
 
 @router.get("/analytics/orders")
 def get_orders_analytics(
-    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None, q: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> OrdersOut:
@@ -2075,10 +2108,10 @@ def get_orders_analytics(
                 "SELECT ao.*, o.ordered_on AS ordered_on FROM sanchay_an_orders ao JOIN sanchay_orders o ON o.po_no = ao.po_no"
             )
         ]
-        order_rows = [r for r in order_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+        order_rows = [r for r in order_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality, q)]
 
         proposals = [dict(r) for r in conn.execute("SELECT * FROM sanchay_proposal")]
-        proposals = [p for p in proposals if _item_matches(items_by_pl, p["pl_number"], p["depot_code"], depot, family, criticality)]
+        proposals = [p for p in proposals if _item_matches(items_by_pl, p["pl_number"], p["depot_code"], depot, family, criticality, q)]
     finally:
         conn.close()
 
@@ -2137,12 +2170,14 @@ def get_orders_analytics(
 
 
 _BY_DEPOT_SORT_FIELDS = {"depot_code", "proposals", "approval_pct", "median_decide_hours", "value_approved"}
+_PATTERN_SORT_FIELDS = {"pattern", "sanchay_accuracy_pct", "aac_accuracy_pct"}
 
 
 @router.get("/analytics/impact")
 def get_impact_analytics(
-    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None, q: str | None = None,
     months: int = 12, page: int = 1, page_size: int = 20, sort: str | None = None, dir: str = "asc",
+    pattern_sort: str | None = None, pattern_dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> ImpactOut:
     """A6 - decided/approval-rate/median-time/moved-out-of-30d stat
@@ -2165,15 +2200,19 @@ def get_impact_analytics(
                 (cutoff,),
             )
         ]
-        impact_rows = [r for r in impact_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+        impact_rows = [r for r in impact_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality, q)]
 
         reject_rows = conn.execute(
-            "SELECT p.decision_reason AS reason, COUNT(*) AS n FROM sanchay_proposal p "
+            "SELECT p.decision_reason AS reason, p.pl_number AS pl_number, p.depot_code AS depot_code, COUNT(*) AS n FROM sanchay_proposal p "
             "JOIN sanchay_items i ON i.pl_number = p.pl_number "
             "WHERE p.status = 'reject' AND (? IS NULL OR p.depot_code = ?) AND (? IS NULL OR i.family = ?) AND (? IS NULL OR i.criticality = ?) "
-            "GROUP BY p.decision_reason", (depot, depot, family, family, criticality, criticality),
+            "GROUP BY p.decision_reason, p.pl_number, p.depot_code", (depot, depot, family, family, criticality, criticality),
         )
-        reject_reasons = [RejectReasonRow(reason=r["reason"] or "", count=r["n"]) for r in reject_rows]
+        reject_rows = [r for r in reject_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], None, None, None, q)]
+        reject_counts: dict[str, int] = {}
+        for r in reject_rows:
+            reject_counts[r["reason"] or ""] = reject_counts.get(r["reason"] or "", 0) + r["n"]
+        reject_reasons = [RejectReasonRow(reason=reason, count=n) for reason, n in reject_counts.items()]
 
         exception_by_pair = {(r["pl_number"], r["depot_code"]): bool(r["is_exception"]) for r in conn.execute("SELECT pl_number, depot_code, is_exception FROM sanchay_stock_policy")}
         aac_rows = conn.execute(
@@ -2182,7 +2221,7 @@ def get_impact_analytics(
             "FROM sanchay_stock_policy sp JOIN sanchay_item_depot id ON id.pl_number = sp.pl_number AND id.depot_code = sp.depot_code "
             "JOIN sanchay_items i ON i.pl_number = sp.pl_number",
         )
-        aac_rows = [dict(r) for r in aac_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality)]
+        aac_rows = [dict(r) for r in aac_rows if _item_matches(items_by_pl, r["pl_number"], r["depot_code"], depot, family, criticality, q)]
     finally:
         conn.close()
 
@@ -2228,7 +2267,10 @@ def get_impact_analytics(
     return ImpactOut(
         decided_count=decided_count, approval_rate=approval_rate, median_decide_hours=median_decide_hours,
         moved_out_of_30d_count=moved_out_of_30d_count, by_week=by_week, reject_reasons=reject_reasons,
-        accuracy_by_pattern=[ImpactAccuracyByPattern(pattern=p.pattern, sanchay_accuracy_pct=p.accuracy_pct, aac_accuracy_pct=p.aac_accuracy_pct) for p in accuracy.by_pattern],
+        accuracy_by_pattern=_sort_rows(
+            [ImpactAccuracyByPattern(pattern=p.pattern, sanchay_accuracy_pct=p.accuracy_pct, aac_accuracy_pct=p.aac_accuracy_pct) for p in accuracy.by_pattern],
+            pattern_sort, pattern_dir, _PATTERN_SORT_FIELDS,
+        ),
         aac_change_value=AacChangeValue(buy_more=buy_more, buy_less=buy_less),
         by_depot=ByDepotImpactOut(total=len(by_depot_rows_full), page=page, page_size=page_size, rows=by_depot_rows_full[start:start + page_size]),
     )
@@ -2241,17 +2283,17 @@ _EXPORT_ROWS_LIMIT = 1_000_000  # effectively "all rows" at this dataset's scale
 def export_analytics_csv(
     page: Literal["inventory", "abc-ved", "consumption", "vendors", "orders", "impact"],
     table: str,
-    depot: str | None = None, family: str | None = None, criticality: str | None = None,
+    depot: str | None = None, family: str | None = None, criticality: str | None = None, q: str | None = None,
     months: int = 12, sort: str | None = None, dir: str = "asc",
     identity: Identity = Depends(current_identity),
 ) -> Response:
-    """B5 - same filters, same rows as the page's own table section, as
-    text/csv. Calls straight into that page's own GET endpoint with a
-    page_size covering every matching row (and the same sort/dir), so a
-    mismatch between the export and the screen can't happen by
-    construction."""
+    """B5 - same filters, search and sort, same rows as the page's own
+    table section, as text/csv. Calls straight into that page's own GET
+    endpoint with a page_size covering every matching row (and the
+    same sort/dir), so a mismatch between the export and the screen
+    can't happen by construction."""
     kwargs = {
-        "depot": depot, "family": family, "criticality": criticality, "months": months,
+        "depot": depot, "family": family, "criticality": criticality, "q": q, "months": months,
         "page": 1, "page_size": _EXPORT_ROWS_LIMIT, "identity": identity,
     }
     rows: list | None = None
@@ -2269,10 +2311,24 @@ def export_analytics_csv(
         data = get_abc_ved_analytics(sort=sort, dir=dir, **kwargs)
         rows = {"table": data.table.rows}.get(table)
     elif page == "consumption":
-        data = get_consumption_analytics(sort=sort, dir=dir, **kwargs)
+        # movers and level_shifts are sorted independently (see
+        # get_consumption_analytics) - route the export's one sort/dir
+        # pair to whichever table this export is actually for.
+        if table == "level_shifts":
+            kwargs["level_shift_sort"], kwargs["level_shift_dir"] = sort, dir
+        else:
+            kwargs["sort"], kwargs["dir"] = sort, dir
+        data = get_consumption_analytics(**kwargs)
         rows = {"movers": data.movers.rows, "level_shifts": data.level_shifts.rows}.get(table)
     elif page == "vendors":
-        data = get_vendors_analytics(sort=sort, dir=dir, **kwargs)
+        # scorecard and single_source are sorted independently (see
+        # get_vendors_analytics) - route the export's one sort/dir pair
+        # to whichever table this export is actually for.
+        if table == "single_source":
+            kwargs["single_source_sort"], kwargs["single_source_dir"] = sort, dir
+        else:
+            kwargs["sort"], kwargs["dir"] = sort, dir
+        data = get_vendors_analytics(**kwargs)
         rows = {"scorecard": data.scorecard.rows, "single_source": data.single_source.rows}.get(table)
     elif page == "orders":
         data = get_orders_analytics(sort=sort, dir=dir, **kwargs)
