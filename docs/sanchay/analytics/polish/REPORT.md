@@ -74,7 +74,15 @@ No further outliers found - no additional fixes needed for S7.
 
 - `tsc --noEmit`: clean.
 - `npm run lint`: 0 errors / 0 warnings.
-- `npm run build`: succeeds.
-- `playwright test`: all suites pass (see below for exact counts).
+- `npm run build`: succeeds (via `scripts/demo_start.sh` after `rm -rf web/.next`).
+- `playwright test --workers=1`: 77 passed, 1 conditional skip (pre-existing,
+  data-dependent - no decidable proposal in the sample data), 0 failed,
+  across analytics.spec.ts + sanchay.spec.ts + role-switch.spec.ts. Added 3
+  new tests for this task (tooltip hides on mouse leave, the selection chip
+  filters and clears, no cell ever shows "-").
+  Note: the pre-existing "keyboard navigation: filter selects ... reachable"
+  test is flaky under the default concurrent worker count on this machine -
+  reproduces the same way on unmodified `main` (confirmed by stashing this
+  branch's changes and rerunning), and is stable at `--workers=1`.
 - `axe`: 0 serious/critical violations on all 6 analytics pages (existing
   accessibility suite, unchanged pass rate).
