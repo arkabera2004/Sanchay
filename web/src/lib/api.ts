@@ -392,6 +392,13 @@ export type AnalyticsFilters = {
   q?: string;
   sort?: string;
   dir?: string;
+  page_size?: string;
+  single_source_sort?: string;
+  single_source_dir?: string;
+  level_shift_sort?: string;
+  level_shift_dir?: string;
+  pattern_sort?: string;
+  pattern_dir?: string;
 };
 
 export type InventoryOut = {
@@ -423,8 +430,8 @@ export function getInventoryAnalytics(
   filters: AnalyticsFilters & { page?: number; non_moving_sort?: string; non_moving_dir?: string } = {},
 ) {
   return apiGet<InventoryOut>("/sanchay/analytics/inventory", {
-    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, q: filters.q, months: filters.months,
+    page: filters.page, page_size: filters.page_size ?? 10, sort: filters.sort, dir: filters.dir,
     non_moving_sort: filters.non_moving_sort, non_moving_dir: filters.non_moving_dir,
   });
 }
@@ -451,8 +458,8 @@ export type AbcVedOut = {
 
 export function getAbcVedAnalytics(filters: AnalyticsFilters & { cell?: string; page?: number } = {}) {
   return apiGet<AbcVedOut>("/sanchay/analytics/abc-ved", {
-    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    cell: filters.cell, page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, q: filters.q, months: filters.months,
+    cell: filters.cell, page: filters.page, page_size: filters.page_size ?? 10, sort: filters.sort, dir: filters.dir,
   });
 }
 
@@ -481,7 +488,8 @@ export type ConsumptionOut = {
 export function getConsumptionAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<ConsumptionOut>("/sanchay/analytics/consumption", {
     depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    q: filters.q, page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    q: filters.q, page: filters.page, page_size: filters.page_size ?? 10, sort: filters.sort, dir: filters.dir,
+    level_shift_sort: filters.level_shift_sort, level_shift_dir: filters.level_shift_dir,
   });
 }
 
@@ -509,10 +517,11 @@ export type VendorsOut = {
   };
 };
 
-export function getVendorsAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
+export function getVendorsAnalytics(filters: AnalyticsFilters & { page?: number; single_source_sort?: string; single_source_dir?: string } = {}) {
   return apiGet<VendorsOut>("/sanchay/analytics/vendors", {
-    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, q: filters.q, months: filters.months,
+    page: filters.page, page_size: filters.page_size ?? 10, sort: filters.sort, dir: filters.dir,
+    single_source_sort: filters.single_source_sort, single_source_dir: filters.single_source_dir,
   });
 }
 
@@ -536,8 +545,8 @@ export type OrdersOut = {
 
 export function getOrdersAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<OrdersOut>("/sanchay/analytics/orders", {
-    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, q: filters.q, months: filters.months,
+    page: filters.page, page_size: filters.page_size ?? 10, sort: filters.sort, dir: filters.dir,
   });
 }
 
@@ -560,8 +569,9 @@ export type ImpactOut = {
 
 export function getImpactAnalytics(filters: AnalyticsFilters & { page?: number } = {}) {
   return apiGet<ImpactOut>("/sanchay/analytics/impact", {
-    depot: filters.depot, family: filters.family, criticality: filters.criticality, months: filters.months,
-    page: filters.page, page_size: 10, sort: filters.sort, dir: filters.dir,
+    depot: filters.depot, family: filters.family, criticality: filters.criticality, q: filters.q, months: filters.months,
+    page: filters.page, page_size: filters.page_size ?? 10, sort: filters.sort, dir: filters.dir,
+    pattern_sort: filters.pattern_sort, pattern_dir: filters.pattern_dir,
   });
 }
 

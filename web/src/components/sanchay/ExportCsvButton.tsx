@@ -25,6 +25,7 @@ export function ExportCsvButton({
   if (filters.family) url.searchParams.set("family", filters.family);
   if (filters.criticality) url.searchParams.set("criticality", filters.criticality);
   if (filters.months) url.searchParams.set("months", filters.months);
+  if (filters.q) url.searchParams.set("q", filters.q);
   const sort = filters[sortParamPrefix ? `${sortParamPrefix}_sort` : "sort"];
   const dir = filters[sortParamPrefix ? `${sortParamPrefix}_dir` : "dir"];
   if (sort) url.searchParams.set("sort", sort);
