@@ -9,6 +9,7 @@ import { LineChart } from "@/components/ui/charts/LineChart";
 import { StackedBar } from "@/components/ui/charts/StackedBar";
 import { Donut } from "@/components/ui/charts/Donut";
 import { SortTh } from "@/components/ui/SortableTable";
+import { Pagination } from "@/components/ui/Pagination";
 
 const CRITICALITY_COLORS: Record<string, string> = {
   safety: "var(--color-fail)",
@@ -25,6 +26,7 @@ function hrefForPage(filters: InventoryFilters, page: number): string {
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.q) params.set("q", filters.q);
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.dir) params.set("dir", filters.dir);
   if (filters.non_moving_sort) params.set("non_moving_sort", filters.non_moving_sort);
@@ -47,7 +49,17 @@ function EmptyState() {
   );
 }
 
-export function InventoryHealth({ data, filters, page }: { data: InventoryOut; filters: InventoryFilters; page: number }) {
+export function InventoryHealth({
+  data,
+  filters,
+  page,
+  pageSize,
+}: {
+  data: InventoryOut;
+  filters: InventoryFilters;
+  page: number;
+  pageSize: number;
+}) {
   const noData = data.stock_value === 0 && data.top_surplus.total === 0 && data.non_moving.total === 0;
 
   return (
@@ -156,6 +168,8 @@ export function InventoryHealth({ data, filters, page }: { data: InventoryOut; f
             )}
           </div>
 
+          <Pagination total={data.top_surplus.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
+
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="ts-section font-semibold">Non-moving and slow-moving</h2>
@@ -193,18 +207,7 @@ export function InventoryHealth({ data, filters, page }: { data: InventoryOut; f
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            {page > 1 ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page - 1)}>
-                Previous
-              </Link>
-            ) : null}
-            {page * 10 < data.top_surplus.total || page * 10 < data.non_moving.total ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page + 1)}>
-                Next
-              </Link>
-            ) : null}
-          </div>
+          <Pagination total={data.non_moving.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
         </>
       )}
     </div>

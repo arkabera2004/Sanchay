@@ -7,6 +7,7 @@ import { AnalyticsFilterBar } from "@/components/sanchay/AnalyticsFilterBar";
 import { ExportCsvButton } from "@/components/sanchay/ExportCsvButton";
 import { BarChart } from "@/components/ui/charts/BarChart";
 import { SortTh } from "@/components/ui/SortableTable";
+import { Pagination } from "@/components/ui/Pagination";
 
 function hrefForPage(filters: AnalyticsFilters, page: number): string {
   const params = new URLSearchParams();
@@ -14,13 +15,14 @@ function hrefForPage(filters: AnalyticsFilters, page: number): string {
   if (filters.family) params.set("family", filters.family);
   if (filters.criticality) params.set("criticality", filters.criticality);
   if (filters.months) params.set("months", filters.months);
+  if (filters.q) params.set("q", filters.q);
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.dir) params.set("dir", filters.dir);
   params.set("page", String(page));
   return `/analytics/orders?${params.toString()}`;
 }
 
-export function OrdersAndDues({ data, filters, page }: { data: OrdersOut; filters: AnalyticsFilters; page: number }) {
+export function OrdersAndDues({ data, filters, page, pageSize }: { data: OrdersOut; filters: AnalyticsFilters; page: number; pageSize: number }) {
   const noData = data.open_orders.count === 0 && data.at_risk.total === 0;
 
   return (
@@ -138,18 +140,7 @@ export function OrdersAndDues({ data, filters, page }: { data: OrdersOut; filter
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            {page > 1 ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page - 1)}>
-                Previous
-              </Link>
-            ) : null}
-            {page * 10 < data.at_risk.total ? (
-              <Link className="btn-secondary" href={hrefForPage(filters, page + 1)}>
-                Next
-              </Link>
-            ) : null}
-          </div>
+          <Pagination total={data.at_risk.total} page={page} pageSize={pageSize} hrefForPage={(p) => hrefForPage(filters, p)} />
         </>
       )}
     </div>
