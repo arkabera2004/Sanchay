@@ -28,6 +28,11 @@ export function AbcVed({
 }) {
   const noData = data.matrix.length === 0 && data.table.total === 0;
 
+  // The matrix writes the selected cell as a single "BD"-style key - drop
+  // just that param (keep every other filter) to build the chip's clear link.
+  const clearCellParams = new URLSearchParams(Object.entries(filters).filter(([k, v]) => k !== "cell" && v != null) as [string, string][]);
+  const clearCellHref = `/analytics/abc-ved${clearCellParams.toString() ? `?${clearCellParams}` : ""}`;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
@@ -94,11 +99,18 @@ export function AbcVed({
 
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="ts-section font-semibold">
-                Items {filters.cell ? <span className="text-muted font-normal">in {filters.cell}</span> : null}
-              </h2>
+              <h2 className="ts-section font-semibold">Items</h2>
               <ExportCsvButton page="abc-ved" table="table" filters={filters} />
             </div>
+            {filters.cell ? (
+              <Link
+                href={clearCellHref}
+                className="chip bg-action-bg text-action inline-flex items-center gap-1.5 mb-3 w-fit"
+              >
+                Showing {filters.cell[0]} · {filters.cell[1]} — {data.table.total} items
+                <span aria-hidden>✕</span>
+              </Link>
+            ) : null}
             {data.table.rows.length === 0 ? (
               <p className="ts-small text-muted">No items match these filters.</p>
             ) : (

@@ -89,7 +89,7 @@ test.describe("analytics: ABC-VED heatmap cell click", () => {
     const url = new URL(page.url());
     const cell = url.searchParams.get("cell");
     expect(cell).toMatch(/^[ABC][VED]$/);
-    await expect(page.getByText(`in ${cell}`)).toBeVisible();
+    await expect(page.getByText(`Showing ${cell![0]} · ${cell![1]}`)).toBeVisible();
 
     // clicking the same cell again clears the filter (toggle behaviour)
     await firstCell.click({ force: true });

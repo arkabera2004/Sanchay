@@ -52,6 +52,7 @@ export function Heatmap({
   const cellMap = new Map(cells.map((c) => [`${c.row}|${c.col}`, { value: c.value, label: c.label }]));
   const value = (row: string, col: string) => cellMap.get(`${row}|${col}`)?.value ?? null;
   const labelFor = (row: string, col: string) => cellMap.get(`${row}|${col}`)?.label;
+  const selectedCell = cellClickParam ? searchParams.get(cellClickParam) : null;
 
   const values = cells.map((c) => c.value).filter((v): v is number => v !== null);
   const min = values.length ? Math.min(...values) : 0;
@@ -115,6 +116,7 @@ export function Heatmap({
                 const v = value(r, c);
                 const step = v === null ? 1 : stepFor(v);
                 const darkText = step >= 4;
+                const isSelected = selectedCell === `${r}${c}`;
                 return (
                   <g
                     key={c}
@@ -127,6 +129,7 @@ export function Heatmap({
                     tabIndex={0}
                     role="img"
                     aria-label={`${r}, ${c}: ${v === null ? "no items" : formatValue(v)}`}
+                    aria-pressed={cellClickParam ? isSelected : undefined}
                   >
                     <rect
                       x={LABEL_W + j * CELL + 3}
@@ -135,9 +138,21 @@ export function Heatmap({
                       height={CELL_H - 6}
                       rx={12}
                       fill={`var(--color-heat-${step})`}
-                      stroke={hoverCell?.row === r && hoverCell?.col === c ? "var(--color-ink)" : "none"}
-                      strokeWidth={1.5}
+                      stroke={isSelected ? "var(--color-action)" : hoverCell?.row === r && hoverCell?.col === c ? "var(--color-ink)" : "none"}
+                      strokeWidth={isSelected ? 2 : 1.5}
                     />
+                    {isSelected ? (
+                      <rect
+                        x={LABEL_W + j * CELL + 3}
+                        y={LABEL_H + i * CELL_H + 3}
+                        width={CELL - 6}
+                        height={CELL_H - 6}
+                        rx={12}
+                        fill="var(--color-action-bg)"
+                        opacity={0.35}
+                        pointerEvents="none"
+                      />
+                    ) : null}
                     <text
                       x={LABEL_W + j * CELL + CELL / 2}
                       y={LABEL_H + i * CELL_H + CELL_H / 2 - 2}
