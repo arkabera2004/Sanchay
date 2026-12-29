@@ -95,6 +95,30 @@ test.describe("analytics: ABC-VED heatmap cell click", () => {
     await firstCell.click({ force: true });
     await page.waitForURL((url) => !url.searchParams.has("cell"));
   });
+
+  test("the tooltip disappears on mouse leave", async ({ page }) => {
+    await page.goto("/analytics/abc-ved");
+    const matrix = page.getByRole("img", { name: /ABC x VED/ });
+    const tooltip = matrix.locator(".pointer-events-none.whitespace-nowrap");
+    await matrix.locator("g[role='button']").first().hover();
+    await expect(tooltip).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toBeHidden();
+  });
+
+  test("the selected-cell chip filters the table and clears the selection", async ({ page }) => {
+    await page.goto("/analytics/abc-ved?cell=BE");
+    const chip = page.getByRole("link", { name: /Showing B · E/ });
+    await expect(chip).toBeVisible();
+    await expect(page.locator("table").getByText("Cotter pin set").first()).toBeVisible();
+    await chip.click();
+    await page.waitForURL((url) => !url.searchParams.has("cell"));
+  });
+
+  test("an empty cell shows 0, never a dash", async ({ page }) => {
+    await page.goto("/analytics/abc-ved");
+    await expect(page.getByRole("img", { name: /ABC x VED/ })).not.toContainText("-");
+  });
 });
 
 test.describe("analytics: empty state", () => {

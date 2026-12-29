@@ -127,7 +127,7 @@ export function Heatmap({
                     onFocus={() => setHoverCell({ row: r, col: c })}
                     onBlur={() => setHoverCell(null)}
                     tabIndex={0}
-                    role="img"
+                    role={cellClickParam ? "button" : "img"}
                     aria-label={`${r}, ${c}: ${v === null ? "no items" : formatValue(v)}`}
                     aria-pressed={cellClickParam ? isSelected : undefined}
                   >
