@@ -36,6 +36,19 @@ export function AnalyticsFilterBar() {
   const searchParams = useSearchParams();
   const [q, setQ] = useState(searchParams.get("q") ?? "");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [stuck, setStuck] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // A sticky element has no CSS way to tell it's actually stuck - watch a
+  // 1px sentinel placed right above it instead: once the sentinel scrolls
+  // out of view, the bar has hit the top and is covering content.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting), { threshold: 1 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   function updateParam(key: string, value: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -72,7 +85,11 @@ export function AnalyticsFilterBar() {
   }
 
   return (
-    <div className="sticky top-0 z-10 bg-surface -mx-8 px-8 pt-1 pb-2 flex flex-col gap-2">
+    <>
+    <div ref={sentinelRef} className="h-px -mb-px" />
+    <div
+      className={`sticky top-0 z-10 bg-surface -mx-8 px-8 pt-1 pb-2 flex flex-col gap-2 border-b border-line ${stuck ? "shadow-sm" : ""}`}
+    >
       <div className="flex items-center gap-2 flex-wrap">
         <input
           placeholder="PL number or item name"
@@ -128,5 +145,6 @@ export function AnalyticsFilterBar() {
         </div>
       ) : null}
     </div>
+    </>
   );
 }

@@ -12,6 +12,8 @@ import { Pagination } from "@/components/ui/Pagination";
 
 const ABC_ROWS = ["A", "B", "C"];
 const VED_COLS = ["V", "E", "D"];
+const ABC_CAPTIONS: Record<string, string> = { A: "Top 70% value", B: "Next 20%", C: "Last 10%" };
+const VED_CAPTIONS: Record<string, string> = { V: "Vital & safety", E: "Essential", D: "Desirable" };
 
 export function AbcVed({
   data,
@@ -25,6 +27,25 @@ export function AbcVed({
   pageSize: number;
 }) {
   const noData = data.matrix.length === 0 && data.table.total === 0;
+
+  // The matrix writes the selected cell as a single "BD"-style key - toggle
+  // just that param (keep every other filter) for both the Control guide
+  // rows and the chip's clear link (passing the already-selected key clears it).
+  function cellHref(key: string) {
+    const params = new URLSearchParams(Object.entries(filters).filter(([k, v]) => k !== "cell" && v != null) as [string, string][]);
+    if (filters.cell !== key) params.set("cell", key);
+    return `/analytics/abc-ved${params.toString() ? `?${params}` : ""}`;
+  }
+  const clearCellHref = filters.cell ? cellHref(filters.cell) : "/analytics/abc-ved";
+
+  // The Control guide used to be its own card; its rule now lives on each
+  // matrix cell as a small pill, e.g. "Weekly · tight".
+  const cellPills = Object.fromEntries(
+    Object.entries(data.control_guide).map(([cell, guide]) => {
+      const [review, control] = guide.split(", ");
+      return [cell, `${review.charAt(0).toUpperCase()}${review.slice(1)} · ${control}`];
+    }),
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,43 +78,38 @@ export function AbcVed({
             <StatCard label="CD items" value={String(data.stat_cards.cd_items.count)} subtext={formatMoneyIndian(data.stat_cards.cd_items.value)} />
           </div>
 
-          <div className="grid grid-cols-[2fr_1fr] gap-4">
-            <div className="card p-5">
-              <h2 className="ts-section font-semibold mb-3">ABC x VED matrix</h2>
-              <Heatmap
-                title="Item count and value by ABC x VED cell"
-                rows={ABC_ROWS}
-                cols={VED_COLS}
-                cells={data.matrix.map((c) => ({ row: c.abc, col: c.ved, value: c.value, label: String(c.count) }))}
-                valueFormat="money"
-                cellClickParam="cell"
-              />
-              <p className="ts-small text-muted mt-2">Number is item count; colour is annual value. Click a cell to filter the table below to it.</p>
-            </div>
-            <div className="card p-5">
-              <h2 className="ts-section font-semibold mb-3">Control guide</h2>
-              <table className="w-full ts-small">
-                <tbody>
-                  {Object.entries(data.control_guide).map(([cell, guide]) => (
-                    <tr key={cell} className="border-t border-line first:border-t-0">
-                      <td className="py-1.5 pr-2">
-                        <Chip>{cell}</Chip>
-                      </td>
-                      <td className="py-1.5 text-muted">{guide}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="card p-5">
+            <h2 className="ts-section font-semibold mb-3">ABC x VED matrix</h2>
+            <Heatmap
+              title="Item count and value by ABC x VED cell"
+              rows={ABC_ROWS}
+              cols={VED_COLS}
+              cells={data.matrix.map((c) => ({ row: c.abc, col: c.ved, value: c.value, label: String(c.count) }))}
+              valueFormat="money"
+              cellClickParam="cell"
+              rowCaptions={ABC_CAPTIONS}
+              colCaptions={VED_CAPTIONS}
+              legendLabel="Annual value"
+              variant="spacious"
+              cellPills={cellPills}
+              helperText="Count = items · colour = annual value · click a cell to filter the table"
+            />
           </div>
 
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="ts-section font-semibold">
-                Items {filters.cell ? <span className="text-muted font-normal">in {filters.cell}</span> : null}
-              </h2>
+              <h2 className="ts-section font-semibold">Items</h2>
               <ExportCsvButton page="abc-ved" table="table" filters={filters} />
             </div>
+            {filters.cell ? (
+              <Link
+                href={clearCellHref}
+                className="chip bg-action-bg text-action inline-flex items-center gap-1.5 mb-3 w-fit"
+              >
+                Showing {filters.cell[0]} · {filters.cell[1]} — {data.table.total} items
+                <span aria-hidden>✕</span>
+              </Link>
+            ) : null}
             {data.table.rows.length === 0 ? (
               <p className="ts-small text-muted">No items match these filters.</p>
             ) : (
