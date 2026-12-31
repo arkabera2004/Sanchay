@@ -98,9 +98,27 @@ export type ExceptionsOut = {
 };
 
 class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
+  constructor(public status: number, public endpoint: string, public serverMessage: string) {
+    super(`${endpoint} failed: ${status} - ${serverMessage}`);
   }
+}
+
+/** FastAPI error bodies are either `{"detail": "..."}` or, for a 422,
+ * `{"detail": [{"msg": "...", ...}, ...]}` - pull a one-line, readable
+ * message out of either shape (or fall back to the raw body) so a
+ * thrown ApiError's .message is something an error.tsx can show a
+ * user directly, not a JSON blob. */
+function extractServerMessage(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown };
+    if (typeof parsed.detail === "string") return parsed.detail;
+    if (Array.isArray(parsed.detail)) {
+      return parsed.detail.map((d) => (d && typeof d === "object" && "msg" in d ? String(d.msg) : JSON.stringify(d))).join("; ");
+    }
+  } catch {
+    // not JSON - fall through to the raw body below
+  }
+  return body;
 }
 
 async function apiGet<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
@@ -116,8 +134,9 @@ async function apiGet<T>(path: string, params: Record<string, string | number | 
     headers,
   });
   if (!res.ok) {
-    const body = await res.text();
-    throw new ApiError(res.status, body);
+    const serverMessage = extractServerMessage(await res.text());
+    console.error(`[api] GET ${url.toString()} -> ${res.status}: ${serverMessage}`);
+    throw new ApiError(res.status, path, serverMessage);
   }
   return res.json() as Promise<T>;
 }

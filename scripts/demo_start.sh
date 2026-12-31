@@ -24,14 +24,27 @@ if ! grep -q "NEXT_PUBLIC_SANCHAY_API_BASE=http://127.0.0.1:${API_PORT}" "$ROOT/
   exit 1
 fi
 
-if lsof -tiTCP:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
-  log "backend already listening on :${API_PORT}, leaving it"
-else
-  log "starting the backend on :${API_PORT}"
-  PYTHONPATH="accelerators/sanchay:." nohup "$ROOT/.venv/bin/uvicorn" api.main:app --port "${API_PORT}" \
-    > "$ROOT/var/uvicorn.log" 2>&1 &
-  disown
+# Always restart, so a running backend never silently serves code from
+# before the latest commit (exactly what shipped the U7-U12 hotfix's
+# root cause undetected). Only kill a process that was itself started
+# from this folder - lsof's cwd check is the safety net against
+# killing an unrelated process that happens to hold the same port.
+API_PID="$(lsof -tiTCP:"${API_PORT}" -sTCP:LISTEN 2>/dev/null || true)"
+if [ -n "$API_PID" ]; then
+  API_CWD="$(lsof -a -p "$API_PID" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
+  if [ "$API_CWD" = "$ROOT" ]; then
+    log "backend on :${API_PORT} (pid $API_PID) is ours - restarting with the latest code"
+    kill "$API_PID" 2>/dev/null || true
+    for _ in $(seq 1 10); do lsof -tiTCP:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done
+  else
+    log "FAIL: :${API_PORT} is held by pid $API_PID, cwd '$API_CWD' - not this repo ($ROOT). Not killing someone else's process; free the port yourself and re-run."
+    exit 1
+  fi
 fi
+log "starting the backend on :${API_PORT}"
+PYTHONPATH="accelerators/sanchay:." nohup "$ROOT/.venv/bin/uvicorn" api.main:app --port "${API_PORT}" \
+  > "$ROOT/var/uvicorn.log" 2>&1 &
+disown
 
 log "waiting for backend health"
 for _ in $(seq 1 30); do
@@ -122,10 +135,25 @@ fi
 ENCODED_PL=$(printf '%s' "$HERO_PL" | sed 's/ /%20/g')
 ROUTES+=("/items/${ENCODED_PL}/${HERO_DEPOT}")
 
+# Pre-warm every page, and fail loudly instead of a quiet "warmed ... ->
+# 200" log line that never actually checked the page's own content -
+# that gap is exactly how the U7-U12 hotfix's RSC regression (every
+# /analytics/* page 500ing with "couldn't load") shipped unnoticed.
+SMOKE_FAILED=0
 for route in "${ROUTES[@]}"; do
-  CODE=$(curl -s -o /dev/null -w '%{http_code}' "${WEB_BASE}${route}")
+  BODY_FILE="$(mktemp)"
+  CODE=$(curl -s -o "$BODY_FILE" -w '%{http_code}' "${WEB_BASE}${route}")
   log "warmed ${route} -> ${CODE}"
+  if [ "$CODE" -ge 500 ] || grep -qi "couldn.t load" "$BODY_FILE"; then
+    log "FAIL: ${route} returned ${CODE} or shows \"couldn't load\" - see $BODY_FILE"
+    SMOKE_FAILED=1
+  fi
+  rm -f "$BODY_FILE"
 done
+if [ "$SMOKE_FAILED" = 1 ]; then
+  log "FAIL: one or more pages failed the smoke check above - Sanchay is NOT ready"
+  exit 1
+fi
 
 log "Sanchay is up:"
 log "  frontend  ${WEB_BASE}"
